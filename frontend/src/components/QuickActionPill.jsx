@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import {
   Calculator,
@@ -13,7 +13,15 @@ import {
 
 export default function QuickActionPill() {
   const [isOpen, setIsOpen] = useState(false);
+  const [showOnMobile, setShowOnMobile] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    const onScroll = () => setShowOnMobile(window.scrollY > 220);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [location.pathname]);
 
   // Don't render on admin dashboard
   if (location.pathname.startsWith('/admin')) {
@@ -21,7 +29,14 @@ export default function QuickActionPill() {
   }
 
   return (
-    <aside aria-label="Quick action reachout menu" className="fixed bottom-6 right-6 z-40 font-mono">
+    <aside
+      aria-label="Quick action reachout menu"
+      className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 font-mono transition-all duration-300 ${
+        showOnMobile || isOpen
+          ? 'opacity-100 translate-y-0'
+          : 'opacity-0 translate-y-3 pointer-events-none sm:opacity-100 sm:translate-y-0 sm:pointer-events-auto'
+      }`}
+    >
       {/* Expanded Modal / Card */}
       {isOpen ? (
         <div className="bg-surface border border-border p-5 rounded-2xl shadow-2xl max-w-xs w-80 animate-fadeSlideDown relative backdrop-blur-xl bg-surface/95">

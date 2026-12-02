@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -33,6 +33,69 @@ import TechStackTicker from '../components/TechStackTicker';
 import UnlockableCaseStudy from '../components/cro/UnlockableCaseStudy';
 import RoadmapBuilder from '../components/cro/RoadmapBuilder';
 import { ProjectSkeleton, ServiceSkeleton, TestimonialSkeleton } from '../components/SkeletonLoader';
+
+function MobileScrollFadeIn({ children, className = '', delayMs = 0, offsetClass = 'translate-y-6', triggerAt = 0.86 }) {
+  const ref = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (visible) return;
+    const el = ref.current;
+    if (!el) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+
+    const checkInView = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.height > 0 && rect.top <= window.innerHeight * triggerAt && rect.bottom >= 0) {
+        setVisible(true);
+        return true;
+      }
+      return false;
+    };
+
+    if (checkInView()) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -12% 0px' }
+    );
+
+    observer.observe(el);
+    window.addEventListener('scroll', checkInView, { passive: true });
+    window.addEventListener('resize', checkInView, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', checkInView);
+      window.removeEventListener('resize', checkInView);
+    };
+  }, [visible, triggerAt]);
+
+  return (
+    <div
+      ref={ref}
+      style={{ transitionDelay: `${delayMs}ms` }}
+      className={`transition-all duration-700 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
+        visible ? 'opacity-100 translate-y-0' : `opacity-0 ${offsetClass} lg:opacity-100 lg:translate-y-0`
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 export default function HomePage() {
   const [projects, setProjects] = useState([]);
@@ -81,7 +144,7 @@ export default function HomePage() {
   return (
     <div className="relative">
       {/* 1. HERO SECTION WITH AMBIENT GLOW */}
-      <section className="relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden">
+      <section className="relative pt-[116px] pb-16 sm:pt-28 md:pt-28 md:pb-24 overflow-hidden">
         {/* Ambient Neon Glow Orbs */}
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-gradient-to-tr from-amber/15 via-cyan/10 to-transparent blur-[120px] rounded-full pointer-events-none"></div>
 
@@ -209,9 +272,13 @@ export default function HomePage() {
       )}
 
       {/* FEATURED PROJECTS SECTION (Top 4 Priority Projects) */}
-      <section className="py-24">
+      <section className="py-16 sm:py-24">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-14">
+          <MobileScrollFadeIn
+            offsetClass="translate-y-6"
+            triggerAt={0.85}
+            className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 sm:mb-14"
+          >
             <div>
               <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-2">
                 {settings?.featuredProjectsBadge || "// Featured Projects"}
@@ -227,7 +294,7 @@ export default function HomePage() {
               <span>view_all_projects({projects.length})</span>
               <ArrowRight size={14} />
             </Link>
-          </div>
+          </MobileScrollFadeIn>
 
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -235,8 +302,15 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
-              {top4PriorityProjects.map((project) => (
-                <ProjectCard key={project.id} project={project} />
+              {top4PriorityProjects.map((project, idx) => (
+                <MobileScrollFadeIn
+                  key={project.id}
+                  delayMs={(idx % 2) * 100}
+                  offsetClass="translate-y-7"
+                  triggerAt={0.88}
+                >
+                  <ProjectCard project={project} />
+                </MobileScrollFadeIn>
               ))}
             </div>
           )}

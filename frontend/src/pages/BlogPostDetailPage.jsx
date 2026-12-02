@@ -50,7 +50,7 @@ export default function BlogPostDetailPage() {
 
   if (loading) {
     return (
-      <div className="pt-36 pb-24 max-w-4xl mx-auto px-4 sm:px-6 space-y-6 animate-pulse">
+      <div className="pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 space-y-6 animate-pulse">
         <div className="h-4 w-32 bg-surface2 rounded" />
         <div className="h-12 w-3/4 bg-surface2 rounded" />
         <div className="h-4 w-1/2 bg-surface2 rounded" />
@@ -61,7 +61,7 @@ export default function BlogPostDetailPage() {
 
   if (!post) {
     return (
-      <div className="pt-40 pb-28 max-w-xl mx-auto px-4 text-center space-y-4">
+      <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-4 text-center space-y-4">
         <Terminal size={40} className="mx-auto text-amber opacity-70" />
         <h2 className="font-display text-2xl font-bold text-text">Article Not Found</h2>
         <p className="text-sm text-muted">The requested engineering dispatch could not be located on this server.</p>
@@ -77,7 +77,7 @@ export default function BlogPostDetailPage() {
   }
 
   return (
-    <div className="relative pt-32 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       {/* Back button */}
       <div className="mb-8">
         <Link

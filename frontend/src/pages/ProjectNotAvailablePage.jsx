@@ -8,7 +8,7 @@ export default function ProjectNotAvailablePage() {
   const projectTitle = searchParams.get('title') || 'Requested Project';
 
   return (
-    <div className="relative pt-36 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+    <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs font-mono text-muted mb-8">
         <Link to="/projects" className="hover:text-text flex items-center gap-1">

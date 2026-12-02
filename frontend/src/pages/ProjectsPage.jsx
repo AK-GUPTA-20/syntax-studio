@@ -253,7 +253,7 @@ export default function ProjectsPage() {
   const activeSortLabel = SORT_OPTIONS.find(o => o.value === sortBy)?.label || 'Sort';
 
   return (
-    <div className="relative min-h-screen pt-32 pb-24 overflow-x-clip">
+    <div className="relative min-h-screen pt-[116px] sm:pt-28 pb-24 overflow-x-clip">
       {/* Ambient glows */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-20 left-1/4 w-96 h-96 bg-cyan/5 rounded-full blur-3xl" />

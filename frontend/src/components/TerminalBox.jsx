@@ -69,21 +69,21 @@ ${teamList}`,
   return (
     <div className="rounded-xl border border-border bg-surface shadow-2xl shadow-black/60 overflow-hidden font-mono text-xs">
       {/* Top Bar with Terminal Controls */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-surface2/70">
-        <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded-full bg-[#FF5F56]/80"></span>
-          <span className="w-3 h-3 rounded-full bg-[#FFBD2E]/80"></span>
-          <span className="w-3 h-3 rounded-full bg-[#27C93F]/80"></span>
-          <span className="text-muted ml-2 text-[11px]">syntax@agency: ~/studio</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 border-b border-border bg-surface2/70">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FF5F56]/80 shrink-0"></span>
+          <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FFBD2E]/80 shrink-0"></span>
+          <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#27C93F]/80 shrink-0"></span>
+          <span className="text-muted ml-1 sm:ml-2 text-[11px] truncate">syntax@agency: ~/studio</span>
         </div>
 
         {/* Tab switchers */}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
           {['studio', 'status', 'team', 'security'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-2.5 py-1 rounded text-[11px] transition-colors ${
+              className={`px-2 py-1 rounded text-[10px] sm:text-[11px] transition-colors shrink-0 ${
                 activeTab === tab
                   ? 'bg-amber/15 text-amber border border-amber/30'
                   : 'text-muted hover:text-text'
@@ -94,8 +94,9 @@ ${teamList}`,
           ))}
           <button
             onClick={copyText}
-            className="p-1 rounded text-muted hover:text-text ml-2"
+            className="p-1 rounded text-muted hover:text-text ml-1 shrink-0"
             title="Copy command output"
+            aria-label="Copy command output"
           >
             {copied ? <Check size={13} className="text-green" /> : <Copy size={13} />}
           </button>

@@ -616,7 +616,7 @@ export default function ContactPage() {
 
   // ─── JSX ─────────────────────────────────────────────────────────────────
   return (
-    <div className="relative min-h-screen pt-28 pb-24 overflow-x-clip">
+    <div className="relative min-h-screen pt-[116px] sm:pt-28 pb-24 overflow-x-clip">
       {/* ── Toast Notification ────────────────────────────────────────────── */}
       {toast && (
         <div

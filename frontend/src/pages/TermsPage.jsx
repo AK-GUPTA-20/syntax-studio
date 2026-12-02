@@ -16,7 +16,7 @@ export default function TermsPage() {
 
   if (loading) {
     return (
-      <div className="pt-32 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center min-h-[50vh]">
+      <div className="pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center min-h-[50vh]">
         <div className="flex flex-col items-center gap-4">
           <div className="w-8 h-8 rounded-full border-2 border-amber/20 border-t-amber animate-spin" />
           <span className="font-mono text-sm text-muted">loading_terms()...</span>
@@ -29,7 +29,7 @@ export default function TermsPage() {
   
   if (!termsContent) {
     return (
-      <div className="pt-32 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto bg-surface border border-border rounded-xl p-8 text-center">
           <FileText className="w-12 h-12 text-muted mx-auto mb-4" />
           <h2 className="text-xl font-display font-bold text-text mb-2">No Terms Configured</h2>

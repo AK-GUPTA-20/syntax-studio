@@ -103,7 +103,7 @@ export default function MemberPortfolioPage() {
 
   if (loading) {
     return (
-      <div className="pt-40 pb-28 max-w-4xl mx-auto px-5 sm:px-8 text-center font-mono text-sm text-muted">
+      <div className="pt-[116px] sm:pt-32 pb-28 max-w-4xl mx-auto px-5 sm:px-8 text-center font-mono text-sm text-muted">
         <span className="text-amber">⏳</span> loading_portfolio({slug})...
       </div>
     );
@@ -111,7 +111,7 @@ export default function MemberPortfolioPage() {
 
   if (error || !member) {
     return (
-      <div className="pt-40 pb-28 max-w-xl mx-auto px-5 sm:px-8 text-center space-y-4">
+      <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-5 sm:px-8 text-center space-y-4">
         <p className="font-mono text-xs text-red">// 404</p>
         <h2 className="font-display text-2xl font-bold text-text">Founder profile not found</h2>
         <Link
@@ -127,7 +127,7 @@ export default function MemberPortfolioPage() {
   const isAkshat = slug.includes('akshat');
 
   return (
-    <div className="relative pt-32 pb-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+    <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       {/* Top Breadcrumb & Studio Tag */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-muted mb-8 pb-4 border-b border-border">
         <div className="flex items-center gap-2">
