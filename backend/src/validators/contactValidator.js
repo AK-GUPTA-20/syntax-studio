@@ -63,6 +63,59 @@ export const validateContactInput = [
   body('termsAccepted')
     .optional()
     .isBoolean().withMessage('Terms acceptance must be a boolean value'),
+  body('estimateDetails')
+    .optional()
+    .isObject().withMessage('Estimate details must be an object'),
+
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', errors.array().map(e => e.msg).join(', '), 400);
+    }
+    next();
+  }
+];
+
+export const validateBlueprintUnlockInput = [
+  body('email')
+    .trim()
+    .notEmpty().withMessage('Email address is required')
+    .isEmail().withMessage('Please provide a valid email address')
+    .normalizeEmail(),
+
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return ApiResponse.error(res, 'Validation failed', errors.array().map(e => e.msg).join(', '), 400);
+    }
+    next();
+  }
+];
+
+export const validateInquiryPatchInput = [
+  body('status')
+    .optional({ values: 'falsy' })
+    .isIn(['unread', 'in_review', 'contacted', 'archived', 'closed'])
+    .withMessage('Invalid inquiry status'),
+  body('notes')
+    .optional()
+    .isString()
+    .isLength({ max: 2000 }).withMessage('Notes cannot exceed 2,000 characters'),
+  body('quotedAmount')
+    .optional({ values: 'null' })
+    .isFloat({ min: 0, max: 100000000 }).withMessage('Quoted amount must be a non-negative number'),
+  body('paymentStatus')
+    .optional({ values: 'falsy' })
+    .isIn(['unpaid', 'advance_paid', 'partial', 'paid'])
+    .withMessage('Invalid payment status'),
+  body('paymentReference')
+    .optional()
+    .isString()
+    .isLength({ max: 200 }).withMessage('Payment reference cannot exceed 200 characters'),
+  body('invoiceNotes')
+    .optional()
+    .isString()
+    .isLength({ max: 2000 }).withMessage('Invoice notes cannot exceed 2,000 characters'),
 
   (req, res, next) => {
     const errors = validationResult(req);

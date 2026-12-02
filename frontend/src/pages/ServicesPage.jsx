@@ -11,17 +11,34 @@ import {
   Clock,
   Sparkles,
   Award,
-  Check
+  Check,
+  CreditCard,
+  Copy,
+  ExternalLink,
+  Landmark,
+  QrCode,
+  Wallet
 } from 'lucide-react';
 import { getServices, getSettings } from '../api/client';
 import { ServiceSkeleton, TierSkeleton } from '../components/SkeletonLoader';
 import FaqAccordion from '../components/FaqAccordion';
 import ProjectEstimator from '../components/ProjectEstimator';
+import { SafeExternalLink } from '../utils/security';
+import { buildUpiUri } from '../utils/paymentHelpers';
 
 export default function ServicesPage() {
   const [services, setServices] = useState([]);
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [copiedKey, setCopiedKey] = useState(null);
+  const [upiAmountInput, setUpiAmountInput] = useState('');
+
+  const handleCopy = (val, key) => {
+    if (!val) return;
+    navigator.clipboard.writeText(val);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
 
   useEffect(() => {
     async function loadData() {
@@ -182,7 +199,11 @@ export default function ServicesPage() {
                         // {service.code || `0${index + 1}`}
                       </span>
                       <span className="font-mono text-xs text-amber font-bold border border-amber/20 px-2 py-0.5 rounded">
-                        {service.priceLabel ? service.priceLabel : service.price ? `₹${Number(service.price).toLocaleString('en-IN')}` : 'Contact for pricing'}
+                        {service.priceLabel
+                          ? service.priceLabel
+                          : service.price > 0
+                          ? `${settings?.paymentDetails?.currencySymbol || '₹'}${Number(service.price).toLocaleString('en-IN')}`
+                          : 'Contact for pricing'}
                       </span>
                       {service.typicalTimeline && (
                         <span className="font-mono text-xs text-muted flex items-center gap-1">
@@ -273,8 +294,252 @@ export default function ServicesPage() {
 
       {/* Interactive Project Cost & Timeline Estimator */}
       <section id="estimator" className="mb-24 scroll-mt-28">
-        <ProjectEstimator promoDiscount={settings?.discountPercentage || 10} />
+        <ProjectEstimator settings={settings} promoDiscount={settings?.discountPercentage ?? 10} />
       </section>
+
+      {/* Admin-Managed Payment Details & Milestone Billing */}
+      {settings?.paymentDetails?.enabled !== false && settings?.paymentDetails && (
+        <section id="payment-details" className="mb-24 scroll-mt-28">
+          <div className="max-w-2xl mb-10">
+            <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-2">
+              // Transparent Billing & Payment Channels
+            </p>
+            <h2 className="font-display text-3xl font-bold text-text">
+              Milestone Payment Schedule & Details
+            </h2>
+            <p className="text-xs sm:text-sm text-muted mt-1 font-sans">
+              {settings.paymentDetails.paymentNotes || 'All milestone payments include an official invoice. 100% source code & IP ownership transfers upon final settlement.'}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Milestone Breakdown */}
+            <div className="lg:col-span-6 p-6 rounded-2xl border border-border bg-surface space-y-5">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <h3 className="font-display font-bold text-lg text-text flex items-center gap-2">
+                  <Wallet size={18} className="text-amber" />
+                  <span>Milestone Payment Split</span>
+                </h3>
+                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber/10 border border-amber/30 text-amber">
+                  {settings.paymentDetails.currencyCode || 'INR'} ({settings.paymentDetails.currencySymbol || '₹'})
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {(settings.paymentDetails.milestoneBreakdown || []).map((ms, idx) => (
+                  <div key={idx} className="p-3.5 rounded-xl border border-border bg-surface2/50 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="font-display font-semibold text-sm text-text">{ms.label}</p>
+                      {ms.note && <p className="text-xs text-muted mt-0.5">{ms.note}</p>}
+                    </div>
+                    <span className="font-mono text-base font-bold text-amber px-3 py-1 rounded-lg bg-amber/10 border border-amber/30 shrink-0">
+                      {ms.percentage}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {(settings.paymentDetails.acceptedMethods || []).length > 0 && (
+                <div className="pt-2">
+                  <p className="text-[11px] font-mono text-cyan uppercase tracking-wider mb-2">Accepted Methods</p>
+                  <div className="flex flex-wrap gap-2">
+                    {settings.paymentDetails.acceptedMethods.map((method, i) => (
+                      <span key={i} className="px-2.5 py-1 rounded-lg bg-surface2 border border-border text-xs font-mono text-text">
+                        {method}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(settings.paymentDetails.gstEnabled || settings.paymentDetails.gstNumber || settings.paymentDetails.billingEmail) && (
+                <div className="pt-3 border-t border-border/60 text-xs font-mono text-muted space-y-1">
+                  {settings.paymentDetails.gstEnabled && (
+                    <p>
+                      Tax / GST: <span className="text-text font-semibold">{settings.paymentDetails.gstPercentage}% GST applicable</span>
+                      {settings.paymentDetails.gstNumber ? ` • GSTIN: ${settings.paymentDetails.gstNumber}` : ''}
+                    </p>
+                  )}
+                  {!settings.paymentDetails.gstEnabled && settings.paymentDetails.gstNumber && (
+                    <p>GSTIN: <span className="text-text">{settings.paymentDetails.gstNumber}</span></p>
+                  )}
+                  {settings.paymentDetails.billingEmail && (
+                    <p>
+                      Billing Desk:{' '}
+                      <a href={`mailto:${settings.paymentDetails.billingEmail}`} className="text-cyan hover:underline">
+                        {settings.paymentDetails.billingEmail}
+                      </a>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Direct Payment Channels (UPI / QR / Bank / Link) */}
+            <div className="lg:col-span-6 p-6 rounded-2xl border border-border bg-surface space-y-5">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <h3 className="font-display font-bold text-lg text-text flex items-center gap-2">
+                  <CreditCard size={18} className="text-cyan" />
+                  <span>Direct Payment Channels</span>
+                </h3>
+                {settings.paymentDetails.showPaymentLink !== false && settings.paymentDetails.paymentLink && (
+                  <SafeExternalLink
+                    href={settings.paymentDetails.paymentLink}
+                    className="px-3 py-1.5 rounded-lg bg-amber text-ink font-mono text-xs font-bold hover:bg-amber/90 flex items-center gap-1.5"
+                  >
+                    <span>Pay Online</span>
+                    <ExternalLink size={12} />
+                  </SafeExternalLink>
+                )}
+              </div>
+
+              {/* UPI & QR */}
+              {settings.paymentDetails.showUpiDetails !== false &&
+                (settings.paymentDetails.upiId || settings.paymentDetails.qrCodeImage) && (
+                  <div className="p-4 rounded-xl border border-border bg-surface2/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-mono text-cyan font-semibold">
+                        <QrCode size={14} />
+                        <span>UPI Instant Transfer</span>
+                      </div>
+                      {settings.paymentDetails.upiMerchantName && (
+                        <p className="text-xs text-muted">Payee: <span className="text-text">{settings.paymentDetails.upiMerchantName}</span></p>
+                      )}
+                      {settings.paymentDetails.upiId && (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <code className="px-2.5 py-1 rounded bg-ink border border-border text-amber font-mono text-xs break-all">
+                              {settings.paymentDetails.upiId}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(settings.paymentDetails.upiId, 'upi')}
+                              className="p-1.5 rounded bg-surface border border-border text-muted hover:text-text"
+                              title="Copy UPI ID"
+                            >
+                              {copiedKey === 'upi' ? <Check size={13} className="text-green" /> : <Copy size={13} />}
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <input
+                              type="number"
+                              min="0"
+                              placeholder={`Amount (${settings.paymentDetails.currencySymbol || '₹'}) optional`}
+                              value={upiAmountInput}
+                              onChange={(e) => setUpiAmountInput(e.target.value)}
+                              className="w-36 px-2.5 py-1 rounded bg-ink border border-border text-[11px] font-mono text-text"
+                            />
+                            <a
+                              href={buildUpiUri({
+                                upiId: settings.paymentDetails.upiId,
+                                payeeName: settings.paymentDetails.upiMerchantName || settings.companyName || 'Syntax Studio',
+                                amount: Number(upiAmountInput) || 0,
+                                currencyCode: settings.paymentDetails.currencyCode || 'INR',
+                                note: 'Syntax Studio Milestone Payment'
+                              })}
+                              className="px-2.5 py-1 rounded bg-cyan/15 border border-cyan/40 text-cyan font-mono text-[11px] font-semibold hover:bg-cyan/25 flex items-center gap-1"
+                            >
+                              <span>Pay via UPI App</span>
+                              <ExternalLink size={11} />
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    {settings.paymentDetails.qrCodeImage && (
+                      <div className="w-24 h-24 rounded-xl border border-border bg-white p-1 shrink-0 overflow-hidden">
+                        <img
+                          src={settings.paymentDetails.qrCodeImage}
+                          alt="Studio Payment QR"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {/* Bank Transfer Details */}
+              {settings.paymentDetails.showBankDetails !== false &&
+                (settings.paymentDetails.accountNumber || settings.paymentDetails.bankName || settings.paymentDetails.ifscCode) && (
+                  <div className="p-4 rounded-xl border border-border bg-surface2/50 space-y-2.5 font-mono text-xs">
+                    <div className="flex items-center gap-1.5 text-amber font-semibold">
+                      <Landmark size={14} />
+                      <span>Bank Transfer (NEFT / IMPS / RTGS / Wire)</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                      {settings.paymentDetails.accountHolderName && (
+                        <div>
+                          <span className="text-muted block">Account Name</span>
+                          <span className="text-text font-semibold">{settings.paymentDetails.accountHolderName}</span>
+                        </div>
+                      )}
+                      {settings.paymentDetails.bankName && (
+                        <div>
+                          <span className="text-muted block">Bank</span>
+                          <span className="text-text font-semibold">{settings.paymentDetails.bankName}</span>
+                        </div>
+                      )}
+                      {settings.paymentDetails.accountNumber && (
+                        <div className="flex items-center justify-between gap-2 bg-ink/60 px-2.5 py-1.5 rounded border border-border/60">
+                          <div>
+                            <span className="text-muted block text-[10px]">Account No.</span>
+                            <span className="text-text font-semibold">{settings.paymentDetails.accountNumber}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(settings.paymentDetails.accountNumber, 'acc')}
+                            className="text-muted hover:text-text"
+                            title="Copy Account Number"
+                          >
+                            {copiedKey === 'acc' ? <Check size={12} className="text-green" /> : <Copy size={12} />}
+                          </button>
+                        </div>
+                      )}
+                      {settings.paymentDetails.ifscCode && (
+                        <div className="flex items-center justify-between gap-2 bg-ink/60 px-2.5 py-1.5 rounded border border-border/60">
+                          <div>
+                            <span className="text-muted block text-[10px]">IFSC Code</span>
+                            <span className="text-cyan font-semibold">{settings.paymentDetails.ifscCode}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(settings.paymentDetails.ifscCode, 'ifsc')}
+                            className="text-muted hover:text-text"
+                            title="Copy IFSC"
+                          >
+                            {copiedKey === 'ifsc' ? <Check size={12} className="text-green" /> : <Copy size={12} />}
+                          </button>
+                        </div>
+                      )}
+                      {settings.paymentDetails.branchName && (
+                        <div>
+                          <span className="text-muted block">Branch</span>
+                          <span className="text-text">{settings.paymentDetails.branchName}</span>
+                        </div>
+                      )}
+                      {settings.paymentDetails.swiftCode && (
+                        <div>
+                          <span className="text-muted block">SWIFT / BIC</span>
+                          <span className="text-text">{settings.paymentDetails.swiftCode}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+              {!(
+                (settings.paymentDetails.showUpiDetails !== false && (settings.paymentDetails.upiId || settings.paymentDetails.qrCodeImage)) ||
+                (settings.paymentDetails.showBankDetails !== false && (settings.paymentDetails.accountNumber || settings.paymentDetails.bankName)) ||
+                (settings.paymentDetails.showPaymentLink !== false && settings.paymentDetails.paymentLink)
+              ) && (
+                <div className="p-5 rounded-xl border border-dashed border-border text-xs font-mono text-muted">
+                  Direct payment instructions and invoice links are issued upon project scope approval.
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Client Questions & Answers */}
       <section className="mb-20">

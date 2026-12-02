@@ -2,8 +2,8 @@ import { FirestoreService } from '../services/firestoreService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { getAdminAuth } from '../firebase/firebaseAdmin.js';
 import { checkEmailVerification } from '../services/verificationService.js';
-import { sendConfirmationEmail } from '../services/emailService.js';
-import { sanitizeInput } from '../utils/sanitize.js';
+import { sendConfirmationEmail, sendInvoiceEmail } from '../services/emailService.js';
+import { sanitizeInput, sanitizeObject } from '../utils/sanitize.js';
 import { config } from '../config/env.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
 
@@ -26,7 +26,8 @@ export const submitContactForm = async (req, res, next) => {
       emailVerificationProof,
       code,
       promoCode,
-      termsAccepted
+      termsAccepted,
+      estimateDetails
     } = req.body;
 
     const cleanedEmail = sanitizeInput((email || '').toLowerCase(), 100);
@@ -110,6 +111,11 @@ export const submitContactForm = async (req, res, next) => {
       promoCode: validatedCode,
       discountApplied,
       termsAccepted: Boolean(termsAccepted),
+      estimateDetails: estimateDetails && typeof estimateDetails === 'object' ? sanitizeObject(estimateDetails) : null,
+      quotedAmount: estimateDetails && Number.isFinite(Number(estimateDetails.finalEstimate))
+        ? Math.max(0, Number(estimateDetails.finalEstimate))
+        : null,
+      paymentStatus: 'unpaid',
       message: sanitizeInput(message || '', 3000),
       verificationStatus: 'verified',
       verificationMethod: verifiedMethod,
@@ -188,7 +194,7 @@ export const getAllInquiries = async (req, res, next) => {
 export const updateInquiryStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status, notes } = req.body;
+    const { status, notes, quotedAmount, paymentStatus, paymentReference, invoiceNotes } = req.body;
     const updateData = {};
 
     if (status && ['unread', 'in_review', 'contacted', 'archived', 'closed'].includes(status)) {
@@ -197,12 +203,160 @@ export const updateInquiryStatus = async (req, res, next) => {
     if (notes !== undefined) {
       updateData.notes = sanitizeInput(String(notes), 2000);
     }
+    if (quotedAmount !== undefined) {
+      if (quotedAmount === null || quotedAmount === '') {
+        updateData.quotedAmount = null;
+      } else {
+        const num = Number(quotedAmount);
+        updateData.quotedAmount = Number.isFinite(num) && num >= 0 ? Math.round(num * 100) / 100 : null;
+      }
+    }
+    if (paymentStatus && ['unpaid', 'advance_paid', 'partial', 'paid'].includes(paymentStatus)) {
+      updateData.paymentStatus = paymentStatus;
+    }
+    if (paymentReference !== undefined) {
+      updateData.paymentReference = sanitizeInput(String(paymentReference), 200);
+    }
+    if (invoiceNotes !== undefined) {
+      updateData.invoiceNotes = sanitizeInput(String(invoiceNotes), 2000);
+    }
 
     const updated = await contactService.update(id, updateData);
     if (!updated) {
       return ApiResponse.error(res, `Inquiry with id '${id}' not found`, null, 404);
     }
-    return ApiResponse.success(res, 'Inquiry status updated successfully', updated);
+    return ApiResponse.success(res, 'Inquiry updated successfully', updated);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const sendInquiryInvoice = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const inquiry = await contactService.getById(id);
+    if (!inquiry) {
+      return ApiResponse.error(res, `Inquiry with id '${id}' not found`, null, 404);
+    }
+
+    const quotedAmount = Number(req.body.quotedAmount ?? inquiry.quotedAmount ?? 0);
+    if (!Number.isFinite(quotedAmount) || quotedAmount <= 0) {
+      return ApiResponse.error(res, 'Please enter a valid positive Quoted Amount before sending an invoice.', null, 400);
+    }
+
+    const settings = (await settingsService.getById('general').catch(() => null)) || {};
+    const paymentDetails = settings.paymentDetails || {};
+    const advancePercentage =
+      paymentDetails.advancePercentage !== undefined ? Number(paymentDetails.advancePercentage) : 40;
+    const advanceAmount = Math.round((quotedAmount * advancePercentage) / 100);
+    const currencySymbol = paymentDetails.currencySymbol || '₹';
+
+    const upiId = paymentDetails.showUpiDetails !== false ? paymentDetails.upiId || '' : '';
+    const payeeName = paymentDetails.upiMerchantName || settings.companyName || 'Syntax Studio';
+    const upiLink = upiId
+      ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${advanceAmount}&cu=${encodeURIComponent(paymentDetails.currencyCode || 'INR')}&tn=${encodeURIComponent(`Kickoff Advance (${inquiry.id})`)}`
+      : '';
+
+    const invoiceNotes = sanitizeInput(
+      String(req.body.invoiceNotes ?? inquiry.invoiceNotes ?? paymentDetails.paymentNotes ?? ''),
+      2000
+    );
+
+    const emailResult = await sendInvoiceEmail({
+      studioName: settings.companyName || settings.studioName || 'Syntax Studio',
+      to: inquiry.email,
+      name: inquiry.name || 'Client',
+      projectType: inquiry.projectType,
+      quotedAmount,
+      advanceAmount,
+      advancePercentage,
+      currencySymbol,
+      upiId,
+      upiLink,
+      paymentLink: paymentDetails.showPaymentLink !== false ? paymentDetails.paymentLink || '' : '',
+      bankDetails: paymentDetails.showBankDetails !== false ? paymentDetails : {},
+      gstEnabled: Boolean(paymentDetails.gstEnabled),
+      gstPercentage: Number(paymentDetails.gstPercentage) || 18,
+      gstNumber: paymentDetails.gstNumber || '',
+      invoiceNotes,
+      milestoneBreakdown: Array.isArray(paymentDetails.milestoneBreakdown) ? paymentDetails.milestoneBreakdown : [],
+      inquiryId: inquiry.id
+    });
+
+    const updated = await contactService.update(id, {
+      quotedAmount,
+      invoiceNotes,
+      lastInvoiceSentAt: new Date().toISOString(),
+      status: inquiry.status === 'unread' ? 'contacted' : inquiry.status
+    });
+
+    await logAuditEvent({
+      eventType: AuditEventType.INQUIRY_RECEIVED,
+      actor: req.adminUser?.email || 'admin',
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+      status: 'SUCCESS',
+      details: { action: 'invoice_sent', id, to: inquiry.email, quotedAmount, advanceAmount }
+    });
+
+    return ApiResponse.success(
+      res,
+      emailResult?.devFallback
+        ? `Invoice prepared in Dev Mode for ${inquiry.email}`
+        : `Milestone invoice sent to ${inquiry.email}`,
+      { inquiry: updated, devFallback: Boolean(emailResult?.devFallback) }
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const captureBlueprintUnlock = async (req, res, next) => {
+  try {
+    const cleanedEmail = sanitizeInput((req.body.email || '').toLowerCase(), 100);
+    const settings = (await settingsService.getById('general').catch(() => null)) || {};
+    const unlockConfig = settings.unlockableCaseStudy || {};
+
+    const lead = await contactService.create({
+      name: 'Blueprint Subscriber',
+      email: cleanedEmail,
+      phone: '',
+      company: '',
+      projectType: 'Architecture Blueprint Unlock',
+      budget: 'Blueprint Lead',
+      timeline: 'Immediate',
+      message: `Unlocked architectural blueprint: ${unlockConfig.headline || 'SaaS Scaling Blueprint'}`,
+      source: 'blueprint_unlock',
+      verificationStatus: 'lead_capture',
+      verificationMethod: 'email',
+      isEmailVerified: false,
+      isPhoneVerified: false,
+      status: 'unread',
+      paymentStatus: 'unpaid',
+      ip: req.ip,
+      userAgent: sanitizeInput(req.headers['user-agent'] || '', 150)
+    });
+
+    await logAuditEvent({
+      eventType: AuditEventType.INQUIRY_RECEIVED,
+      actor: cleanedEmail,
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+      status: 'SUCCESS',
+      details: { action: 'blueprint_unlocked', id: lead.id }
+    });
+
+    return ApiResponse.success(
+      res,
+      'Blueprint unlocked successfully',
+      {
+        id: lead.id,
+        blueprintUrl: unlockConfig.blueprintUrl || '',
+        unlockedTitle: unlockConfig.unlockedTitle || 'Blueprint Unlocked',
+        unlockedDescription: unlockConfig.unlockedDescription || ''
+      },
+      201
+    );
   } catch (error) {
     next(error);
   }

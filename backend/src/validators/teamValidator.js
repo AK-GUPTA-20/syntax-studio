@@ -30,18 +30,49 @@ export const validateTeamInput = [
     .notEmpty().withMessage('Role is required')
     .isLength({ min: 2, max: 100 }).withMessage('Role must be between 2 and 100 characters'),
   body('bio')
-    .optional()
+    .optional({ values: 'falsy' })
     .trim()
     .isLength({ max: 3000 }).withMessage('Bio cannot exceed 3,000 characters'),
+  body('shortBio')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 1000 }).withMessage('Short bio cannot exceed 1,000 characters'),
+  body('specialty')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 200 }).withMessage('Specialty cannot exceed 200 characters'),
+  body('quote')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 1000 }).withMessage('Quote cannot exceed 1,000 characters'),
   body('avatar')
-    .optional()
+    .optional({ values: 'falsy' })
     .trim()
     .isLength({ max: 1000 }).withMessage('Avatar URL cannot exceed 1,000 characters'),
+  body('profileImage')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 1000 }).withMessage('Profile image URL cannot exceed 1,000 characters'),
   body('skills')
     .optional()
     .isArray({ max: 50 }).withMessage('Skills must be an array of at most 50 items'),
-  body('order')
+  body('rolesTypewriter')
     .optional()
+    .isArray({ max: 20 }).withMessage('Roles typewriter must be an array of at most 20 items'),
+  body('stats')
+    .optional()
+    .isArray({ max: 15 }).withMessage('Stats must be an array of at most 15 items'),
+  body('journey')
+    .optional()
+    .isArray({ max: 30 }).withMessage('Journey must be an array of at most 30 items'),
+  body('education')
+    .optional()
+    .isObject().withMessage('Education must be an object'),
+  body('contact')
+    .optional()
+    .isObject().withMessage('Contact must be an object'),
+  body('order')
+    .optional({ values: 'falsy' })
     .isInt({ min: 0, max: 10000 }).withMessage('Order must be an integer between 0 and 10,000'),
 
   (req, res, next) => {

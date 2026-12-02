@@ -1,29 +1,41 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Calculator,
-  Sparkles,
-  Zap,
   CheckCircle2,
   Clock,
   Layers,
-  ShieldCheck,
   ArrowRight,
   Cpu,
   Database,
   Code2,
   Percent,
-  RefreshCw
+  RefreshCw,
+  Globe,
+  Smartphone,
+  Wallet,
+  Printer,
+  ExternalLink
 } from 'lucide-react';
+import { buildUpiUri, openPrintableEstimate } from '../utils/paymentHelpers';
 
-const PROJECT_TYPES = [
+const ICON_MAP = {
+  Layers,
+  Cpu,
+  Code2,
+  Database,
+  Globe,
+  Smartphone
+};
+
+const DEFAULT_PROJECT_TYPES = [
   {
     id: 'ecommerce',
     title: 'E-Commerce Storefront',
     description: 'High-converting online store with cart, payment gateway, inventory & order dashboard.',
     basePrice: 12000,
     baseWeeks: 3,
-    icon: Layers,
+    iconName: 'Layers',
     recommendedStack: ['Next.js', 'Node.js', 'Razorpay', 'Firestore', 'Tailwind']
   },
   {
@@ -32,7 +44,7 @@ const PROJECT_TYPES = [
     description: 'Multi-tenant cloud application with role-based auth, subscription billing, and real-time dashboard.',
     basePrice: 18000,
     baseWeeks: 4,
-    icon: Cpu,
+    iconName: 'Cpu',
     recommendedStack: ['React', 'Express', 'JWT Auth', 'PostgreSQL/Firestore', 'Stripe']
   },
   {
@@ -41,7 +53,7 @@ const PROJECT_TYPES = [
     description: 'Ultra-fast marketing website with rich animations, CMS content management & 100/100 Lighthouse SEO.',
     basePrice: 8000,
     baseWeeks: 2,
-    icon: Code2,
+    iconName: 'Code2',
     recommendedStack: ['Vite', 'React', 'Framer Motion', 'Tailwind CSS', 'Vercel']
   },
   {
@@ -50,12 +62,12 @@ const PROJECT_TYPES = [
     description: 'High-throughput microservices, database schema design, caching layers & secure webhooks.',
     basePrice: 14000,
     baseWeeks: 3,
-    icon: Database,
+    iconName: 'Database',
     recommendedStack: ['Node.js', 'Express', 'Redis', 'Firebase Admin', 'Docker']
   }
 ];
 
-const FEATURE_ADDONS = [
+const DEFAULT_FEATURE_ADDONS = [
   { id: 'auth', label: 'Auth & Role Permissions', price: 2000, days: 3 },
   { id: 'payment', label: 'Payment Gateway (UPI/Cards)', price: 3000, days: 4 },
   { id: 'ai', label: 'Gemini / AI Intelligence', price: 4500, days: 5 },
@@ -66,77 +78,188 @@ const FEATURE_ADDONS = [
   { id: 'audit', label: 'Bank-Grade Security Hardening', price: 2200, days: 3 }
 ];
 
-const TIMELINE_SPEEDS = [
-  { id: 'standard', label: 'Standard Delivery', multiplier: 1.0, badge: 'Standard Sprint' },
-  { id: 'express', label: 'Accelerated Pace', multiplier: 1.25, badge: '25% Faster' },
-  { id: 'urgent', label: 'Rapid Prototype / MVP', multiplier: 1.5, badge: 'Priority Sprint' }
+const DEFAULT_TIMELINE_SPEEDS = [
+  { id: 'standard', label: 'Standard Delivery', multiplier: 1.0, badge: 'Standard Sprint', description: 'Balanced sprints with comprehensive unit testing.' },
+  { id: 'express', label: 'Accelerated Pace', multiplier: 1.25, badge: '25% Faster', description: 'Dedicated daily pair-programming velocity.' },
+  { id: 'urgent', label: 'Rapid Prototype / MVP', multiplier: 1.5, badge: 'Priority Sprint', description: 'Fastest track with prioritized architecture delivery.' }
 ];
 
-export default function ProjectEstimator({ promoDiscount = 10 }) {
+export default function ProjectEstimator({ settings = null, promoDiscount: propDiscount }) {
   const navigate = useNavigate();
 
-  const [selectedType, setSelectedType] = useState('ecommerce');
+  const estimatorConfig = settings?.estimatorConfig;
+  if (estimatorConfig?.enabled === false) {
+    return null;
+  }
+
+  const projectTypes = useMemo(
+    () => (estimatorConfig?.projectTypes?.length ? estimatorConfig.projectTypes : DEFAULT_PROJECT_TYPES),
+    [estimatorConfig]
+  );
+  const featureAddons = useMemo(
+    () => (estimatorConfig?.featureAddons?.length ? estimatorConfig.featureAddons : DEFAULT_FEATURE_ADDONS),
+    [estimatorConfig]
+  );
+  const timelineSpeeds = useMemo(
+    () => (estimatorConfig?.timelineSpeeds?.length ? estimatorConfig.timelineSpeeds : DEFAULT_TIMELINE_SPEEDS),
+    [estimatorConfig]
+  );
+
+  const currency = estimatorConfig?.currencySymbol || settings?.paymentDetails?.currencySymbol || '₹';
+  const promoActive = settings?.promoActive !== false;
+  const activePromoCode = (settings?.promoCode || 'syntaxStudio').trim();
+  const promoDiscount =
+    settings?.discountPercentage !== undefined
+      ? Number(settings.discountPercentage) || 0
+      : propDiscount !== undefined
+      ? Number(propDiscount) || 0
+      : 10;
+
+  const paymentDetails = settings?.paymentDetails || {};
+  const gstEnabled = Boolean(paymentDetails.gstEnabled);
+  const gstPercentage = Number(paymentDetails.gstPercentage) || 0;
+  const advancePercentage =
+    paymentDetails.advancePercentage !== undefined ? Number(paymentDetails.advancePercentage) : 40;
+
+  const [selectedType, setSelectedType] = useState(projectTypes[0]?.id || 'ecommerce');
   const [selectedFeatures, setSelectedFeatures] = useState(['auth', 'payment', 'admin']);
-  const [selectedSpeed, setSelectedSpeed] = useState('standard');
+  const [selectedSpeed, setSelectedSpeed] = useState(timelineSpeeds[0]?.id || 'standard');
   const [applyPromo, setApplyPromo] = useState(true);
 
+  useEffect(() => {
+    if (projectTypes.length > 0 && !projectTypes.some((p) => p.id === selectedType)) {
+      setSelectedType(projectTypes[0].id);
+    }
+  }, [projectTypes, selectedType]);
+
+  useEffect(() => {
+    if (timelineSpeeds.length > 0 && !timelineSpeeds.some((s) => s.id === selectedSpeed)) {
+      setSelectedSpeed(timelineSpeeds[0].id);
+    }
+  }, [timelineSpeeds, selectedSpeed]);
+
+  useEffect(() => {
+    const validIds = new Set(featureAddons.map((f) => f.id));
+    setSelectedFeatures((prev) => prev.filter((id) => validIds.has(id)));
+  }, [featureAddons]);
+
   const toggleFeature = (id) => {
-    setSelectedFeatures(prev =>
-      prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id]
+    setSelectedFeatures((prev) =>
+      prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]
     );
   };
 
   const calculation = useMemo(() => {
-    const project = PROJECT_TYPES.find(p => p.id === selectedType) || PROJECT_TYPES[0];
+    const project = projectTypes.find((p) => p.id === selectedType) || projectTypes[0];
+    const basePrice = Number(project?.basePrice) || 0;
+    const baseWeeks = Number(project?.baseWeeks) || 2;
+
     const featuresCost = selectedFeatures.reduce((acc, featId) => {
-      const feat = FEATURE_ADDONS.find(f => f.id === featId);
-      return acc + (feat ? feat.price : 0);
+      const feat = featureAddons.find((f) => f.id === featId);
+      return acc + (feat ? Number(feat.price) || 0 : 0);
     }, 0);
 
     const featureDays = selectedFeatures.reduce((acc, featId) => {
-      const feat = FEATURE_ADDONS.find(f => f.id === featId);
-      return acc + (feat ? feat.days : 0);
+      const feat = featureAddons.find((f) => f.id === featId);
+      return acc + (feat ? Number(feat.days) || 0 : 0);
     }, 0);
 
-    const speed = TIMELINE_SPEEDS.find(s => s.id === selectedSpeed) || TIMELINE_SPEEDS[0];
+    const speed = timelineSpeeds.find((s) => s.id === selectedSpeed) || timelineSpeeds[0];
+    const multiplier = Number(speed?.multiplier) || 1.0;
 
-    const subtotal = (project.basePrice + featuresCost) * speed.multiplier;
-    const discountAmount = applyPromo ? (subtotal * promoDiscount) / 100 : 0;
-    const finalEstimate = Math.round(subtotal - discountAmount);
+    const subtotal = (basePrice + featuresCost) * multiplier;
+    const effectiveDiscount = promoActive && applyPromo ? (subtotal * promoDiscount) / 100 : 0;
+    const afterDiscount = Math.max(0, subtotal - effectiveDiscount);
+    const gstAmount = gstEnabled ? (afterDiscount * gstPercentage) / 100 : 0;
+    const finalEstimate = Math.round(afterDiscount + gstAmount);
+    const advanceAmount = Math.round((finalEstimate * advancePercentage) / 100);
 
-    const totalDays = Math.round((project.baseWeeks * 7 + featureDays) / (speed.multiplier === 1.5 ? 1.6 : (speed.multiplier === 1.25 ? 1.3 : 1)));
+    const speedFactor = multiplier >= 1.5 ? 1.6 : multiplier >= 1.25 ? 1.3 : 1;
+    const totalDays = Math.max(3, Math.round((baseWeeks * 7 + featureDays) / speedFactor));
     const totalWeeks = Math.max(1, Math.round(totalDays / 7));
 
     return {
       project,
+      basePrice,
+      featuresCost,
       subtotal: Math.round(subtotal),
-      discountAmount: Math.round(discountAmount),
+      discountAmount: Math.round(effectiveDiscount),
+      gstAmount: Math.round(gstAmount),
       finalEstimate,
+      advanceAmount,
       estimatedWeeks: totalWeeks,
       estimatedDays: totalDays,
       speed
     };
-  }, [selectedType, selectedFeatures, selectedSpeed, applyPromo, promoDiscount]);
+  }, [
+    projectTypes,
+    featureAddons,
+    timelineSpeeds,
+    selectedType,
+    selectedFeatures,
+    selectedSpeed,
+    applyPromo,
+    promoActive,
+    promoDiscount,
+    gstEnabled,
+    gstPercentage,
+    advancePercentage
+  ]);
 
   const handleProceedToContact = () => {
-    const typeObj = PROJECT_TYPES.find(p => p.id === selectedType);
-    const budgetRange = `₹${calculation.finalEstimate.toLocaleString('en-IN')} (Estimated)`;
-    const timelineLabel = `${calculation.estimatedWeeks} — ${calculation.estimatedWeeks + 1} Weeks (${calculation.speed.label})`;
+    const typeObj = calculation.project;
+    const formattedTotal = `${currency}${calculation.finalEstimate.toLocaleString('en-IN')}`;
+    const budgetRange = `${formattedTotal} (Estimated)`;
+    const timelineLabel = `${calculation.estimatedWeeks} — ${calculation.estimatedWeeks + 1} Weeks (${calculation.speed?.label || 'Standard'})`;
     const featureLabels = selectedFeatures
-      .map(id => FEATURE_ADDONS.find(f => f.id === id)?.label)
+      .map((id) => featureAddons.find((f) => f.id === id)?.label)
       .filter(Boolean)
       .join(', ');
+
+    const estimateDetails = {
+      projectTypeId: typeObj?.id,
+      projectTypeTitle: typeObj?.title,
+      basePrice: calculation.basePrice,
+      addons: selectedFeatures
+        .map((id) => featureAddons.find((f) => f.id === id))
+        .filter(Boolean)
+        .map((f) => ({ id: f.id, label: f.label, price: f.price, days: f.days })),
+      speedId: calculation.speed?.id,
+      speedLabel: calculation.speed?.label,
+      multiplier: calculation.speed?.multiplier,
+      subtotal: calculation.subtotal,
+      discountAmount: calculation.discountAmount,
+      gstAmount: calculation.gstAmount,
+      finalEstimate: calculation.finalEstimate,
+      advanceAmount: calculation.advanceAmount,
+      estimatedWeeks: calculation.estimatedWeeks,
+      currency
+    };
 
     const params = new URLSearchParams({
       projectType: typeObj?.title || 'Custom Engineering',
       budget: budgetRange,
       timeline: timelineLabel,
-      code: applyPromo ? 'syntaxStudio' : '',
-      scopeSummary: `Custom Scope: ${typeObj?.title} with [${featureLabels}]. Estimated ₹${calculation.finalEstimate.toLocaleString('en-IN')} within ${timelineLabel}.`
+      code: promoActive && applyPromo ? activePromoCode : '',
+      scopeSummary: `Custom Scope: ${typeObj?.title}${featureLabels ? ` with [${featureLabels}]` : ''}. Estimated ${formattedTotal}${gstEnabled ? ` (incl. ${gstPercentage}% GST)` : ''} within ${timelineLabel}.`
     });
 
-    navigate(`/contact?${params.toString()}`);
+    navigate(`/contact?${params.toString()}`, { state: { estimateDetails } });
   };
+
+  const kickoffUpiUri =
+    paymentDetails.enabled !== false &&
+    paymentDetails.showUpiDetails !== false &&
+    paymentDetails.upiId &&
+    calculation.advanceAmount > 0
+      ? buildUpiUri({
+          upiId: paymentDetails.upiId,
+          payeeName: paymentDetails.upiMerchantName || settings?.companyName || 'Syntax Studio',
+          amount: calculation.advanceAmount,
+          currencyCode: paymentDetails.currencyCode || 'INR',
+          note: `${calculation.project?.title || 'Project'} Kickoff Advance`
+        })
+      : '';
 
   return (
     <div className="relative rounded-2xl border border-border/80 bg-surface/90 backdrop-blur-xl p-6 sm:p-8 md:p-10 shadow-2xl overflow-hidden">
@@ -161,9 +284,9 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
 
         <button
           onClick={() => {
-            setSelectedType('ecommerce');
-            setSelectedFeatures(['auth', 'payment', 'admin']);
-            setSelectedSpeed('standard');
+            setSelectedType(projectTypes[0]?.id || 'ecommerce');
+            setSelectedFeatures(featureAddons.slice(0, 3).map((f) => f.id));
+            setSelectedSpeed(timelineSpeeds[0]?.id || 'standard');
             setApplyPromo(true);
           }}
           className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border/70 text-xs font-mono text-muted hover:text-text hover:border-border transition-all"
@@ -184,8 +307,8 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
               <span className="text-cyan font-semibold">1 of 3</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {PROJECT_TYPES.map((type) => {
-                const Icon = type.icon;
+              {projectTypes.map((type) => {
+                const Icon = type.icon || ICON_MAP[type.iconName] || Layers;
                 const isSelected = selectedType === type.id;
                 return (
                   <button
@@ -203,7 +326,7 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
                         <Icon size={16} />
                       </div>
                       <span className="font-mono text-xs text-muted">
-                        from ₹{type.basePrice.toLocaleString('en-IN')}
+                        from {currency}{Number(type.basePrice || 0).toLocaleString('en-IN')}
                       </span>
                     </div>
                     <div className="font-display font-semibold text-sm text-text">
@@ -225,7 +348,7 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
               <span className="text-amber font-semibold">{selectedFeatures.length} Selected</span>
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {FEATURE_ADDONS.map((feat) => {
+              {featureAddons.map((feat) => {
                 const isChecked = selectedFeatures.includes(feat.id);
                 return (
                   <button
@@ -242,7 +365,9 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
                       <div className="w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors">
                         {isChecked && <CheckCircle2 size={13} className="text-amber" />}
                       </div>
-                      <span className="text-[10px] font-mono text-muted">+₹{feat.price}</span>
+                      <span className="text-[10px] font-mono text-muted">
+                        +{currency}{Number(feat.price || 0).toLocaleString('en-IN')}
+                      </span>
                     </div>
                     <div className="text-xs font-medium leading-tight">
                       {feat.label}
@@ -260,7 +385,7 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
               <span className="text-green font-semibold">Speed Profile</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {TIMELINE_SPEEDS.map((speed) => {
+              {timelineSpeeds.map((speed) => {
                 const isSpeedSelected = selectedSpeed === speed.id;
                 return (
                   <button
@@ -275,14 +400,19 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
                   >
                     <div className="flex items-center justify-between gap-1 mb-1">
                       <span className="font-semibold text-xs text-text">{speed.label}</span>
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface3 text-green">
-                        {speed.badge}
-                      </span>
+                      {speed.badge && (
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface3 text-green">
+                          {speed.badge}
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-muted">
-                      {speed.id === 'standard' && 'Balanced sprints with comprehensive unit testing.'}
-                      {speed.id === 'express' && 'Dedicated daily pair-programming velocity.'}
-                      {speed.id === 'urgent' && 'Fastest track with prioritized architecture delivery.'}
+                      {speed.description ||
+                        (speed.id === 'standard'
+                          ? 'Balanced sprints with comprehensive unit testing.'
+                          : speed.id === 'express'
+                          ? 'Dedicated daily pair-programming velocity.'
+                          : 'Fastest track with prioritized architecture delivery.')}
                     </p>
                   </button>
                 );
@@ -303,63 +433,75 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
             </div>
 
             {/* Architecture Stack Tag Chips */}
-            <div>
-              <div className="text-xs font-mono text-muted mb-2">Recommended Engine:</div>
-              <div className="flex flex-wrap gap-1.5">
-                {calculation.project.recommendedStack.map((tech) => (
-                  <span
-                    key={tech}
-                    className="px-2.5 py-1 rounded-md bg-surface3 border border-border/80 text-[11px] font-mono text-cyan"
-                  >
-                    {tech}
-                  </span>
-                ))}
+            {(calculation.project?.recommendedStack || []).length > 0 && (
+              <div>
+                <div className="text-xs font-mono text-muted mb-2">Recommended Engine:</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {calculation.project.recommendedStack.map((tech) => (
+                    <span
+                      key={tech}
+                      className="px-2.5 py-1 rounded-md bg-surface3 border border-border/80 text-[11px] font-mono text-cyan"
+                    >
+                      {tech}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Price Calculations */}
             <div className="space-y-2.5 font-mono text-xs">
               <div className="flex justify-between text-muted">
                 <span>Base Platform:</span>
-                <span className="text-text font-semibold">₹{calculation.project.basePrice.toLocaleString('en-IN')}</span>
+                <span className="text-text font-semibold">
+                  {currency}{calculation.basePrice.toLocaleString('en-IN')}
+                </span>
               </div>
               <div className="flex justify-between text-muted">
                 <span>Selected Add-Ons ({selectedFeatures.length}):</span>
                 <span className="text-text font-semibold">
-                  +₹{selectedFeatures.reduce((acc, id) => acc + (FEATURE_ADDONS.find(f => f.id === id)?.price || 0), 0).toLocaleString('en-IN')}
+                  +{currency}{calculation.featuresCost.toLocaleString('en-IN')}
                 </span>
               </div>
-              {calculation.speed.multiplier > 1.0 && (
+              {Number(calculation.speed?.multiplier || 1) > 1.0 && (
                 <div className="flex justify-between text-muted">
                   <span>Sprint Acceleration:</span>
-                  <span className="text-amber">+{Math.round((calculation.speed.multiplier - 1) * 100)}%</span>
+                  <span className="text-amber">+{Math.round((Number(calculation.speed.multiplier) - 1) * 100)}%</span>
                 </div>
               )}
-              {applyPromo && calculation.discountAmount > 0 && (
+              {promoActive && applyPromo && calculation.discountAmount > 0 && (
                 <div className="flex justify-between text-green">
                   <span className="flex items-center gap-1">
                     <Percent size={11} />
                     <span>Promo Discount ({promoDiscount}%):</span>
                   </span>
-                  <span>-₹{calculation.discountAmount.toLocaleString('en-IN')}</span>
+                  <span>-{currency}{calculation.discountAmount.toLocaleString('en-IN')}</span>
+                </div>
+              )}
+              {gstEnabled && calculation.gstAmount > 0 && (
+                <div className="flex justify-between text-muted">
+                  <span>GST ({gstPercentage}%):</span>
+                  <span className="text-text">+{currency}{calculation.gstAmount.toLocaleString('en-IN')}</span>
                 </div>
               )}
             </div>
 
             {/* Promo Code Toggle */}
-            <div className="pt-2">
-              <label className="flex items-center gap-2 text-xs font-mono cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={applyPromo}
-                  onChange={(e) => setApplyPromo(e.target.checked)}
-                  className="rounded border-border text-amber focus:ring-amber bg-surface3"
-                />
-                <span className="text-muted">
-                  Apply active studio discount code (<span className="text-amber font-semibold">syntaxStudio</span>)
-                </span>
-              </label>
-            </div>
+            {promoActive && promoDiscount > 0 && (
+              <div className="pt-2">
+                <label className="flex items-center gap-2 text-xs font-mono cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={applyPromo}
+                    onChange={(e) => setApplyPromo(e.target.checked)}
+                    className="rounded border-border text-amber focus:ring-amber bg-surface3"
+                  />
+                  <span className="text-muted">
+                    Apply active studio discount code (<span className="text-amber font-semibold">{activePromoCode}</span>)
+                  </span>
+                </label>
+              </div>
+            )}
 
             {/* Big Total & Timeline */}
             <div className="p-4 rounded-xl bg-ink/70 border border-border/80 space-y-3">
@@ -367,11 +509,23 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
                 <div className="text-[11px] font-mono text-muted uppercase tracking-wider">Ballpark Investment</div>
                 <div className="flex items-baseline gap-2 mt-0.5">
                   <span className="font-display text-3xl sm:text-4xl font-bold text-amber">
-                    ₹{calculation.finalEstimate.toLocaleString('en-IN')}
+                    {currency}{calculation.finalEstimate.toLocaleString('en-IN')}
                   </span>
                   <span className="text-xs font-mono text-muted">/ milestone-fixed</span>
                 </div>
               </div>
+
+              {advancePercentage > 0 && (
+                <div className="flex items-center justify-between pt-2 border-t border-border/50 text-[11px] font-mono text-muted">
+                  <span className="flex items-center gap-1.5">
+                    <Wallet size={12} className="text-amber" />
+                    <span>Kickoff Advance ({advancePercentage}%):</span>
+                  </span>
+                  <span className="text-text font-semibold">
+                    {currency}{calculation.advanceAmount.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-center gap-2 pt-2 border-t border-border/50 text-xs font-mono text-cyan">
                 <Clock size={14} className="text-cyan shrink-0" />
@@ -381,15 +535,51 @@ export default function ProjectEstimator({ promoDiscount = 10 }) {
           </div>
 
           {/* Action CTA */}
-          <div className="mt-6 pt-4 border-t border-border/60">
+          <div className="mt-6 pt-4 border-t border-border/60 space-y-2.5">
             <button
+              type="button"
               onClick={handleProceedToContact}
               className="w-full group py-3 px-5 rounded-xl bg-amber hover:bg-amber/90 text-ink font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-glow-amber/25 hover:shadow-glow-amber-lg active:scale-[0.99]"
             >
               <span>Lock In This Scope & Book Sprint</span>
               <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
             </button>
-            <p className="text-[11px] text-center text-muted mt-2 font-mono">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  openPrintableEstimate({
+                    studioName: settings?.companyName || 'Syntax Studio',
+                    settings,
+                    calculation,
+                    selectedFeatures,
+                    featureAddons,
+                    currency,
+                    promoActive,
+                    applyPromo,
+                    activePromoCode,
+                    promoDiscount,
+                    gstEnabled,
+                    gstPercentage,
+                    advancePercentage
+                  })
+                }
+                className="flex-1 py-2 px-3 rounded-lg bg-surface border border-border text-xs font-mono text-muted hover:text-text hover:border-cyan/50 transition-colors flex items-center justify-center gap-1.5"
+              >
+                <Printer size={13} />
+                <span>Download Scope PDF</span>
+              </button>
+              {kickoffUpiUri && (
+                <a
+                  href={kickoffUpiUri}
+                  className="flex-1 py-2 px-3 rounded-lg bg-cyan/10 border border-cyan/30 text-xs font-mono text-cyan hover:bg-cyan/20 transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <ExternalLink size={13} />
+                  <span>UPI Advance ({currency}{calculation.advanceAmount.toLocaleString('en-IN')})</span>
+                </a>
+              )}
+            </div>
+            <p className="text-[11px] text-center text-muted mt-1 font-mono">
               Pre-fills your inquiry details • 14-day warranty included • Zero obligation
             </p>
           </div>

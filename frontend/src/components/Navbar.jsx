@@ -37,15 +37,25 @@ export default function Navbar() {
   ];
 
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? 'bg-ink/90 backdrop-blur-md border-b border-border shadow-2xl shadow-black/50 py-3.5'
-          : 'bg-ink/60 backdrop-blur-sm border-b border-border/60 py-5'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between">
-        {/* Brand / Logo */}
+    <>
+      {/* Promotional Top Banner */}
+      <div className="bg-gradient-to-r from-amber to-amber/90 text-ink text-center py-2 px-4 text-xs font-mono font-bold flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 z-[60] relative">
+        <span className="flex items-center gap-1.5"><ShieldCheck size={14} /> Free Technical Audit</span>
+        <span className="hidden sm:inline-block">Is your current stack losing you money?</span>
+        <Link to="/contact" className="underline underline-offset-2 hover:text-black transition-colors">
+          Get a free performance & architecture review →
+        </Link>
+      </div>
+
+      <header
+        className={`sticky top-0 z-50 transition-all duration-300 ${
+          scrolled
+            ? 'bg-ink/90 backdrop-blur-md border-b border-border shadow-2xl shadow-black/50 py-3.5'
+            : 'bg-ink/60 backdrop-blur-sm border-b border-border/60 py-5'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between">
+          {/* Brand / Logo */}
         <Link
           to="/"
           className="flex items-center gap-2.5 font-mono text-base tracking-tight hover:opacity-90 transition-opacity"
@@ -186,5 +196,6 @@ export default function Navbar() {
         </div>
       )}
     </header>
+    </>
   );
 }

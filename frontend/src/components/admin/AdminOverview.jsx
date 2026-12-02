@@ -18,6 +18,7 @@ import {
   Users,
   Server
 } from 'lucide-react';
+import { parseBudgetAmount } from '../../utils/paymentHelpers';
 
 export default function AdminOverview({
   projects = [],
@@ -41,20 +42,16 @@ export default function AdminOverview({
     const closed = inquiries.filter((i) => ['closed', 'archived'].includes(i.status)).length;
     const total = inquiries.length;
 
-    // Parse budgets to approximate pipeline
+    // Parse actual numeric budgets & quoted amounts to compute pipeline
     let estimatedPipeline = 0;
+    let collectedRevenue = 0;
     inquiries.forEach((inq) => {
-      const budgetStr = (inq.budget || '').toLowerCase();
-      if (budgetStr.includes('50,000') || budgetStr.includes('50k')) {
-        estimatedPipeline += 50000;
-      } else if (budgetStr.includes('25,000') || budgetStr.includes('25k')) {
-        estimatedPipeline += 25000;
-      } else if (budgetStr.includes('15,000') || budgetStr.includes('15k')) {
-        estimatedPipeline += 15000;
-      } else if (budgetStr.includes('5,000') || budgetStr.includes('5k')) {
-        estimatedPipeline += 5000;
-      } else {
-        estimatedPipeline += 20000; // default average
+      const amount = parseBudgetAmount(inq);
+      estimatedPipeline += amount;
+      if (inq.paymentStatus === 'paid') {
+        collectedRevenue += amount;
+      } else if (inq.paymentStatus === 'advance_paid') {
+        collectedRevenue += Math.round(amount * 0.4);
       }
     });
 
@@ -70,6 +67,7 @@ export default function AdminOverview({
       closed,
       total,
       estimatedPipeline,
+      collectedRevenue,
       verifiedPercent
     };
   }, [inquiries]);
@@ -163,7 +161,9 @@ export default function AdminOverview({
           </div>
           <div className="text-xs font-mono text-muted mt-1">Est. Project Pipeline</div>
           <div className="text-[10px] font-mono text-muted mt-2">
-            Across {inquiryStats.total} active leads
+            {inquiryStats.collectedRevenue > 0
+              ? `₹${inquiryStats.collectedRevenue.toLocaleString('en-IN')} collected`
+              : `Across ${inquiryStats.total} active leads`}
           </div>
         </div>
 
@@ -247,11 +247,11 @@ export default function AdminOverview({
             </span>
           </div>
           <div className="text-2xl font-display font-bold text-text group-hover:text-green transition-colors">
-            25 / 25
+            {auditLogs.length}
           </div>
-          <div className="text-xs font-mono text-muted mt-1">OWASP Controls</div>
+          <div className="text-xs font-mono text-muted mt-1">Audit Events</div>
           <div className="text-[10px] font-mono text-green mt-2 flex items-center gap-1">
-            <CheckCircle size={10} /> Fully Hardened
+            <CheckCircle size={10} /> {auditLogs.filter(l => l.status === 'BLOCKED').length} threats blocked
           </div>
         </div>
       </div>

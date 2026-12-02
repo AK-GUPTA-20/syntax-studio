@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ArrowRight, Clock, Sparkles, Tag } from 'lucide-react';
 
-export default function ServiceCard({ service }) {
+export default function ServiceCard({ service, currencySymbol = '₹' }) {
   const {
     code = '01',
     title,
@@ -16,7 +16,11 @@ export default function ServiceCard({ service }) {
     enabled
   } = service;
   
-  const displayPrice = priceLabel ? priceLabel : price ? `Starting from ₹${Number(price).toLocaleString('en-IN')}` : null;
+  const displayPrice = priceLabel
+    ? priceLabel
+    : price > 0
+    ? `Starting from ${currencySymbol}${Number(price).toLocaleString('en-IN')}`
+    : null;
 
   return (
     <div className="rounded-2xl border border-border bg-surface hover:border-cyan/40 p-6 sm:p-8 hover-lift flex flex-col justify-between transition-all duration-300 relative group overflow-hidden shadow-lg">

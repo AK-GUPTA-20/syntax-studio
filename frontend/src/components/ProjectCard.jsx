@@ -79,6 +79,10 @@ export default function ProjectCard({ project }) {
         <img
           src={displayImage}
           alt={title}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80';
+          }}
           className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-105"
         />
 

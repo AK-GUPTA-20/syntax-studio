@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation } from 'react-router-dom';
 import {
   Mail,
   Phone,
@@ -163,6 +163,8 @@ function StatusBadge({ verified, label }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function ContactPage() {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const estimateDetails = location.state?.estimateDetails || null;
   const preselectedService  = searchParams.get('service')  || searchParams.get('projectType') || '';
   const preselectedFounder  = searchParams.get('founder')  || '';
   const preselectedProject  = searchParams.get('project')  || searchParams.get('projectRef') || '';
@@ -321,15 +323,35 @@ export default function ContactPage() {
   }, [formData.phone]);
 
   // ─── Dynamic options ──────────────────────────────────────────────────────
+  const currencySymbol = settings?.paymentDetails?.currencySymbol || '₹';
   const projectTypes = (settings?.projectTypes?.length > 0) ? settings.projectTypes
-    : (services?.length > 0 ? services.map(s => s.title) : []);
-  const budgetRanges   = settings?.budgetRanges?.length   > 0 ? settings.budgetRanges   : [];
-  const timelineRanges = settings?.timelineRanges?.length > 0 ? settings.timelineRanges : [];
+    : (services?.length > 0 ? services.filter(s => s.enabled !== false).map(s => s.title) : ['Custom Engineering']);
 
-  const projectTypeOptions = services.map(s => ({
-    label: s.price ? `${s.title} — ₹${Number(s.price).toLocaleString('en-IN')}` : s.title,
-    value: s.title
-  })).filter(s => s.enabled !== false);
+  const baseBudgetRanges = settings?.budgetRanges?.length > 0
+    ? settings.budgetRanges
+    : ['₹8,000 – ₹15,000', '₹15,000 – ₹30,000', '₹30,000 – ₹60,000', '₹60,000+'];
+  const budgetRanges = preselectedBudget && !baseBudgetRanges.includes(preselectedBudget)
+    ? [preselectedBudget, ...baseBudgetRanges]
+    : baseBudgetRanges;
+
+  const baseTimelineRanges = settings?.timelineRanges?.length > 0
+    ? settings.timelineRanges
+    : ['1 – 2 Weeks (Express)', '2 – 4 Weeks (Standard)', '1 – 2 Months', '2+ Months (Enterprise)'];
+  const timelineRanges = preselectedTimeline && !baseTimelineRanges.includes(preselectedTimeline)
+    ? [preselectedTimeline, ...baseTimelineRanges]
+    : baseTimelineRanges;
+
+  const baseProjectTypeOptions = services
+    .filter(s => s.enabled !== false)
+    .map(s => ({
+      label: s.price > 0 ? `${s.title} — ${currencySymbol}${Number(s.price).toLocaleString('en-IN')}` : s.title,
+      value: s.title
+    }));
+  const projectTypeOptions = preselectedService &&
+    baseProjectTypeOptions.length > 0 &&
+    !baseProjectTypeOptions.some(o => o.value.toLowerCase() === preselectedService.toLowerCase())
+    ? [{ label: preselectedService, value: preselectedService }, ...baseProjectTypeOptions]
+    : baseProjectTypeOptions;
 
   useEffect(() => {
     setFormData(prev => {
@@ -561,6 +583,7 @@ export default function ContactPage() {
         firebaseToken: tokenToUse || '',
         emailVerificationProof: emailVerificationProof || '',
         verificationMethod,
+        estimateDetails,
         termsAccepted: true
       };
 
@@ -650,7 +673,13 @@ export default function ContactPage() {
 
         {/* ── Stats Strip ─────────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-12 max-w-3xl mx-auto">
-          {STATS.map(({ value, label, icon: Icon }) => (
+          {(settings?.contactStats?.length > 0
+            ? settings.contactStats.map((st, idx) => ({
+                ...st,
+                icon: STATS[idx % STATS.length].icon
+              }))
+            : STATS
+          ).map(({ value, label, icon: Icon }) => (
             <div key={label} className="p-4 rounded-2xl border border-border bg-surface/60 backdrop-blur-sm flex flex-col items-center text-center gap-1">
               <Icon size={18} className="text-amber mb-1" />
               <span className="font-display text-2xl font-bold text-text">{value}</span>
@@ -989,7 +1018,7 @@ export default function ContactPage() {
                           </div>
                         </Field>
 
-                        <Field label="Budget (INR ₹)" required>
+                        <Field label={`Budget (${settings?.paymentDetails?.currencyCode || 'INR'} ${currencySymbol})`} required>
                           <div className="relative">
                             <Wallet size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                             <select name="budget" value={formData.budget} onChange={handleChange}
@@ -1291,6 +1320,50 @@ export default function ContactPage() {
                 ))}
               </div>
             </div>
+
+            {/* Studio payment & milestone terms */}
+            {settings?.paymentDetails?.enabled !== false && settings?.paymentDetails && (
+              <div className="p-6 rounded-2xl border border-border bg-surface space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-mono text-cyan font-semibold uppercase tracking-wider">
+                    // Billing & Payment Terms
+                  </p>
+                  <a href="/services#payment-details" className="text-[10px] font-mono text-amber hover:underline">
+                    view_details() ↗
+                  </a>
+                </div>
+                {(settings.paymentDetails.milestoneBreakdown || []).length > 0 && (
+                  <div className="space-y-1.5">
+                    {settings.paymentDetails.milestoneBreakdown.map((ms, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs font-mono text-muted">
+                        <span className="truncate pr-2">{ms.label}</span>
+                        <span className="text-amber font-bold shrink-0">{ms.percentage}%</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {settings.paymentDetails.showUpiDetails !== false && settings.paymentDetails.upiId && (
+                  <p className="text-[11px] font-mono text-muted pt-2 border-t border-border/60">
+                    UPI: <span className="text-text">{settings.paymentDetails.upiId}</span>
+                  </p>
+                )}
+                {settings.paymentDetails.gstEnabled && (
+                  <p className="text-[11px] font-mono text-muted">
+                    GST: <span className="text-text">{settings.paymentDetails.gstPercentage}%</span>
+                    {settings.paymentDetails.gstNumber ? ` (${settings.paymentDetails.gstNumber})` : ''}
+                  </p>
+                )}
+                {settings.paymentDetails.showPaymentLink !== false && settings.paymentDetails.paymentLink && (
+                  <SafeExternalLink
+                    href={settings.paymentDetails.paymentLink}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-mono text-amber hover:underline pt-1"
+                  >
+                    <Wallet size={12} />
+                    <span>Direct Payment Gateway Link ↗</span>
+                  </SafeExternalLink>
+                )}
+              </div>
+            )}
 
             {/* Studio commitments */}
             {settings?.commitments?.length > 0 && (

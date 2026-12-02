@@ -180,6 +180,23 @@ export const deleteInquiry = async (id, token) => {
   return res.data;
 };
 
+export const sendInquiryInvoiceApi = async (id, payload, token) => {
+  const res = await request(`/contact/${id}/send-invoice`, {
+    method: 'POST',
+    headers: { ...authHeader(token) },
+    body: JSON.stringify(payload || {}),
+  });
+  return res;
+};
+
+export const unlockBlueprintApi = async (email) => {
+  const res = await request('/contact/blueprint-unlock', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+  return res.data;
+};
+
 export const createProjectApi = async (payload, token) => {
   const res = await request('/projects', {
     method: 'POST',

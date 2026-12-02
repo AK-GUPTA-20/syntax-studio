@@ -30,6 +30,8 @@ import AgencyComparison from '../components/AgencyComparison';
 import ProcessRoadmap from '../components/ProcessRoadmap';
 import FaqAccordion from '../components/FaqAccordion';
 import TechStackTicker from '../components/TechStackTicker';
+import UnlockableCaseStudy from '../components/cro/UnlockableCaseStudy';
+import RoadmapBuilder from '../components/cro/RoadmapBuilder';
 import { ProjectSkeleton, ServiceSkeleton, TestimonialSkeleton } from '../components/SkeletonLoader';
 
 export default function HomePage() {
@@ -85,9 +87,9 @@ export default function HomePage() {
 
         <div className="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
           {/* Top Announcement Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-surface/80 backdrop-blur-md text-xs font-mono mb-8 text-cyan shadow-sm">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-surface/80 backdrop-blur-md text-xs font-mono mb-6 text-cyan shadow-sm">
             <span className="w-2 h-2 rounded-full bg-cyan animate-pulse"></span>
-            <span>// {settings?.heroAnnouncement || '2-person engineering studio • Galgotias & ABES co-founders • Q4 Sprints Open'}</span>
+            <span>// {settings?.heroAnnouncement || '2-person engineering studio • Galgotias & ABES co-founders'}</span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
@@ -232,12 +234,15 @@ export default function HomePage() {
               {[1, 2, 3, 4].map((n) => <ProjectSkeleton key={n} />)}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
               {top4PriorityProjects.map((project) => (
                 <ProjectCard key={project.id} project={project} />
               ))}
             </div>
           )}
+
+          {/* CRO: Unlockable Premium Case Study */}
+          <UnlockableCaseStudy settings={settings} />
         </div>
       </section>
 
@@ -277,7 +282,11 @@ export default function HomePage() {
           ) : (
             <div className={`grid grid-cols-1 ${services.filter(s => s.enabled !== false).length <= 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'} gap-8`}>
               {services.filter(s => s.enabled !== false).map((service) => (
-                <ServiceCard key={service.id} service={service} />
+                <ServiceCard
+                  key={service.id}
+                  service={service}
+                  currencySymbol={settings?.paymentDetails?.currencySymbol || '₹'}
+                />
               ))}
             </div>
           )}
@@ -357,36 +366,10 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 11.5 INTERACTIVE ESTIMATOR CALLOUT BANNER */}
-      <section className="py-16 border-t border-border bg-gradient-to-r from-amber/[0.04] via-surface to-cyan/[0.04]">
+      {/* 11.5 INTERACTIVE ROADMAP BUILDER (CRO) */}
+      <section className="py-24 border-t border-border bg-gradient-to-r from-amber/[0.02] via-surface to-cyan/[0.02]">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <div className="p-8 sm:p-12 rounded-2xl border border-amber/30 bg-surface/90 relative overflow-hidden shadow-2xl flex flex-col md:flex-row items-center justify-between gap-8 backdrop-blur-sm">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-amber/10 rounded-full blur-3xl pointer-events-none" />
-            
-            <div className="space-y-3 max-w-2xl relative z-10">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber/10 border border-amber/30 text-amber text-xs font-mono">
-                <Sparkles size={12} />
-                <span>Interactive Cost & Architecture Tool</span>
-              </div>
-              <h3 className="font-display text-2xl sm:text-3xl font-bold text-text">
-                Want an instant budget & timeline estimate for your project?
-              </h3>
-              <p className="text-sm text-muted font-sans leading-relaxed">
-                Configure your required tech stacks, milestones, and deliverable scope. Get algorithmic real-time cost projections with our transparent formula and apply a 10% promo code before speaking to our founders.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center gap-4 shrink-0 relative z-10">
-              <Link
-                to="/services#estimator"
-                className="px-6 py-3.5 rounded-xl text-sm font-mono font-bold bg-amber text-ink hover:bg-amber/90 transition-all shadow-md active:scale-95 flex items-center gap-2"
-              >
-                <Calculator size={16} />
-                <span>Calculate Scope & Price</span>
-                <ArrowRight size={15} />
-              </Link>
-            </div>
-          </div>
+          <RoadmapBuilder />
         </div>
       </section>
 

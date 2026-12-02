@@ -349,3 +349,146 @@ export const sendConfirmationEmail = async ({ to, name, projectType, budget, tim
     return null;
   }
 };
+
+// ─── Template 3: Milestone Invoice / Payment Request Email ────────────────────
+export const generateInvoiceEmailHtml = ({
+  studioName = 'Syntax Studio',
+  name,
+  projectType,
+  quotedAmount,
+  advanceAmount,
+  advancePercentage = 40,
+  currencySymbol = '₹',
+  upiId,
+  upiLink,
+  paymentLink,
+  bankDetails = {},
+  gstEnabled = false,
+  gstPercentage = 18,
+  gstNumber = '',
+  invoiceNotes = '',
+  milestoneBreakdown = [],
+  inquiryId
+}) => {
+  const formattedTotal = `${currencySymbol}${Number(quotedAmount || 0).toLocaleString('en-IN')}`;
+  const formattedAdvance = `${currencySymbol}${Number(advanceAmount || 0).toLocaleString('en-IN')}`;
+  const hasBank = bankDetails?.accountNumber || bankDetails?.bankName;
+
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Project Proposal &amp; Milestone Invoice — ${studioName}</title>
+  <style>${BASE_STYLES}</style>
+</head>
+<body style="margin:0;padding:0;background:#0b0f19;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0b0f19;width:100%;">
+  <tr>
+    <td align="center" style="padding:24px 10px;">
+      <table class="container" cellpadding="0" cellspacing="0" border="0" style="max-width:580px;width:100%;background:#111827;border:1px solid #1f293d;border-radius:16px;overflow:hidden;">
+        <tr>
+          <td class="header" align="center" style="background:linear-gradient(135deg,#0e1526 0%,#0a1020 100%);border-bottom:1px solid #1f293d;padding:26px 20px;">
+            <div class="brand-badge" style="display:inline-block;font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;font-weight:600;color:#e8a33d;background:rgba(232,163,61,.1);border:1px solid rgba(232,163,61,.3);padding:4px 12px;border-radius:9999px;margin-bottom:8px;">// PROJECT QUOTE &amp; MILESTONE INVOICE</div>
+            <h1 class="brand-title" style="font-size:22px;font-weight:800;color:#fff;margin:0;">${studioName}</h1>
+            <p class="brand-sub" style="font-size:12px;color:#64748b;margin:4px 0 0;font-family:'SFMono-Regular',Consolas,monospace;">Ref: ${inquiryId || '—'}</p>
+          </td>
+        </tr>
+        <tr>
+          <td class="content" style="padding:28px 22px;">
+            <h2 class="h2" style="font-size:20px;font-weight:700;color:#f8fafc;margin:0 0 12px;">Hi ${name},</h2>
+            <p class="p" style="font-size:14px;line-height:1.65;color:#94a3b8;margin:0 0 18px;">
+              Here is your finalized milestone quote and payment details for <strong>${projectType || 'Custom Engineering'}</strong>.
+            </p>
+
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0a0f1d;border:1px solid #1e293b;border-radius:12px;padding:16px;margin:16px 0;">
+              <tr>
+                <td style="padding:6px 0;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#64748b;text-transform:uppercase;">Total Project Quote</td>
+                <td align="right" style="padding:6px 0;font-size:18px;color:#f8fafc;font-weight:800;">${formattedTotal}</td>
+              </tr>
+              <tr>
+                <td style="padding:8px 0;border-top:1px solid #131d2e;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#5fc8c8;text-transform:uppercase;">Kickoff Advance (${advancePercentage}%)</td>
+                <td align="right" style="padding:8px 0;border-top:1px solid #131d2e;font-size:18px;color:#e8a33d;font-weight:800;">${formattedAdvance}</td>
+              </tr>
+              ${gstEnabled ? `
+              <tr>
+                <td style="padding:6px 0;border-top:1px solid #131d2e;font-size:11px;color:#64748b;">Tax / GST</td>
+                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:12px;color:#cbd5e1;">${gstPercentage}%${gstNumber ? ` (${gstNumber})` : ''}</td>
+              </tr>` : ''}
+            </table>
+
+            ${milestoneBreakdown.length > 0 ? `
+            <div style="margin:18px 0;padding:14px 16px;background:#070b14;border:1px solid #1e293b;border-radius:12px;">
+              <div style="font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#5fc8c8;text-transform:uppercase;margin-bottom:8px;">Milestone Schedule</div>
+              ${milestoneBreakdown.map((m) => `
+                <div style="padding:5px 0;font-size:12px;color:#cbd5e1;border-bottom:1px solid #111827;">
+                  <strong style="color:#e8a33d;">${m.percentage}%</strong> &mdash; ${m.label}${m.note ? ` <span style="color:#64748b;">(${m.note})</span>` : ''}
+                </div>
+              `).join('')}
+            </div>` : ''}
+
+            ${(paymentLink || upiLink) ? `
+            <div style="text-align:center;margin:22px 0;">
+              ${paymentLink ? `<a href="${paymentLink}" class="btn" target="_blank" style="background:#e8a33d;color:#0b0f19 !important;font-size:14px;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;display:inline-block;margin:4px;">Pay Online &rarr;</a>` : ''}
+              ${upiLink ? `<a href="${upiLink}" class="btn" style="background:#5fc8c8;color:#0b0f19 !important;font-size:14px;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;display:inline-block;margin:4px;">Pay via UPI App &rarr;</a>` : ''}
+            </div>` : ''}
+
+            ${(upiId || hasBank) ? `
+            <div style="background:#0a0f1d;border:1px solid #1e293b;border-radius:12px;padding:14px 16px;margin:16px 0;font-size:12px;color:#94a3b8;line-height:1.7;">
+              <div style="font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#e8a33d;margin-bottom:6px;">DIRECT PAYMENT CHANNELS</div>
+              ${upiId ? `<div><strong>UPI ID:</strong> <span style="color:#f8fafc;">${upiId}</span></div>` : ''}
+              ${bankDetails?.accountHolderName ? `<div><strong>Account Holder:</strong> <span style="color:#f8fafc;">${bankDetails.accountHolderName}</span></div>` : ''}
+              ${bankDetails?.bankName ? `<div><strong>Bank:</strong> <span style="color:#f8fafc;">${bankDetails.bankName}</span></div>` : ''}
+              ${bankDetails?.accountNumber ? `<div><strong>Account No.:</strong> <span style="color:#f8fafc;">${bankDetails.accountNumber}</span></div>` : ''}
+              ${bankDetails?.ifscCode ? `<div><strong>IFSC:</strong> <span style="color:#5fc8c8;">${bankDetails.ifscCode}</span></div>` : ''}
+            </div>` : ''}
+
+            ${invoiceNotes ? `<p class="p" style="font-size:12.5px;color:#cbd5e1;background:rgba(95,200,200,.06);border-left:3px solid #5fc8c8;padding:10px 14px;border-radius:0 8px 8px 0;">${invoiceNotes}</p>` : ''}
+          </td>
+        </tr>
+        <tr>
+          <td class="footer" style="background:#070b14;border-top:1px solid #1f293d;padding:18px 20px;text-align:center;font-size:11px;color:#334155;">
+            &copy; ${CURRENT_YEAR()} ${studioName} &bull; <a href="${WEBSITE_URL}/services#payment-details" style="color:#5fc8c8;">View Billing Details</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>`.trim();
+};
+
+export const sendInvoiceEmail = async (params) => {
+  const resend = getResend();
+  const from = FROM_SENDER();
+  const html = generateInvoiceEmailHtml(params);
+  const { to, name, projectType, quotedAmount, advanceAmount, currencySymbol = '₹', studioName = 'Syntax Studio' } = params;
+
+  try {
+    const response = await resend.emails.send({
+      from,
+      to,
+      subject: `Milestone Quote & Invoice (${currencySymbol}${Number(advanceAmount || 0).toLocaleString('en-IN')} Kickoff) — ${studioName}`,
+      html,
+      text: `Hi ${name},\n\nProject: ${projectType || 'Custom Engineering'}\nTotal Quote: ${currencySymbol}${Number(quotedAmount || 0).toLocaleString('en-IN')}\nKickoff Advance: ${currencySymbol}${Number(advanceAmount || 0).toLocaleString('en-IN')}\n${params.upiId ? `UPI ID: ${params.upiId}\n` : ''}${params.paymentLink ? `Payment Link: ${params.paymentLink}\n` : ''}\n${params.invoiceNotes || ''}\n\n— ${studioName}`
+    });
+
+    if (response.error) {
+      if (config.nodeEnv === 'development') {
+        console.warn(`[Resend Dev] Invoice email fallback for ${to}: ${response.error.message}`);
+        return { id: `dev_inv_${Date.now()}`, devFallback: true };
+      }
+      throw new Error(response.error.message || 'Failed to send invoice email');
+    }
+
+    return response.data;
+  } catch (err) {
+    if (config.nodeEnv === 'development') {
+      console.warn(`[Resend Dev] Invoice email exception for ${to}: ${err.message}`);
+      return { id: `dev_inv_${Date.now()}`, devFallback: true };
+    }
+    throw err;
+  }
+};

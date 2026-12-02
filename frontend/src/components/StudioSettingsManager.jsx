@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Save,
   Plus,
@@ -24,19 +24,124 @@ import {
   PlusCircle,
   ExternalLink,
   Tag,
-  Percent
+  Percent,
+  Calculator,
+  CreditCard,
+  Wallet
 } from 'lucide-react';
+import ImageUploader from './ImageUploader';
+
+const DEFAULT_ESTIMATOR_CONFIG = {
+  enabled: true,
+  currencySymbol: '₹',
+  projectTypes: [
+    {
+      id: 'ecommerce',
+      title: 'E-Commerce Storefront',
+      description: 'High-converting online store with cart, payment gateway, inventory & order dashboard.',
+      basePrice: 12000,
+      baseWeeks: 3,
+      iconName: 'Layers',
+      recommendedStack: ['Next.js', 'Node.js', 'Razorpay', 'Firestore', 'Tailwind']
+    },
+    {
+      id: 'saas',
+      title: 'Full-Stack SaaS Platform',
+      description: 'Multi-tenant cloud application with role-based auth, subscription billing, and real-time dashboard.',
+      basePrice: 18000,
+      baseWeeks: 4,
+      iconName: 'Cpu',
+      recommendedStack: ['React', 'Express', 'JWT Auth', 'PostgreSQL/Firestore', 'Stripe']
+    },
+    {
+      id: 'website',
+      title: 'Modern Digital Presence',
+      description: 'Ultra-fast marketing website with rich animations, CMS content management & 100/100 Lighthouse SEO.',
+      basePrice: 8000,
+      baseWeeks: 2,
+      iconName: 'Code2',
+      recommendedStack: ['Vite', 'React', 'Framer Motion', 'Tailwind CSS', 'Vercel']
+    },
+    {
+      id: 'backend',
+      title: 'Scalable APIs & Systems',
+      description: 'High-throughput microservices, database schema design, caching layers & secure webhooks.',
+      basePrice: 14000,
+      baseWeeks: 3,
+      iconName: 'Database',
+      recommendedStack: ['Node.js', 'Express', 'Redis', 'Firebase Admin', 'Docker']
+    }
+  ],
+  featureAddons: [
+    { id: 'auth', label: 'Auth & Role Permissions', price: 2000, days: 3 },
+    { id: 'payment', label: 'Payment Gateway (UPI/Cards)', price: 3000, days: 4 },
+    { id: 'ai', label: 'Gemini / AI Intelligence', price: 4500, days: 5 },
+    { id: 'realtime', label: 'Live WebSockets / Notifications', price: 2500, days: 3 },
+    { id: 'admin', label: 'Executive Admin Dashboard', price: 3500, days: 4 },
+    { id: 'media', label: 'ImageKit / Cloud CDN Delivery', price: 1500, days: 2 },
+    { id: 'seo', label: 'Enterprise SEO & Schema Markup', price: 1800, days: 2 },
+    { id: 'audit', label: 'Bank-Grade Security Hardening', price: 2200, days: 3 }
+  ],
+  timelineSpeeds: [
+    { id: 'standard', label: 'Standard Delivery', multiplier: 1.0, badge: 'Standard Sprint', description: 'Balanced sprints with comprehensive unit testing.' },
+    { id: 'express', label: 'Accelerated Pace', multiplier: 1.25, badge: '25% Faster', description: 'Dedicated daily pair-programming velocity.' },
+    { id: 'urgent', label: 'Rapid Prototype / MVP', multiplier: 1.5, badge: 'Priority Sprint', description: 'Fastest track with prioritized architecture delivery.' }
+  ]
+};
+
+const DEFAULT_PAYMENT_DETAILS = {
+  enabled: true,
+  showUpiDetails: true,
+  showBankDetails: true,
+  showPaymentLink: true,
+  currencyCode: 'INR',
+  currencySymbol: '₹',
+  acceptedMethods: [
+    'UPI / QR Code',
+    'Bank Transfer (NEFT / IMPS / RTGS)',
+    'Razorpay / Credit & Debit Cards'
+  ],
+  upiId: '',
+  upiMerchantName: 'Syntax Studio',
+  qrCodeImage: '',
+  bankName: '',
+  accountHolderName: '',
+  accountNumber: '',
+  ifscCode: '',
+  branchName: '',
+  swiftCode: '',
+  paymentLink: '',
+  gstEnabled: false,
+  gstNumber: '',
+  gstPercentage: 18,
+  advancePercentage: 40,
+  milestoneBreakdown: [
+    { label: 'Project Kickoff & Architecture', percentage: 40, note: 'Payable upon scope sign-off' },
+    { label: 'Mid-Sprint Staging Preview', percentage: 30, note: 'Payable upon staging approval' },
+    { label: 'Production Launch & IP Handover', percentage: 30, note: 'Payable prior to final repo transfer' }
+  ],
+  billingEmail: '',
+  paymentNotes: 'All milestone payments include an official invoice. 100% source code & IP ownership transfers upon final settlement.'
+};
 
 export default function StudioSettingsManager({
   settings,
   setSettings,
   onSave,
   saving = false,
-  showToast
+  showToast,
+  token = '',
+  initialSubTab = 'identity'
 }) {
   // Sub-setting navigation tabs
-  const [activeSubTab, setActiveSubTab] = useState('identity');
+  const [activeSubTab, setActiveSubTab] = useState(initialSubTab || 'identity');
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setActiveSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
 
   // Modals for Custom Sections and Custom Settings
   const [showAddSectionModal, setShowAddSectionModal] = useState(false);
@@ -60,6 +165,39 @@ export default function StudioSettingsManager({
     setIsDirty(true);
   };
 
+  const estimatorConfig = {
+    ...DEFAULT_ESTIMATOR_CONFIG,
+    ...(settings?.estimatorConfig || {}),
+    projectTypes: settings?.estimatorConfig?.projectTypes?.length
+      ? settings.estimatorConfig.projectTypes
+      : DEFAULT_ESTIMATOR_CONFIG.projectTypes,
+    featureAddons: settings?.estimatorConfig?.featureAddons?.length
+      ? settings.estimatorConfig.featureAddons
+      : DEFAULT_ESTIMATOR_CONFIG.featureAddons,
+    timelineSpeeds: settings?.estimatorConfig?.timelineSpeeds?.length
+      ? settings.estimatorConfig.timelineSpeeds
+      : DEFAULT_ESTIMATOR_CONFIG.timelineSpeeds
+  };
+
+  const paymentDetails = {
+    ...DEFAULT_PAYMENT_DETAILS,
+    ...(settings?.paymentDetails || {}),
+    milestoneBreakdown: settings?.paymentDetails?.milestoneBreakdown?.length
+      ? settings.paymentDetails.milestoneBreakdown
+      : DEFAULT_PAYMENT_DETAILS.milestoneBreakdown,
+    acceptedMethods: settings?.paymentDetails?.acceptedMethods?.length
+      ? settings.paymentDetails.acceptedMethods
+      : DEFAULT_PAYMENT_DETAILS.acceptedMethods
+  };
+
+  const updateEstimator = (patch) => {
+    updateSetting('estimatorConfig', { ...estimatorConfig, ...patch });
+  };
+
+  const updatePayment = (patch) => {
+    updateSetting('paymentDetails', { ...paymentDetails, ...patch });
+  };
+
   // Sub-settings definition
   const subSections = useMemo(
     () => [
@@ -69,6 +207,34 @@ export default function StudioSettingsManager({
         desc: 'Brand name, hero headlines, contact info & CTA',
         icon: Sliders,
         badge: 'Core'
+      },
+      {
+        id: 'estimator',
+        label: 'Estimator Pricing',
+        desc: 'Base platform prices, add-ons & sprint multipliers',
+        icon: Calculator,
+        badge: `${settings?.estimatorConfig?.projectTypes?.length || DEFAULT_ESTIMATOR_CONFIG.projectTypes.length} Types`
+      },
+      {
+        id: 'payment',
+        label: 'Payment & Billing',
+        desc: 'UPI, QR, bank details, GST, milestones & budget ranges',
+        icon: CreditCard,
+        badge: settings?.paymentDetails?.enabled === false ? 'Hidden' : 'Active'
+      },
+      {
+        id: 'tiers',
+        label: 'Engagement Tiers',
+        desc: 'Pricing tiers displayed on services page',
+        icon: Layers,
+        badge: `${(settings?.engagementTiers || []).length} Tiers`
+      },
+      {
+        id: 'discounts',
+        label: 'Promo Codes & Offers',
+        desc: 'Inquiry discount codes, percentage & promotional offers',
+        icon: Tag,
+        badge: `${settings?.discountPercentage ?? 10}% OFF`
       },
       {
         id: 'capabilities',
@@ -127,18 +293,11 @@ export default function StudioSettingsManager({
         badge: `${settings?.faqs?.length || 0} items`
       },
       {
-        id: 'discounts',
-        label: 'Promo Codes & Offers',
-        desc: 'Inquiry discount codes, percentage & promotional offers',
-        icon: Tag,
-        badge: `${settings?.discountPercentage ?? 10}% OFF`
-      },
-      {
-        id: 'tiers',
-        label: 'Engagement Tiers',
-        desc: 'Pricing tiers displayed on services page',
-        icon: Layers,
-        badge: `${(settings?.engagementTiers || []).length} Tiers`
+        id: 'cro',
+        label: 'Blueprint & Metrics',
+        desc: 'Unlockable case study, contact stats & SLA badges',
+        icon: Sparkles,
+        badge: settings?.unlockableCaseStudy?.enabled === false ? 'Hidden' : 'Active'
       },
       {
         id: 'terms',
@@ -557,6 +716,844 @@ export default function StudioSettingsManager({
                       onChange={(e) => updateSetting('ctaDescription', e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
                     />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 1B. SUB-SETTING: ESTIMATOR PRICING */}
+            {activeSubTab === 'estimator' && (
+              <div className="space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-cyan/10 border border-cyan/30">
+                  <div>
+                    <h4 className="font-display font-bold text-text text-sm flex items-center gap-2">
+                      <Calculator size={16} className="text-cyan" />
+                      <span>Interactive Project Estimator Configuration</span>
+                    </h4>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      Control every base platform price, feature add-on cost, sprint multiplier, and currency shown on /services#estimator.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateSetting('estimatorConfig', DEFAULT_ESTIMATOR_CONFIG);
+                      if (showToast) showToast('Estimator pricing reset to defaults (click Save to publish)');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-surface border border-border text-muted hover:text-amber hover:border-amber text-[11px] font-mono flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+                  >
+                    <RotateCcw size={12} />
+                    <span>Reset Defaults</span>
+                  </button>
+                </div>
+
+                {/* Estimator Toggle & Currency */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center p-4 rounded-xl border border-border bg-surface2/40">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div>
+                      <span className="font-semibold text-text text-xs block">Enable Interactive Estimator</span>
+                      <span className="text-[11px] text-muted">Show calculator on Services page</span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={estimatorConfig.enabled !== false}
+                      onChange={(e) => updateEstimator({ enabled: e.target.checked })}
+                      className="w-4 h-4 accent-amber"
+                    />
+                  </label>
+                  <div>
+                    <label className="block text-cyan mb-1">CURRENCY SYMBOL</label>
+                    <input
+                      type="text"
+                      value={estimatorConfig.currencySymbol || '₹'}
+                      onChange={(e) => updateEstimator({ currencySymbol: e.target.value })}
+                      className="w-28 px-3 py-1.5 rounded bg-ink border border-border text-amber font-bold"
+                    />
+                  </div>
+                </div>
+
+                {/* 1. Platform Architectures */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="font-display font-bold text-text text-sm">01 // Platform Architectures (Base Prices)</h5>
+                      <p className="text-[11px] text-muted">Project types selectable in Step 1 of the estimator</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newType = {
+                          id: `type_${Date.now().toString().slice(-5)}`,
+                          title: 'Custom Web Solution',
+                          description: 'Tailored full-stack engineering scope.',
+                          basePrice: 15000,
+                          baseWeeks: 3,
+                          iconName: 'Layers',
+                          recommendedStack: ['React', 'Node.js']
+                        };
+                        updateEstimator({ projectTypes: [...estimatorConfig.projectTypes, newType] });
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-cyan/10 border border-cyan/40 text-cyan text-xs font-semibold hover:bg-cyan/20 flex items-center gap-1.5"
+                    >
+                      <Plus size={13} />
+                      <span>add_platform()</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {estimatorConfig.projectTypes.map((pt, idx) => (
+                      <div key={pt.id || idx} className="p-4 rounded-xl border border-border bg-surface2/50 space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-amber font-bold text-xs">#{idx + 1} • {pt.id}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = estimatorConfig.projectTypes.filter((_, i) => i !== idx);
+                              updateEstimator({ projectTypes: next });
+                            }}
+                            className="p-1 rounded text-red hover:bg-red/10"
+                            title="Remove platform"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                          <div className="sm:col-span-2">
+                            <label className="block text-cyan mb-1">TITLE</label>
+                            <input
+                              type="text"
+                              value={pt.title || ''}
+                              onChange={(e) => {
+                                const next = [...estimatorConfig.projectTypes];
+                                next[idx] = { ...next[idx], title: e.target.value };
+                                updateEstimator({ projectTypes: next });
+                              }}
+                              className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-amber mb-1">BASE PRICE ({estimatorConfig.currencySymbol || '₹'})</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={pt.basePrice ?? 0}
+                              onChange={(e) => {
+                                const next = [...estimatorConfig.projectTypes];
+                                next[idx] = { ...next[idx], basePrice: Number(e.target.value) || 0 };
+                                updateEstimator({ projectTypes: next });
+                              }}
+                              className="w-full px-3 py-1.5 rounded bg-ink border border-amber/40 text-amber font-bold"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-cyan mb-1">BASE WEEKS</label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={pt.baseWeeks ?? 2}
+                              onChange={(e) => {
+                                const next = [...estimatorConfig.projectTypes];
+                                next[idx] = { ...next[idx], baseWeeks: Math.max(1, parseInt(e.target.value, 10) || 1) };
+                                updateEstimator({ projectTypes: next });
+                              }}
+                              className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="sm:col-span-2">
+                            <label className="block text-cyan mb-1">DESCRIPTION</label>
+                            <input
+                              type="text"
+                              value={pt.description || ''}
+                              onChange={(e) => {
+                                const next = [...estimatorConfig.projectTypes];
+                                next[idx] = { ...next[idx], description: e.target.value };
+                                updateEstimator({ projectTypes: next });
+                              }}
+                              className="w-full px-3 py-1.5 rounded bg-ink border border-border text-muted"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-cyan mb-1">RECOMMENDED STACK (comma-separated)</label>
+                            <input
+                              type="text"
+                              value={(pt.recommendedStack || []).join(', ')}
+                              onChange={(e) => {
+                                const next = [...estimatorConfig.projectTypes];
+                                next[idx] = {
+                                  ...next[idx],
+                                  recommendedStack: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
+                                };
+                                updateEstimator({ projectTypes: next });
+                              }}
+                              className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 2. Modular Add-Ons */}
+                <div className="space-y-3 pt-2 border-t border-border/60">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="font-display font-bold text-text text-sm">02 // Modular Add-Ons</h5>
+                      <p className="text-[11px] text-muted">Optional feature modules selectable in Step 2</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newAddon = {
+                          id: `addon_${Date.now().toString().slice(-5)}`,
+                          label: 'New Feature Module',
+                          price: 2500,
+                          days: 3
+                        };
+                        updateEstimator({ featureAddons: [...estimatorConfig.featureAddons, newAddon] });
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-amber/10 border border-amber/40 text-amber text-xs font-semibold hover:bg-amber/20 flex items-center gap-1.5"
+                    >
+                      <Plus size={13} />
+                      <span>add_addon()</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {estimatorConfig.featureAddons.map((fa, idx) => (
+                      <div key={fa.id || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-3 rounded-xl border border-border bg-surface2/50">
+                        <div className="sm:col-span-6">
+                          <label className="block text-[10px] text-cyan mb-0.5">ADD-ON LABEL</label>
+                          <input
+                            type="text"
+                            value={fa.label || ''}
+                            onChange={(e) => {
+                              const next = [...estimatorConfig.featureAddons];
+                              next[idx] = { ...next[idx], label: e.target.value };
+                              updateEstimator({ featureAddons: next });
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-text"
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block text-[10px] text-amber mb-0.5">PRICE (+{estimatorConfig.currencySymbol || '₹'})</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={fa.price ?? 0}
+                            onChange={(e) => {
+                              const next = [...estimatorConfig.featureAddons];
+                              next[idx] = { ...next[idx], price: Number(e.target.value) || 0 };
+                              updateEstimator({ featureAddons: next });
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded bg-ink border border-amber/40 text-amber font-bold"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[10px] text-cyan mb-0.5">+ DAYS</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={fa.days ?? 0}
+                            onChange={(e) => {
+                              const next = [...estimatorConfig.featureAddons];
+                              next[idx] = { ...next[idx], days: Math.max(0, parseInt(e.target.value, 10) || 0) };
+                              updateEstimator({ featureAddons: next });
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-text"
+                          />
+                        </div>
+                        <div className="sm:col-span-1 flex justify-end pt-3 sm:pt-4">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = estimatorConfig.featureAddons.filter((_, i) => i !== idx);
+                              updateEstimator({ featureAddons: next });
+                            }}
+                            className="p-1.5 rounded text-red hover:bg-red/10"
+                            title="Delete add-on"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. Sprint Velocity Multipliers */}
+                <div className="space-y-3 pt-2 border-t border-border/60">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h5 className="font-display font-bold text-text text-sm">03 // Sprint Velocity & Price Multipliers</h5>
+                      <p className="text-[11px] text-muted">Multiplier applied to (Base + Add-ons) — e.g. 1.0 = Standard, 1.25 = +25%</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newSpeed = {
+                          id: `speed_${Date.now().toString().slice(-5)}`,
+                          label: 'Custom Sprint',
+                          multiplier: 1.15,
+                          badge: '15% Faster',
+                          description: 'Custom delivery speed.'
+                        };
+                        updateEstimator({ timelineSpeeds: [...estimatorConfig.timelineSpeeds, newSpeed] });
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-green/10 border border-green/40 text-green text-xs font-semibold hover:bg-green/20 flex items-center gap-1.5"
+                    >
+                      <Plus size={13} />
+                      <span>add_speed()</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {estimatorConfig.timelineSpeeds.map((sp, idx) => (
+                      <div key={sp.id || idx} className="p-3.5 rounded-xl border border-border bg-surface2/50 space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                          <div className="sm:col-span-4">
+                            <label className="block text-[10px] text-cyan mb-0.5">SPEED LABEL</label>
+                            <input
+                              type="text"
+                              value={sp.label || ''}
+                              onChange={(e) => {
+                                const next = [...estimatorConfig.timelineSpeeds];
+                                next[idx] = { ...next[idx], label: e.target.value };
+                                updateEstimator({ timelineSpeeds: next });
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-text"
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="block text-[10px] text-amber mb-0.5">MULTIPLIER (e.g. 1.25)</label>
+                            <input
+                              type="number"
+                              step="0.05"
+                              min="0.5"
+                              max="5"
+                              value={sp.multiplier ?? 1}
+                              onChange={(e) => {
+                                const next = [...estimatorConfig.timelineSpeeds];
+                                next[idx] = { ...next[idx], multiplier: Number(e.target.value) || 1 };
+                                updateEstimator({ timelineSpeeds: next });
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded bg-ink border border-amber/40 text-amber font-bold"
+                            />
+                          </div>
+                          <div className="sm:col-span-4">
+                            <label className="block text-[10px] text-cyan mb-0.5">BADGE TEXT</label>
+                            <input
+                              type="text"
+                              value={sp.badge || ''}
+                              onChange={(e) => {
+                                const next = [...estimatorConfig.timelineSpeeds];
+                                next[idx] = { ...next[idx], badge: e.target.value };
+                                updateEstimator({ timelineSpeeds: next });
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-text"
+                            />
+                          </div>
+                          <div className="sm:col-span-1 flex justify-end pt-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = estimatorConfig.timelineSpeeds.filter((_, i) => i !== idx);
+                                updateEstimator({ timelineSpeeds: next });
+                              }}
+                              className="p-1.5 rounded text-red hover:bg-red/10"
+                              title="Delete speed tier"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </div>
+                        <input
+                          type="text"
+                          placeholder="Short description..."
+                          value={sp.description || ''}
+                          onChange={(e) => {
+                            const next = [...estimatorConfig.timelineSpeeds];
+                            next[idx] = { ...next[idx], description: e.target.value };
+                            updateEstimator({ timelineSpeeds: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-muted text-[11px]"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 1C. SUB-SETTING: PAYMENT & BILLING DETAILS */}
+            {activeSubTab === 'payment' && (
+              <div className="space-y-6">
+                <div className="p-4 rounded-xl bg-amber/10 border border-amber/30 space-y-1">
+                  <div className="flex items-center gap-2 text-amber font-bold">
+                    <CreditCard size={16} />
+                    <span>Studio Payment Details, Milestones & Billing Configuration</span>
+                  </div>
+                  <p className="text-[11px] text-muted leading-relaxed">
+                    Configure all payment channels (UPI, QR Code, Bank Account, Payment Gateway Link), GST tax settings, milestone splits, and Contact Form budget ranges.
+                  </p>
+                </div>
+
+                {/* Visibility & Currency */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border border-border bg-surface2/40">
+                  <div className="space-y-2.5">
+                    <label className="flex items-center justify-between gap-2 cursor-pointer">
+                      <span className="text-text font-semibold">Show Payment Section Publicly</span>
+                      <input
+                        type="checkbox"
+                        checked={paymentDetails.enabled !== false}
+                        onChange={(e) => updatePayment({ enabled: e.target.checked })}
+                        className="w-4 h-4 accent-amber"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-muted">
+                      <span>Show UPI & QR Code</span>
+                      <input
+                        type="checkbox"
+                        checked={paymentDetails.showUpiDetails !== false}
+                        onChange={(e) => updatePayment({ showUpiDetails: e.target.checked })}
+                        className="w-4 h-4 accent-cyan"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-muted">
+                      <span>Show Bank Transfer Details</span>
+                      <input
+                        type="checkbox"
+                        checked={paymentDetails.showBankDetails !== false}
+                        onChange={(e) => updatePayment({ showBankDetails: e.target.checked })}
+                        className="w-4 h-4 accent-cyan"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-muted">
+                      <span>Show Direct Payment Link</span>
+                      <input
+                        type="checkbox"
+                        checked={paymentDetails.showPaymentLink !== false}
+                        onChange={(e) => updatePayment({ showPaymentLink: e.target.checked })}
+                        className="w-4 h-4 accent-cyan"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 content-start">
+                    <div>
+                      <label className="block text-cyan mb-1">CURRENCY CODE</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.currencyCode || 'INR'}
+                        onChange={(e) => updatePayment({ currencyCode: e.target.value.toUpperCase() })}
+                        placeholder="INR"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">SYMBOL</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.currencySymbol || '₹'}
+                        onChange={(e) => updatePayment({ currencySymbol: e.target.value })}
+                        placeholder="₹"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-amber font-bold"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-cyan mb-1">BILLING / INVOICE EMAIL</label>
+                      <input
+                        type="email"
+                        value={paymentDetails.billingEmail || ''}
+                        onChange={(e) => updatePayment({ billingEmail: e.target.value })}
+                        placeholder="billing@syntaxstudio.dev"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* UPI & QR Code */}
+                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
+                  <p className="text-amber font-bold">// UPI & QR CODE PAYMENT</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-cyan mb-1">UPI ID (VPA)</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.upiId || ''}
+                        onChange={(e) => updatePayment({ upiId: e.target.value })}
+                        placeholder="e.g. syntaxstudio@okicici"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">UPI MERCHANT / PAYEE NAME</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.upiMerchantName || ''}
+                        onChange={(e) => updatePayment({ upiMerchantName: e.target.value })}
+                        placeholder="Syntax Studio"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-surface">
+                    <ImageUploader
+                      label="PAYMENT QR CODE IMAGE (IMAGEKIT UPLOAD)"
+                      currentImageUrl={paymentDetails.qrCodeImage}
+                      folder="/syntax-studio/payments"
+                      token={token}
+                      onUploadComplete={(url) => {
+                        updatePayment({ qrCodeImage: url });
+                        if (showToast) showToast('Payment QR code uploaded!');
+                      }}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Or paste QR code image URL"
+                      value={paymentDetails.qrCodeImage || ''}
+                      onChange={(e) => updatePayment({ qrCodeImage: e.target.value })}
+                      className="w-full mt-2 px-3 py-1.5 rounded bg-surface2 border border-border text-text text-[11px]"
+                    />
+                  </div>
+                </div>
+
+                {/* Bank Account & Payment Link */}
+                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
+                  <p className="text-amber font-bold">// BANK TRANSFER & GATEWAY LINK</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-cyan mb-1">ACCOUNT HOLDER NAME</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.accountHolderName || ''}
+                        onChange={(e) => updatePayment({ accountHolderName: e.target.value })}
+                        placeholder="e.g. Syntax Studio / Akshat Gupta"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">BANK NAME</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.bankName || ''}
+                        onChange={(e) => updatePayment({ bankName: e.target.value })}
+                        placeholder="e.g. HDFC Bank / ICICI Bank"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">ACCOUNT NUMBER</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.accountNumber || ''}
+                        onChange={(e) => updatePayment({ accountNumber: e.target.value })}
+                        placeholder="e.g. 50100XXXXXXXXX"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">IFSC CODE</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.ifscCode || ''}
+                        onChange={(e) => updatePayment({ ifscCode: e.target.value.toUpperCase() })}
+                        placeholder="e.g. HDFC0001234"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text uppercase"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">BRANCH NAME</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.branchName || ''}
+                        onChange={(e) => updatePayment({ branchName: e.target.value })}
+                        placeholder="e.g. Noida Sector 62"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">SWIFT / BIC CODE (INTERNATIONAL)</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.swiftCode || ''}
+                        onChange={(e) => updatePayment({ swiftCode: e.target.value.toUpperCase() })}
+                        placeholder="e.g. HDFCINBB"
+                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text uppercase"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-cyan mb-1">RAZORPAY / STRIPE / DIRECT PAYMENT LINK URL</label>
+                    <input
+                      type="text"
+                      value={paymentDetails.paymentLink || ''}
+                      onChange={(e) => updatePayment({ paymentLink: e.target.value })}
+                      placeholder="https://rzp.io/l/syntax-studio"
+                      className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                    />
+                  </div>
+                </div>
+
+                {/* GST / Tax & Advance */}
+                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
+                  <p className="text-amber font-bold">// TAX (GST) & KICKOFF ADVANCE</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(paymentDetails.gstEnabled)}
+                        onChange={(e) => updatePayment({ gstEnabled: e.target.checked })}
+                        className="w-4 h-4 accent-amber"
+                      />
+                      <span className="text-text font-semibold">Apply GST in Estimator</span>
+                    </label>
+                    <div>
+                      <label className="block text-cyan mb-1">GST PERCENTAGE (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={paymentDetails.gstPercentage ?? 18}
+                        onChange={(e) => updatePayment({ gstPercentage: Number(e.target.value) || 0 })}
+                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">GSTIN / TAX ID</label>
+                      <input
+                        type="text"
+                        value={paymentDetails.gstNumber || ''}
+                        onChange={(e) => updatePayment({ gstNumber: e.target.value.toUpperCase() })}
+                        placeholder="Optional GSTIN"
+                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text uppercase"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-cyan mb-1">KICKOFF ADVANCE DEPOSIT (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={paymentDetails.advancePercentage ?? 40}
+                        onChange={(e) => updatePayment({ advancePercentage: Number(e.target.value) || 0 })}
+                        className="w-full px-3 py-1.5 rounded bg-ink border border-amber/40 text-amber font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-cyan mb-1">ACCEPTED METHODS (comma-separated)</label>
+                      <input
+                        type="text"
+                        value={(paymentDetails.acceptedMethods || []).join(', ')}
+                        onChange={(e) =>
+                          updatePayment({
+                            acceptedMethods: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
+                          })
+                        }
+                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Milestone Breakdown */}
+                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-amber font-bold">// MILESTONE PAYMENT SCHEDULE</p>
+                      <p className="text-[11px] text-muted">
+                        Total:{' '}
+                        <span
+                          className={
+                            paymentDetails.milestoneBreakdown.reduce((s, m) => s + (Number(m.percentage) || 0), 0) === 100
+                              ? 'text-green font-bold'
+                              : 'text-red font-bold'
+                          }
+                        >
+                          {paymentDetails.milestoneBreakdown.reduce((s, m) => s + (Number(m.percentage) || 0), 0)}%
+                        </span>{' '}
+                        (recommended 100%)
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePayment({
+                          milestoneBreakdown: [
+                            ...paymentDetails.milestoneBreakdown,
+                            { label: 'New Milestone', percentage: 0, note: 'Milestone deliverable' }
+                          ]
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-cyan/10 border border-cyan/40 text-cyan text-xs font-semibold hover:bg-cyan/20 flex items-center gap-1"
+                    >
+                      <Plus size={13} />
+                      <span>add_milestone()</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {paymentDetails.milestoneBreakdown.map((ms, idx) => (
+                      <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-lg bg-ink border border-border">
+                        <input
+                          type="text"
+                          value={ms.label || ''}
+                          placeholder="Milestone name"
+                          onChange={(e) => {
+                            const next = [...paymentDetails.milestoneBreakdown];
+                            next[idx] = { ...next[idx], label: e.target.value };
+                            updatePayment({ milestoneBreakdown: next });
+                          }}
+                          className="sm:col-span-4 px-2.5 py-1.5 rounded bg-surface2 border border-border text-text"
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={ms.percentage ?? 0}
+                          onChange={(e) => {
+                            const next = [...paymentDetails.milestoneBreakdown];
+                            next[idx] = { ...next[idx], percentage: Number(e.target.value) || 0 };
+                            updatePayment({ milestoneBreakdown: next });
+                          }}
+                          className="sm:col-span-2 px-2.5 py-1.5 rounded bg-surface2 border border-amber/40 text-amber font-bold text-center"
+                        />
+                        <input
+                          type="text"
+                          value={ms.note || ''}
+                          placeholder="Payment trigger note"
+                          onChange={(e) => {
+                            const next = [...paymentDetails.milestoneBreakdown];
+                            next[idx] = { ...next[idx], note: e.target.value };
+                            updatePayment({ milestoneBreakdown: next });
+                          }}
+                          className="sm:col-span-5 px-2.5 py-1.5 rounded bg-surface2 border border-border text-muted"
+                        />
+                        <div className="sm:col-span-1 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = paymentDetails.milestoneBreakdown.filter((_, i) => i !== idx);
+                              updatePayment({ milestoneBreakdown: next });
+                            }}
+                            className="p-1 text-red hover:bg-red/10 rounded"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div>
+                    <label className="block text-cyan mb-1">PAYMENT NOTES / INVOICE POLICY</label>
+                    <textarea
+                      rows={2}
+                      value={paymentDetails.paymentNotes || ''}
+                      onChange={(e) => updatePayment({ paymentNotes: e.target.value })}
+                      className="w-full px-3 py-2 rounded bg-ink border border-border text-text resize-none"
+                    ></textarea>
+                  </div>
+                </div>
+
+                {/* Contact Form Budget & Timeline Ranges */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border border-border bg-surface2/40">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-cyan font-bold">CONTACT BUDGET RANGES</label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSetting('budgetRanges', [
+                            ...(settings.budgetRanges || []),
+                            '₹20,000 – ₹40,000'
+                          ])
+                        }
+                        className="text-[11px] text-amber hover:underline flex items-center gap-1"
+                      >
+                        <Plus size={12} /> Add
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {(settings.budgetRanges || []).map((br, idx) => (
+                        <div key={idx} className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={br}
+                            onChange={(e) => {
+                              const next = [...(settings.budgetRanges || [])];
+                              next[idx] = e.target.value;
+                              updateSetting('budgetRanges', next);
+                            }}
+                            className="flex-1 px-2.5 py-1.5 rounded bg-ink border border-border text-text text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSetting(
+                                'budgetRanges',
+                                (settings.budgetRanges || []).filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="p-1 text-red hover:bg-red/10 rounded"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-cyan font-bold">CONTACT TIMELINE RANGES</label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSetting('timelineRanges', [
+                            ...(settings.timelineRanges || []),
+                            '2 – 4 Weeks'
+                          ])
+                        }
+                        className="text-[11px] text-amber hover:underline flex items-center gap-1"
+                      >
+                        <Plus size={12} /> Add
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {(settings.timelineRanges || []).map((tr, idx) => (
+                        <div key={idx} className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={tr}
+                            onChange={(e) => {
+                              const next = [...(settings.timelineRanges || [])];
+                              next[idx] = e.target.value;
+                              updateSetting('timelineRanges', next);
+                            }}
+                            className="flex-1 px-2.5 py-1.5 rounded bg-ink border border-border text-text text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSetting(
+                                'timelineRanges',
+                                (settings.timelineRanges || []).filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="p-1 text-red hover:bg-red/10 rounded"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1438,6 +2435,188 @@ export default function StudioSettingsManager({
                 </div>
               </div>
             )}
+
+            {/* 10B. SUB-SETTING: UNLOCKABLE BLUEPRINT & PAGE METRICS */}
+            {activeSubTab === 'cro' && (() => {
+              const unlock = settings.unlockableCaseStudy || {
+                enabled: true,
+                badge: 'Premium Case Study',
+                headline: 'How we scaled a SaaS platform to 100k+ active users in 3 months.',
+                description: '',
+                highlights: [],
+                ctaText: 'Reveal Case Study',
+                unlockedTitle: 'Blueprint Unlocked',
+                unlockedDescription: '',
+                blueprintUrl: ''
+              };
+              const updateUnlock = (patch) =>
+                updateSetting('unlockableCaseStudy', { ...unlock, ...patch });
+
+              return (
+                <div className="space-y-6">
+                  <div className="p-4 rounded-xl border border-cyan/30 bg-cyan/10 space-y-1">
+                    <div className="flex items-center gap-2 text-cyan font-bold">
+                      <Sparkles size={16} />
+                      <span>Unlockable Blueprint &amp; Dynamic Page Metrics</span>
+                    </div>
+                    <p className="text-[11px] text-muted">
+                      Configure the Homepage Unlockable Case Study lead magnet and dynamic metric strips on Contact &amp; Projects pages.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-amber font-bold">// UNLOCKABLE CASE STUDY WIDGET</p>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={unlock.enabled !== false}
+                          onChange={(e) => updateUnlock({ enabled: e.target.checked })}
+                          className="w-4 h-4 accent-amber"
+                        />
+                        <span className="text-text text-xs">Visible on Home</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-cyan mb-1">BADGE</label>
+                        <input
+                          type="text"
+                          value={unlock.badge || ''}
+                          onChange={(e) => updateUnlock({ badge: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-cyan mb-1">CTA BUTTON TEXT</label>
+                        <input
+                          type="text"
+                          value={unlock.ctaText || ''}
+                          onChange={(e) => updateUnlock({ ctaText: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-cyan mb-1">HEADLINE</label>
+                      <input
+                        type="text"
+                        value={unlock.headline || ''}
+                        onChange={(e) => updateUnlock({ headline: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-cyan mb-1">DESCRIPTION</label>
+                      <textarea
+                        rows={2}
+                        value={unlock.description || ''}
+                        onChange={(e) => updateUnlock({ description: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text resize-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-cyan mb-1">HIGHLIGHT BULLETS (comma-separated)</label>
+                      <input
+                        type="text"
+                        value={(unlock.highlights || []).join(', ')}
+                        onChange={(e) =>
+                          updateUnlock({
+                            highlights: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
+                          })
+                        }
+                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-cyan mb-1">BLUEPRINT PDF / DOWNLOAD URL</label>
+                        <input
+                          type="text"
+                          placeholder="https://... (optional direct blueprint link)"
+                          value={unlock.blueprintUrl || ''}
+                          onChange={(e) => updateUnlock({ blueprintUrl: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-cyan mb-1">UNLOCKED TITLE</label>
+                        <input
+                          type="text"
+                          value={unlock.unlockedTitle || ''}
+                          onChange={(e) => updateUnlock({ unlockedTitle: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Contact Page Stats Strip */}
+                  <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-amber font-bold">// CONTACT PAGE TRUST STATS</p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSetting('contactStats', [
+                            ...(settings.contactStats || []),
+                            { value: '24h', label: 'Response SLA' }
+                          ])
+                        }
+                        className="text-[11px] text-cyan hover:underline flex items-center gap-1"
+                      >
+                        <Plus size={12} /> Add Stat
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {(settings.contactStats || []).map((st, idx) => (
+                        <div key={idx} className="flex items-center gap-2 bg-ink p-2 rounded-lg border border-border">
+                          <input
+                            type="text"
+                            value={st.value || ''}
+                            placeholder="24h"
+                            onChange={(e) => {
+                              const next = [...(settings.contactStats || [])];
+                              next[idx] = { ...next[idx], value: e.target.value };
+                              updateSetting('contactStats', next);
+                            }}
+                            className="w-20 px-2 py-1 rounded bg-surface2 border border-border text-amber font-bold"
+                          />
+                          <input
+                            type="text"
+                            value={st.label || ''}
+                            placeholder="Label"
+                            onChange={(e) => {
+                              const next = [...(settings.contactStats || [])];
+                              next[idx] = { ...next[idx], label: e.target.value };
+                              updateSetting('contactStats', next);
+                            }}
+                            className="flex-1 px-2 py-1 rounded bg-surface2 border border-border text-text"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSetting(
+                                'contactStats',
+                                (settings.contactStats || []).filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="p-1 text-red"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* 11. SUB-SETTING: ENGAGEMENT TIERS */}
             {activeSubTab === 'tiers' && (

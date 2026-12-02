@@ -92,6 +92,32 @@ export default function TermsPage() {
             ))}
           </div>
         </div>
+
+        {/* Payment & Milestone Schedule Summary */}
+        {settings?.paymentDetails?.enabled !== false && settings?.paymentDetails && (
+          <div className="mt-8 bg-surface border border-border rounded-xl p-6 sm:p-8 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+              <h2 className="font-display text-xl font-bold text-text">
+                Billing & Milestone Payment Schedule
+              </h2>
+              <Link to="/services#payment-details" className="font-mono text-xs text-amber hover:underline">
+                Full Payment Channels →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {(settings.paymentDetails.milestoneBreakdown || []).map((ms, idx) => (
+                <div key={idx} className="p-4 rounded-lg border border-border bg-surface2/50">
+                  <div className="font-mono text-lg font-bold text-amber">{ms.percentage}%</div>
+                  <div className="font-display font-semibold text-sm text-text mt-0.5">{ms.label}</div>
+                  {ms.note && <div className="text-xs text-muted mt-1">{ms.note}</div>}
+                </div>
+              ))}
+            </div>
+            {settings.paymentDetails.paymentNotes && (
+              <p className="text-xs font-mono text-muted">{settings.paymentDetails.paymentNotes}</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

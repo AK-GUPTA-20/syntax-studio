@@ -532,10 +532,18 @@ export default function ProjectsPage() {
               {/* mini stat pills */}
               <div className="flex flex-wrap gap-2 pt-1">
                 {[
-                  { icon: Rocket,   label: '50+ shipped' },
-                  { icon: Star,     label: '4.9★ rating' },
-                  { icon: Eye,      label: '<24h response' },
-                  { icon: Code2,    label: 'Day-1 repo transfer' },
+                  { icon: Rocket, label: `${projects.length || 0}+ shipped` },
+                  {
+                    icon: Star,
+                    label: (() => {
+                      const rated = projects.filter((p) => Number(p.customerRating) > 0);
+                      if (!rated.length) return '5.0★ rated';
+                      const avg = rated.reduce((s, p) => s + Number(p.customerRating), 0) / rated.length;
+                      return `${avg.toFixed(1)}★ rating`;
+                    })()
+                  },
+                  { icon: Eye, label: '<24h response' },
+                  { icon: Code2, label: 'Day-1 repo transfer' },
                 ].map(({ icon: Icon, label }) => (
                   <span key={label} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-surface2/60 text-[10px] font-mono text-muted">
                     <Icon size={11} className="text-amber" />{label}

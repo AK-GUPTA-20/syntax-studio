@@ -29,7 +29,9 @@ export default function AdminInquiriesManager({
   onRefresh,
   onUpdateStatus,
   onUpdateInquiry,
-  onDeleteInquiry
+  onSendInvoice,
+  onDeleteInquiry,
+  currencySymbol = '₹'
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -37,7 +39,46 @@ export default function AdminInquiriesManager({
   const [activeNotesId, setActiveNotesId] = useState(null);
   const [noteDrafts, setNoteDrafts] = useState({});
   const [savingNoteId, setSavingNoteId] = useState(null);
+  const [activeBillingId, setActiveBillingId] = useState(null);
+  const [billingDrafts, setBillingDrafts] = useState({});
+  const [savingBillingId, setSavingBillingId] = useState(null);
+  const [sendingInvoiceId, setSendingInvoiceId] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
+
+  const handleSaveBilling = async (inq) => {
+    const draft = billingDrafts[inq.id] || {};
+    const quotedVal = draft.quotedAmount !== undefined ? draft.quotedAmount : inq.quotedAmount ?? '';
+    setSavingBillingId(inq.id);
+    try {
+      if (onUpdateInquiry) {
+        await onUpdateInquiry(inq.id, {
+          quotedAmount: quotedVal === '' ? null : Number(quotedVal),
+          paymentStatus: draft.paymentStatus || inq.paymentStatus || 'unpaid',
+          paymentReference: draft.paymentReference !== undefined ? draft.paymentReference : inq.paymentReference || '',
+          invoiceNotes: draft.invoiceNotes !== undefined ? draft.invoiceNotes : inq.invoiceNotes || ''
+        });
+      }
+      setActiveBillingId(null);
+    } finally {
+      setSavingBillingId(null);
+    }
+  };
+
+  const handleSendInvoice = async (inq) => {
+    if (!onSendInvoice) return;
+    const draft = billingDrafts[inq.id] || {};
+    const quotedAmount = Number(
+      draft.quotedAmount !== undefined ? draft.quotedAmount : inq.quotedAmount ?? 0
+    );
+    const invoiceNotes =
+      draft.invoiceNotes !== undefined ? draft.invoiceNotes : inq.invoiceNotes || '';
+    setSendingInvoiceId(inq.id);
+    try {
+      await onSendInvoice(inq.id, { quotedAmount, invoiceNotes });
+    } finally {
+      setSendingInvoiceId(null);
+    }
+  };
 
   // Filter inquiries
   const filteredInquiries = useMemo(() => {
@@ -507,6 +548,212 @@ export default function AdminInquiriesManager({
                     <div className="p-3.5 rounded-xl bg-surface2/20 border border-border/40 text-sm text-text/90 leading-relaxed font-sans whitespace-pre-wrap">
                       "{inq.message || 'No project description provided.'}"
                     </div>
+                  </div>
+
+                  {/* Structured Estimator Breakdown (if inquiry came from Estimator) */}
+                  {inq.estimateDetails && (
+                    <div className="mb-4 p-3 rounded-xl border border-cyan/30 bg-cyan/5 text-xs font-mono space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-cyan font-semibold">
+                        <span>// Estimator Scope Attached: {inq.estimateDetails.projectTypeTitle || inq.projectType}</span>
+                        {inq.estimateDetails.finalEstimate > 0 && (
+                          <span className="text-amber">
+                            Est: {inq.estimateDetails.currency || currencySymbol}{Number(inq.estimateDetails.finalEstimate).toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </div>
+                      {Array.isArray(inq.estimateDetails.addons) && inq.estimateDetails.addons.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {inq.estimateDetails.addons.map((a, i) => (
+                            <span key={i} className="px-2 py-0.5 rounded bg-surface border border-border text-[10px] text-text">
+                              {a.label} (+{inq.estimateDetails.currency || currencySymbol}{Number(a.price || 0).toLocaleString('en-IN')})
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Quote & Payment Tracker */}
+                  <div className="mt-4 pt-3 border-t border-border/40">
+                    {activeBillingId === inq.id ? (
+                      <div className="p-3.5 rounded-xl bg-surface2 border border-amber/30 space-y-3 text-xs font-mono">
+                        <div className="flex items-center justify-between">
+                          <span className="text-amber font-semibold flex items-center gap-1.5">
+                            <DollarSign size={13} /> Quote &amp; Milestone Payment Management
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveBillingId(null)}
+                            className="text-muted hover:text-text"
+                          >
+                            close
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-[10px] text-cyan mb-1">FINAL QUOTE ({currencySymbol})</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={
+                                billingDrafts[inq.id]?.quotedAmount !== undefined
+                                  ? billingDrafts[inq.id].quotedAmount
+                                  : inq.quotedAmount ?? ''
+                              }
+                              onChange={(e) =>
+                                setBillingDrafts({
+                                  ...billingDrafts,
+                                  [inq.id]: {
+                                    ...(billingDrafts[inq.id] || {}),
+                                    quotedAmount: e.target.value
+                                  }
+                                })
+                              }
+                              placeholder="e.g. 25000"
+                              className="w-full px-2.5 py-1.5 rounded bg-surface border border-border text-amber font-bold"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-cyan mb-1">PAYMENT STATUS</label>
+                            <select
+                              value={billingDrafts[inq.id]?.paymentStatus || inq.paymentStatus || 'unpaid'}
+                              onChange={(e) =>
+                                setBillingDrafts({
+                                  ...billingDrafts,
+                                  [inq.id]: {
+                                    ...(billingDrafts[inq.id] || {}),
+                                    paymentStatus: e.target.value
+                                  }
+                                })
+                              }
+                              className="w-full px-2.5 py-1.5 rounded bg-surface border border-border text-text"
+                            >
+                              <option value="unpaid">Unpaid</option>
+                              <option value="advance_paid">Advance Paid</option>
+                              <option value="partial">Partial Milestone</option>
+                              <option value="paid">Fully Paid</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-cyan mb-1">UTR / TXN REFERENCE</label>
+                            <input
+                              type="text"
+                              value={
+                                billingDrafts[inq.id]?.paymentReference !== undefined
+                                  ? billingDrafts[inq.id].paymentReference
+                                  : inq.paymentReference || ''
+                              }
+                              onChange={(e) =>
+                                setBillingDrafts({
+                                  ...billingDrafts,
+                                  [inq.id]: {
+                                    ...(billingDrafts[inq.id] || {}),
+                                    paymentReference: e.target.value
+                                  }
+                                })
+                              }
+                              placeholder="e.g. UPI/RZP ref"
+                              className="w-full px-2.5 py-1.5 rounded bg-surface border border-border text-text"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-cyan mb-1">INVOICE NOTES (INCLUDED IN EMAIL)</label>
+                          <input
+                            type="text"
+                            value={
+                              billingDrafts[inq.id]?.invoiceNotes !== undefined
+                                ? billingDrafts[inq.id].invoiceNotes
+                                : inq.invoiceNotes || ''
+                            }
+                            onChange={(e) =>
+                              setBillingDrafts({
+                                ...billingDrafts,
+                                [inq.id]: {
+                                  ...(billingDrafts[inq.id] || {}),
+                                  invoiceNotes: e.target.value
+                                }
+                              })
+                            }
+                            placeholder="Milestone terms, kickoff date, deliverables..."
+                            className="w-full px-2.5 py-1.5 rounded bg-surface border border-border text-text"
+                          />
+                        </div>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSaveBilling(inq)}
+                            disabled={savingBillingId === inq.id}
+                            className="px-3 py-1.5 rounded bg-surface border border-cyan/40 text-cyan hover:bg-cyan/10 font-semibold flex items-center gap-1 disabled:opacity-50"
+                          >
+                            <Save size={12} />
+                            <span>{savingBillingId === inq.id ? 'saving...' : 'save_quote()'}</span>
+                          </button>
+                          {onSendInvoice && (
+                            <button
+                              type="button"
+                              onClick={() => handleSendInvoice(inq)}
+                              disabled={sendingInvoiceId === inq.id}
+                              className="px-3 py-1.5 rounded bg-amber text-ink font-bold hover:bg-amber/90 flex items-center gap-1 disabled:opacity-50"
+                            >
+                              <Send size={12} />
+                              <span>{sendingInvoiceId === inq.id ? 'sending...' : 'send_invoice_email()'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                        <div className="flex flex-wrap items-center gap-2 text-muted">
+                          <span className="text-amber font-semibold flex items-center gap-1">
+                            <DollarSign size={12} />
+                            {inq.quotedAmount > 0
+                              ? `Quote: ${currencySymbol}${Number(inq.quotedAmount).toLocaleString('en-IN')}`
+                              : 'No quote set'}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] uppercase border ${
+                              inq.paymentStatus === 'paid'
+                                ? 'bg-green/15 text-green border-green/30'
+                                : inq.paymentStatus === 'advance_paid' || inq.paymentStatus === 'partial'
+                                ? 'bg-cyan/15 text-cyan border-cyan/30'
+                                : 'bg-surface2 text-muted border-border'
+                            }`}
+                          >
+                            {(inq.paymentStatus || 'unpaid').replace('_', ' ')}
+                          </span>
+                          {inq.paymentReference && (
+                            <span className="text-[10px] text-muted">Ref: {inq.paymentReference}</span>
+                          )}
+                          {inq.lastInvoiceSentAt && (
+                            <span className="text-[10px] text-green">
+                              Invoice sent {new Date(inq.lastInvoiceSentAt).toLocaleDateString()}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveBillingId(inq.id);
+                            if (!billingDrafts[inq.id]) {
+                              setBillingDrafts({
+                                ...billingDrafts,
+                                [inq.id]: {
+                                  quotedAmount: inq.quotedAmount ?? '',
+                                  paymentStatus: inq.paymentStatus || 'unpaid',
+                                  paymentReference: inq.paymentReference || '',
+                                  invoiceNotes: inq.invoiceNotes || ''
+                                }
+                              });
+                            }
+                          }}
+                          className="text-cyan hover:underline text-[11px] flex items-center gap-1"
+                        >
+                          <DollarSign size={11} />
+                          manage_quote_&_invoice()
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Private Internal CRM Notes */}

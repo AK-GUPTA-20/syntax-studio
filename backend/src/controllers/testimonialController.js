@@ -6,28 +6,60 @@ import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
 const testimonialService = new FirestoreService('testimonials');
 
 // Allowed fields (BOPLA prevention)
-const ALLOWED_TESTIMONIAL_FIELDS = ['clientName', 'company', 'role', 'quote', 'rating', 'avatar'];
+const ALLOWED_TESTIMONIAL_FIELDS = [
+  'clientName',
+  'company',
+  'role',
+  'content',
+  'quote',
+  'rating',
+  'avatar',
+  'projectRef',
+  'verified',
+  'isSample'
+];
 
 function pickTestimonialData(rawBody) {
   const picked = {};
   for (const field of ALLOWED_TESTIMONIAL_FIELDS) {
-    if (field in rawBody) {
-      const val = rawBody[field];
-      if (typeof val === 'string') {
-        picked[field] = sanitizeInput(val, field === 'quote' ? 2000 : 200);
-      } else if (field === 'rating') {
-        picked[field] = Math.max(1, Math.min(5, parseInt(val, 10) || 5));
-      } else {
-        picked[field] = val;
-      }
+    if (!(field in rawBody)) continue;
+    const val = rawBody[field];
+    if (field === 'rating') {
+      const parsed = parseInt(val, 10);
+      picked[field] = Number.isFinite(parsed) ? Math.max(1, Math.min(5, parsed)) : 5;
+    } else if (field === 'verified' || field === 'isSample') {
+      picked[field] = Boolean(val);
+    } else if (typeof val === 'string') {
+      picked[field] = sanitizeInput(val, ['quote', 'content'].includes(field) ? 2000 : 200);
+    } else if (val === null || val === undefined) {
+      picked[field] = '';
     }
   }
+
+  if (!picked.content && picked.quote) {
+    picked.content = picked.quote;
+  } else if (picked.content && !picked.quote) {
+    picked.quote = picked.content;
+  }
+
   return picked;
+}
+
+function normalizeTestimonialOutput(item) {
+  if (!item) return item;
+  const text = item.content || item.quote || '';
+  return {
+    ...item,
+    content: text,
+    quote: text,
+    rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : 5,
+    verified: item.verified !== false
+  };
 }
 
 export const getAllTestimonials = async (req, res, next) => {
   try {
-    const testimonials = await testimonialService.getAll();
+    const testimonials = (await testimonialService.getAll()).map(normalizeTestimonialOutput);
     return ApiResponse.success(res, 'Testimonials retrieved successfully', testimonials);
   } catch (error) {
     next(error);
@@ -40,7 +72,7 @@ export const createTestimonial = async (req, res, next) => {
     const created = await testimonialService.create(cleanData);
 
     await logAuditEvent({
-      eventType: AuditEventType.SECURITY_VIOLATION, // informational
+      eventType: AuditEventType.PROJECT_CREATED,
       actor: req.adminUser?.email || 'admin',
       ip: req.ip,
       userAgent: req.headers['user-agent'],
@@ -48,7 +80,7 @@ export const createTestimonial = async (req, res, next) => {
       details: { action: 'testimonial_created', id: created.id }
     });
 
-    return ApiResponse.success(res, 'Testimonial created successfully', created, 201);
+    return ApiResponse.success(res, 'Testimonial created successfully', normalizeTestimonialOutput(created), 201);
   } catch (error) {
     next(error);
   }
@@ -62,7 +94,7 @@ export const updateTestimonial = async (req, res, next) => {
     if (!updated) {
       return ApiResponse.error(res, `Testimonial '${id}' not found`, null, 404);
     }
-    return ApiResponse.success(res, 'Testimonial updated successfully', updated);
+    return ApiResponse.success(res, 'Testimonial updated successfully', normalizeTestimonialOutput(updated));
   } catch (error) {
     next(error);
   }

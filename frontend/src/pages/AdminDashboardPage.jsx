@@ -32,7 +32,9 @@ import {
   ChevronDown,
   GripVertical,
   BookOpen,
-  Activity
+  Activity,
+  Calculator,
+  CreditCard
 } from 'lucide-react';
 import {
   loginAdmin,
@@ -40,6 +42,7 @@ import {
   getInquiries,
   updateInquiry,
   deleteInquiry,
+  sendInquiryInvoiceApi,
   getProjects,
   createProjectApi,
   updateProjectApi,
@@ -123,12 +126,19 @@ export default function AdminDashboardPage() {
   const [isEditingProject, setIsEditingProject] = useState(false);
   const [currentProject, setCurrentProject] = useState(null);
   const [techInput, setTechInput] = useState('');
+  const [featureInput, setFeatureInput] = useState('');
+  const [galleryUrlInput, setGalleryUrlInput] = useState('');
+  const [savingProject, setSavingProject] = useState(false);
+  const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
 
   const [isEditingMember, setIsEditingMember] = useState(false);
   const [currentMember, setCurrentMember] = useState(null);
 
   const [isEditingService, setIsEditingService] = useState(false);
   const [currentService, setCurrentService] = useState(null);
+  const [serviceTechInput, setServiceTechInput] = useState('');
+  const [serviceProblemInput, setServiceProblemInput] = useState('');
+  const [settingsSubTab, setSettingsSubTab] = useState('identity');
 
   const [isEditingTestimonial, setIsEditingTestimonial] = useState(false);
   const [currentTestimonial, setCurrentTestimonial] = useState(null);
@@ -222,7 +232,7 @@ export default function AdminDashboardPage() {
     try {
       const [inqData, projData, servData, teamData, testData, settData, blogData, auditData, healthRes] = await Promise.allSettled([
         getInquiries(token),
-        getProjects(),
+        getProjects({}, { forceRefresh: true }),
         getServices(),
         getTeam(),
         getTestimonials(),
@@ -355,6 +365,21 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleSendInquiryInvoice = async (id, data) => {
+    try {
+      const res = await sendInquiryInvoiceApi(id, data, token);
+      if (res?.data?.inquiry) {
+        setInquiries((prev) =>
+          prev.map((inq) => (inq.id === id ? { ...inq, ...res.data.inquiry } : inq))
+        );
+      }
+      showToast(res?.message || 'Milestone invoice email sent');
+    } catch (err) {
+      showToast(err.message || 'Failed to send invoice email');
+      throw err;
+    }
+  };
+
   // Blog post save & delete
   const handleSaveBlogPost = async (postData) => {
     try {
@@ -402,21 +427,139 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const autoGenerateProjectSlug = (title) => {
+    return (title || '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s_-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .slice(0, 100);
+  };
+
+  const createEmptyProject = () => {
+    const defaultAuthor = team[0]?.name || 'Akshat Gupta';
+    const defaultAuthorSlug = team[0]?.slug || 'akshat-gupta';
+    return {
+      title: '',
+      slug: `project-${Date.now().toString().slice(-4)}`,
+      category: 'Web Application',
+      priority: projects.length + 1,
+      shortDescription: '',
+      overview: '',
+      keyFeatures: [],
+      author: defaultAuthor,
+      authorSlug: defaultAuthorSlug,
+      year: new Date().getFullYear().toString(),
+      accentColor: '#5FC8C8',
+      coverImage: '',
+      images: [],
+      technologies: ['React', 'Node.js'],
+      liveUrl: '',
+      githubUrl: '',
+      featured: true,
+      customerName: '',
+      customerRating: '',
+      customerFeedback: '',
+      customerDesignation: '',
+      customerCompany: '',
+      problem: '',
+      solution: '',
+      approach: '',
+      challenges: '',
+      results: ''
+    };
+  };
+
+  const openCreateProjectModal = () => {
+    setCurrentProject(createEmptyProject());
+    setTechInput('');
+    setFeatureInput('');
+    setGalleryUrlInput('');
+    setIsSlugManuallyEdited(false);
+    setIsEditingProject(true);
+  };
+
+  const openEditProjectModal = (proj) => {
+    setCurrentProject({
+      ...createEmptyProject(),
+      ...proj,
+      technologies: Array.isArray(proj.technologies) ? [...proj.technologies] : [],
+      keyFeatures: Array.isArray(proj.keyFeatures) ? [...proj.keyFeatures] : [],
+      images: Array.isArray(proj.images) ? [...proj.images] : [],
+      featured: proj.featured !== false,
+      accentColor: proj.accentColor || '#5FC8C8',
+      priority: proj.priority ?? 99,
+      customerRating: proj.customerRating ?? ''
+    });
+    setTechInput('');
+    setFeatureInput('');
+    setGalleryUrlInput('');
+    setIsSlugManuallyEdited(true);
+    setIsEditingProject(true);
+  };
+
   // Project save & delete
   const handleSaveProject = async (e) => {
     e.preventDefault();
+    if (!currentProject || savingProject) return;
+
+    const normalizedSlug = (currentProject.slug || '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9_-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    if ((currentProject.title || '').trim().length < 2) {
+      showToast('Project title must be at least 2 characters');
+      return;
+    }
+    if (normalizedSlug.length < 2) {
+      showToast('Project slug must be at least 2 valid characters (a-z, 0-9, -, _)');
+      return;
+    }
+    if ((currentProject.shortDescription || '').trim().length < 5) {
+      showToast('Short description must be at least 5 characters');
+      return;
+    }
+
+    const parsedPriority = parseInt(currentProject.priority, 10);
+    const parsedRating =
+      currentProject.customerRating === '' ||
+      currentProject.customerRating === null ||
+      currentProject.customerRating === undefined
+        ? null
+        : Number(currentProject.customerRating);
+
+    const payload = {
+      ...currentProject,
+      title: currentProject.title.trim(),
+      slug: normalizedSlug,
+      shortDescription: currentProject.shortDescription.trim(),
+      priority: Number.isFinite(parsedPriority) ? parsedPriority : 99,
+      featured: Boolean(currentProject.featured),
+      customerRating: Number.isFinite(parsedRating) ? parsedRating : null,
+      technologies: (currentProject.technologies || []).filter(Boolean),
+      keyFeatures: (currentProject.keyFeatures || []).filter(Boolean),
+      images: (currentProject.images || []).filter(Boolean),
+    };
+
+    setSavingProject(true);
     try {
       if (currentProject.id) {
-        await updateProjectApi(currentProject.id, currentProject, token);
+        await updateProjectApi(currentProject.id, payload, token);
         showToast('Project updated successfully');
       } else {
-        await createProjectApi(currentProject, token);
+        await createProjectApi(payload, token);
         showToast('New project created successfully');
       }
       setIsEditingProject(false);
-      loadAllData();
+      await loadAllData();
     } catch (err) {
       showToast(err.message || 'Failed to save project');
+    } finally {
+      setSavingProject(false);
     }
   };
 
@@ -449,6 +592,19 @@ export default function AdminDashboardPage() {
     } catch (err) {
       showToast(err.message || 'Failed to update team profile');
     }
+  };
+
+  const handleDeleteMember = (id, name) => {
+    confirmAction('Delete Team Member', `Are you sure you want to remove ${name || 'this member'}?`, async () => {
+      try {
+        await deleteTeamMemberApi(id, token);
+        setTeam((prev) => prev.filter((m) => m.id !== id));
+        showToast('Team member removed');
+      } catch (err) {
+        showToast(err.message || 'Failed to delete team member');
+      }
+      setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+    });
   };
 
   // Service save & delete
@@ -518,7 +674,8 @@ export default function AdminDashboardPage() {
     if (e && e.preventDefault) e.preventDefault();
     setSavingSettings(true);
     try {
-      await updateSettingsApi(settings, token);
+      const updated = await updateSettingsApi(settings, token);
+      if (updated) setSettings(updated);
       showToast('Studio settings saved & published to database');
     } catch (err) {
       showToast(err.message || 'Failed to save studio settings');
@@ -720,32 +877,7 @@ export default function AdminDashboardPage() {
               auditLogs={auditLogs}
               healthData={healthData}
               onNavigateTab={(tab) => setActiveTab(tab)}
-              onNewProject={() => {
-                setCurrentProject({
-                  title: '',
-                  slug: `project-${Date.now().toString().slice(-4)}`,
-                  category: 'Web Application',
-                  priority: projects.length + 1,
-                  shortDescription: '',
-                  overview: '',
-                  keyFeatures: ['Feature 1', 'Feature 2'],
-                  author: 'Akshat Gupta',
-                  authorSlug: 'akshat-gupta',
-                  year: new Date().getFullYear().toString(),
-                  accentColor: '#5FC8C8',
-                  coverImage: '',
-                  technologies: ['React', 'Node.js'],
-                  liveUrl: '',
-                  githubUrl: '',
-                  featured: true,
-                  customerName: '',
-                  customerRating: 5,
-                  customerFeedback: '',
-                  customerDesignation: '',
-                  customerCompany: ''
-                });
-                setIsEditingProject(true);
-              }}
+              onNewProject={openCreateProjectModal}
               onNewBlogPost={() => {
                 setActiveTab('blog');
               }}
@@ -762,7 +894,9 @@ export default function AdminDashboardPage() {
               onRefresh={handleRefreshInquiries}
               onUpdateStatus={handleInquiryStatus}
               onUpdateInquiry={handleUpdateInquiryData}
+              onSendInvoice={handleSendInquiryInvoice}
               onDeleteInquiry={handleDeleteInquiry}
+              currencySymbol={settings?.paymentDetails?.currencySymbol || '₹'}
             />
           )}
 
@@ -797,32 +931,7 @@ export default function AdminDashboardPage() {
                   <p className="text-xs font-mono text-muted mt-0.5">Manage portfolio projects</p>
                 </div>
                 <button
-                  onClick={() => {
-                    setCurrentProject({
-                      title: '',
-                      slug: `project-${Date.now().toString().slice(-4)}`,
-                      category: 'Web Application',
-                      priority: projects.length + 1,
-                      shortDescription: '',
-                      overview: '',
-                      keyFeatures: ['Feature 1', 'Feature 2'],
-                      author: 'Akshat Gupta',
-                      authorSlug: 'akshat-gupta',
-                      year: new Date().getFullYear().toString(),
-                      accentColor: '#5FC8C8',
-                      coverImage: '',
-                      technologies: ['React', 'Node.js'],
-                      liveUrl: '',
-                      githubUrl: '',
-                      featured: true,
-                      customerName: '',
-                      customerRating: 5,
-                      customerFeedback: '',
-                      customerDesignation: '',
-                      customerCompany: ''
-                    });
-                    setIsEditingProject(true);
-                  }}
+                  onClick={openCreateProjectModal}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm active:scale-95"
                 >
                   <Plus size={15} />
@@ -867,6 +976,11 @@ export default function AdminDashboardPage() {
                               }`}>
                                 P{proj.priority || '—'}{(Number(proj.priority) || 99) <= 4 ? ' ★ Home' : ''}
                               </span>
+                              {proj.featured === false && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-surface2 text-muted border border-border">
+                                  Unfeatured
+                                </span>
+                              )}
                               <span>{proj.year}</span>
                             </div>
                           </div>
@@ -878,10 +992,7 @@ export default function AdminDashboardPage() {
                           <span className="text-muted text-[11px] truncate w-3/5">/{proj.slug}</span>
                           <div className="flex items-center gap-2 shrink-0">
                             <button
-                              onClick={() => {
-                                setCurrentProject(proj);
-                                setIsEditingProject(true);
-                              }}
+                              onClick={() => openEditProjectModal(proj)}
                               className="p-1 rounded text-cyan hover:bg-cyan/10 active:scale-95"
                               title="Edit project"
                             >
@@ -967,12 +1078,27 @@ export default function AdminDashboardPage() {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => {
-                              setCurrentMember(mbr);
+                              setCurrentMember({
+                                ...mbr,
+                                stats: Array.isArray(mbr.stats) ? [...mbr.stats] : [],
+                                skills: Array.isArray(mbr.skills) ? [...mbr.skills] : [],
+                                journey: Array.isArray(mbr.journey) ? [...mbr.journey] : [],
+                                rolesTypewriter: Array.isArray(mbr.rolesTypewriter) ? [...mbr.rolesTypewriter] : [],
+                                education: mbr.education || { degree: '', institution: '', duration: '', score: '' },
+                                contact: mbr.contact || { email: '', phone: '', location: '', github: '', linkedin: '', resumeUrl: '' }
+                              });
                               setIsEditingMember(true);
                             }}
                             className="p-1.5 rounded bg-surface2 border border-border text-cyan hover:border-cyan text-xs font-mono flex items-center gap-1 active:scale-95"
                           >
                             <Edit size={13} /> Edit
+                          </button>
+                          <button
+                            onClick={() => handleDeleteMember(mbr.id, mbr.name)}
+                            className="p-1.5 rounded bg-red/10 border border-red/30 text-red hover:bg-red/20 text-xs font-mono flex items-center gap-1 active:scale-95"
+                            title="Delete team member"
+                          >
+                            <Trash2 size={13} />
                           </button>
                         </div>
                       </div>
@@ -1004,32 +1130,67 @@ export default function AdminDashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display text-xl font-bold text-text">Pricing & Services</h2>
-                  <p className="text-xs font-mono text-muted mt-0.5">Manage agency offerings and pricing</p>
+                  <p className="text-xs font-mono text-muted mt-0.5">Manage agency offerings, estimator rates, tiers, and payment details</p>
                 </div>
-                <button
-                  onClick={() => {
-                    setCurrentService({
-                      code: `0${services.length + 1}`,
-                      title: '',
-                      shortDescription: '',
-                      overview: '',
-                      typicalTimeline: '2–3 Weeks',
-                      problemsSolved: [],
-                      technologies: ['React', 'Node.js'],
-                      price: 0,
-                      priceLabel: '',
-                      enabled: true,
-                      deliverables: [
-                        { id: Date.now(), text: 'New deliverable', order: 1 }
-                      ]
-                    });
-                    setIsEditingService(true);
-                  }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm active:scale-95"
-                >
-                  <Plus size={15} />
-                  <span>add_service()</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setSettingsSubTab('estimator');
+                      setActiveTab('settings');
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-mono bg-surface border border-cyan/40 text-cyan hover:bg-cyan/10 transition-all active:scale-95"
+                  >
+                    <Calculator size={14} />
+                    <span>Estimator Pricing</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSettingsSubTab('payment');
+                      setActiveTab('settings');
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-mono bg-surface border border-amber/40 text-amber hover:bg-amber/10 transition-all active:scale-95"
+                  >
+                    <CreditCard size={14} />
+                    <span>Payment & Billing</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSettingsSubTab('tiers');
+                      setActiveTab('settings');
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-mono bg-surface border border-border text-muted hover:text-text transition-all active:scale-95"
+                  >
+                    <Layers size={14} />
+                    <span>Engagement Tiers</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setCurrentService({
+                        code: `0${services.length + 1}`,
+                        title: '',
+                        shortDescription: '',
+                        overview: '',
+                        typicalTimeline: '2–3 Weeks',
+                        problemsSolved: [],
+                        technologies: ['React', 'Node.js'],
+                        price: 0,
+                        priceLabel: '',
+                        order: services.length + 1,
+                        enabled: true,
+                        deliverables: [
+                          { id: Date.now(), text: 'New deliverable', order: 1 }
+                        ]
+                      });
+                      setServiceTechInput('');
+                      setServiceProblemInput('');
+                      setIsEditingService(true);
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm active:scale-95"
+                  >
+                    <Plus size={15} />
+                    <span>add_service()</span>
+                  </button>
+                </div>
               </div>
 
               {services.length === 0 ? (
@@ -1059,7 +1220,7 @@ export default function AdminDashboardPage() {
                           <span className="flex items-center gap-1"><Clock size={12} /> {serv.typicalTimeline}</span>
                           {serv.price > 0 && (
                             <span className="text-amber font-bold text-xs bg-amber/10 px-2 py-0.5 rounded border border-amber/20">
-                              ₹{Number(serv.price).toLocaleString()}
+                              {settings?.paymentDetails?.currencySymbol || '₹'}{Number(serv.price).toLocaleString('en-IN')}
                             </span>
                           )}
                           {serv.priceLabel && <span className="text-cyan">{serv.priceLabel}</span>}
@@ -1074,7 +1235,14 @@ export default function AdminDashboardPage() {
                             if (mappedDeliverables.length > 0 && typeof mappedDeliverables[0] === 'string') {
                               mappedDeliverables = mappedDeliverables.map((d, i) => ({ id: Date.now() + i, text: d, order: i + 1 }));
                             }
-                            setCurrentService({ ...serv, deliverables: mappedDeliverables });
+                            setCurrentService({
+                              ...serv,
+                              problemsSolved: Array.isArray(serv.problemsSolved) ? [...serv.problemsSolved] : [],
+                              technologies: Array.isArray(serv.technologies) ? [...serv.technologies] : [],
+                              deliverables: mappedDeliverables
+                            });
+                            setServiceTechInput('');
+                            setServiceProblemInput('');
                             setIsEditingService(true);
                           }}
                           className="px-3 py-1.5 rounded bg-surface2 border border-border text-cyan hover:border-cyan text-xs font-mono flex items-center gap-1 active:scale-95"
@@ -1160,7 +1328,12 @@ export default function AdminDashboardPage() {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => {
-                              setCurrentTestimonial(test);
+                              setCurrentTestimonial({
+                                ...test,
+                                content: test.content || test.quote || '',
+                                rating: test.rating ?? 5,
+                                verified: test.verified !== false
+                              });
                               setIsEditingTestimonial(true);
                             }}
                             className="p-1 rounded text-cyan hover:bg-cyan/10 active:scale-95"
@@ -1195,6 +1368,8 @@ export default function AdminDashboardPage() {
                 onSave={handleSaveSettings}
                 saving={savingSettings}
                 showToast={showToast}
+                token={token}
+                initialSubTab={settingsSubTab}
               />
             </div>
           )}
@@ -1244,8 +1419,20 @@ export default function AdminDashboardPage() {
                   <input
                     type="text"
                     required
-                    value={currentProject.title}
-                    onChange={(e) => setCurrentProject({ ...currentProject, title: e.target.value })}
+                    value={currentProject.title || ''}
+                    onChange={(e) => {
+                      const titleVal = e.target.value;
+                      if (!currentProject.id && !isSlugManuallyEdited) {
+                        const generated = autoGenerateProjectSlug(titleVal);
+                        setCurrentProject({
+                          ...currentProject,
+                          title: titleVal,
+                          slug: generated.length >= 2 ? generated : currentProject.slug
+                        });
+                      } else {
+                        setCurrentProject({ ...currentProject, title: titleVal });
+                      }
+                    }}
                     className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
                   />
                 </div>
@@ -1254,8 +1441,14 @@ export default function AdminDashboardPage() {
                   <input
                     type="text"
                     required
-                    value={currentProject.slug}
-                    onChange={(e) => setCurrentProject({ ...currentProject, slug: e.target.value })}
+                    value={currentProject.slug || ''}
+                    onChange={(e) => {
+                      setIsSlugManuallyEdited(true);
+                      setCurrentProject({
+                        ...currentProject,
+                        slug: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-')
+                      });
+                    }}
                     className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
                   />
                 </div>
@@ -1267,60 +1460,149 @@ export default function AdminDashboardPage() {
                   <input
                     type="number"
                     min="1"
-                    max="99"
+                    max="9999"
                     value={currentProject.priority ?? 99}
-                    onChange={(e) =>
-                      setCurrentProject({ ...currentProject, priority: parseInt(e.target.value, 10) || 99 })
-                    }
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setCurrentProject({
+                        ...currentProject,
+                        priority: raw === '' ? '' : parseInt(raw, 10)
+                      });
+                    }}
                     className="w-full px-3 py-2 rounded bg-surface2 border border-border text-amber font-bold"
                   />
                 </div>
                 <div>
                   <label className="block text-cyan mb-1">CATEGORY</label>
                   <select
-                    value={currentProject.category}
+                    value={currentProject.category || 'Web Application'}
                     onChange={(e) => setCurrentProject({ ...currentProject, category: e.target.value })}
                     className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
                   >
-                    <option value="E-commerce">E-commerce</option>
-                    <option value="Web Application">Web Application</option>
-                    <option value="Systems & APIs">Systems & APIs</option>
-                    <option value="Business Website">Business Website</option>
-                    <option value="AI & Machine Learning">AI & Machine Learning</option>
+                    {[
+                      'E-commerce',
+                      'Web Application',
+                      'Systems & APIs',
+                      'Business Website',
+                      'AI & Machine Learning',
+                      ...(currentProject.category &&
+                      ![
+                        'E-commerce',
+                        'Web Application',
+                        'Systems & APIs',
+                        'Business Website',
+                        'AI & Machine Learning'
+                      ].includes(currentProject.category)
+                        ? [currentProject.category]
+                        : [])
+                    ].map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-cyan mb-1">AUTHOR</label>
                   <select
-                    value={currentProject.author}
+                    value={currentProject.author || 'Akshat Gupta'}
                     onChange={(e) => {
                       const author = e.target.value;
-                      const authorSlug = author.includes('Akshat') ? 'akshat-gupta' : 'vasu-singhal';
+                      const matchedMember = team.find((m) => m.name === author);
+                      const authorSlug =
+                        matchedMember?.slug ||
+                        (author.toLowerCase().includes('akshat')
+                          ? 'akshat-gupta'
+                          : author.toLowerCase().includes('vasu')
+                          ? 'vasu-singhal'
+                          : autoGenerateProjectSlug(author));
                       setCurrentProject({ ...currentProject, author, authorSlug });
                     }}
                     className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
                   >
-                    <option value="Akshat Gupta">Akshat Gupta</option>
-                    <option value="Vasu Singhal">Vasu Singhal</option>
+                    {(team.length > 0
+                      ? team.map((m) => ({ name: m.name, slug: m.slug }))
+                      : [
+                          { name: 'Akshat Gupta', slug: 'akshat-gupta' },
+                          { name: 'Vasu Singhal', slug: 'vasu-singhal' }
+                        ]
+                    ).map((m) => (
+                      <option key={m.slug || m.name} value={m.name}>
+                        {m.name}
+                      </option>
+                    ))}
+                    {currentProject.author &&
+                      !(team.length > 0
+                        ? team.some((m) => m.name === currentProject.author)
+                        : ['Akshat Gupta', 'Vasu Singhal'].includes(currentProject.author)) && (
+                        <option value={currentProject.author}>{currentProject.author}</option>
+                      )}
                   </select>
                 </div>
                 <div>
                   <label className="block text-cyan mb-1">YEAR</label>
                   <input
                     type="text"
-                    value={currentProject.year}
+                    value={currentProject.year || ''}
                     onChange={(e) => setCurrentProject({ ...currentProject, year: e.target.value })}
+                    placeholder="2026"
                     className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
                   />
                 </div>
               </div>
 
+              {/* Featured & Accent Color */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center p-3 rounded-xl border border-border bg-surface2/60">
+                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                  <div>
+                    <span className="block text-text font-semibold">Featured on Homepage</span>
+                    <span className="text-[10px] text-muted">Include in top-4 priority homepage showcase</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={currentProject.featured !== false}
+                      onChange={(e) => setCurrentProject({ ...currentProject, featured: e.target.checked })}
+                    />
+                    <div className={`block w-10 h-6 rounded-full transition-colors ${currentProject.featured !== false ? 'bg-green/30' : 'bg-surface border border-border'}`}></div>
+                    <div className={`dot absolute left-1 top-1 w-4 h-4 rounded-full transition-transform ${currentProject.featured !== false ? 'transform translate-x-4 bg-green' : 'bg-muted'}`}></div>
+                  </div>
+                </label>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <span className="block text-cyan font-semibold">ACCENT COLOR</span>
+                    <span className="text-[10px] text-muted">Project card badge indicator</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={/^#[0-9a-fA-F]{6}$/.test(currentProject.accentColor || '') ? currentProject.accentColor : '#5FC8C8'}
+                      onChange={(e) => setCurrentProject({ ...currentProject, accentColor: e.target.value })}
+                      className="w-8 h-8 rounded border border-border bg-surface cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={currentProject.accentColor || '#5FC8C8'}
+                      onChange={(e) => setCurrentProject({ ...currentProject, accentColor: e.target.value })}
+                      placeholder="#5FC8C8"
+                      className="w-24 px-2 py-1.5 rounded bg-surface border border-border text-text text-[11px]"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div>
-                <label className="block text-cyan mb-1">SHORT DESCRIPTION *</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-cyan">SHORT DESCRIPTION *</label>
+                  <span className="text-[10px] text-muted">{(currentProject.shortDescription || '').length}/1000</span>
+                </div>
                 <textarea
                   rows={2}
                   required
-                  value={currentProject.shortDescription}
+                  maxLength={1000}
+                  value={currentProject.shortDescription || ''}
                   onChange={(e) => setCurrentProject({ ...currentProject, shortDescription: e.target.value })}
                   className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text resize-none"
                 ></textarea>
@@ -1330,10 +1612,72 @@ export default function AdminDashboardPage() {
                 <label className="block text-cyan mb-1">OVERVIEW</label>
                 <textarea
                   rows={3}
-                  value={currentProject.overview}
+                  value={currentProject.overview || ''}
                   onChange={(e) => setCurrentProject({ ...currentProject, overview: e.target.value })}
                   className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text resize-none"
                 ></textarea>
+              </div>
+
+              {/* Key Technical Features */}
+              <div>
+                <label className="block text-cyan mb-1">KEY TECHNICAL FEATURES</label>
+                <div className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={featureInput}
+                    onChange={(e) => setFeatureInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!featureInput.trim()) return;
+                        setCurrentProject({
+                          ...currentProject,
+                          keyFeatures: [...(currentProject.keyFeatures || []), featureInput.trim()]
+                        });
+                        setFeatureInput('');
+                      }
+                    }}
+                    placeholder="e.g. Sub-50ms edge caching & real-time WebSocket updates"
+                    className="flex-1 px-3 py-1.5 rounded bg-surface2 border border-border text-text"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!featureInput.trim()) return;
+                      setCurrentProject({
+                        ...currentProject,
+                        keyFeatures: [...(currentProject.keyFeatures || []), featureInput.trim()]
+                      });
+                      setFeatureInput('');
+                    }}
+                    className="px-3 py-1.5 rounded bg-cyan text-ink font-semibold active:scale-95 transition-transform"
+                  >
+                    + Add
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5 p-2 rounded border border-border bg-surface2 min-h-[40px]">
+                  {(currentProject.keyFeatures || []).length === 0 ? (
+                    <span className="text-[11px] text-muted px-1">No key features added yet.</span>
+                  ) : (
+                    (currentProject.keyFeatures || []).map((feat, i) => (
+                      <span key={i} className="px-2 py-0.5 rounded bg-surface border border-border text-text flex items-center gap-1.5">
+                        {feat}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCurrentProject({
+                              ...currentProject,
+                              keyFeatures: currentProject.keyFeatures.filter((_, idx) => idx !== i)
+                            })
+                          }
+                          className="text-red font-bold hover:text-red/80"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
               </div>
 
               {/* Added Customer Details Section */}
@@ -1370,8 +1714,14 @@ export default function AdminDashboardPage() {
                         min="1"
                         max="5"
                         step="0.1"
-                        value={currentProject.customerRating || 5}
-                        onChange={(e) => setCurrentProject({ ...currentProject, customerRating: Number(e.target.value) })}
+                        placeholder="5"
+                        value={currentProject.customerRating ?? ''}
+                        onChange={(e) =>
+                          setCurrentProject({
+                            ...currentProject,
+                            customerRating: e.target.value === '' ? '' : Number(e.target.value)
+                          })
+                        }
                         className="w-full px-3 py-2 rounded bg-surface border border-border text-amber font-bold text-center"
                       />
                     </div>
@@ -1429,6 +1779,17 @@ export default function AdminDashboardPage() {
                     type="text"
                     value={techInput}
                     onChange={(e) => setTechInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!techInput.trim()) return;
+                        setCurrentProject({
+                          ...currentProject,
+                          technologies: [...(currentProject.technologies || []), techInput.trim()]
+                        });
+                        setTechInput('');
+                      }
+                    }}
                     placeholder="e.g. Next.js"
                     className="flex-1 px-3 py-1.5 rounded bg-surface2 border border-border text-text"
                   />
@@ -1468,6 +1829,133 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
+              {/* Multi-Image Project Gallery */}
+              <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-cyan font-bold">PROJECT GALLERY SCREENSHOTS (OPTIONAL)</label>
+                  <span className="text-[10px] text-muted">{(currentProject.images || []).length} image(s)</span>
+                </div>
+                <ImageUploader
+                  label="UPLOAD GALLERY SCREENSHOT TO IMAGEKIT"
+                  currentImageUrl=""
+                  folder="/syntax-studio/projects/gallery"
+                  token={token}
+                  onUploadComplete={(url) => {
+                    setCurrentProject({
+                      ...currentProject,
+                      images: [...(currentProject.images || []), url]
+                    });
+                    showToast('Gallery screenshot added!');
+                  }}
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={galleryUrlInput}
+                    onChange={(e) => setGalleryUrlInput(e.target.value)}
+                    placeholder="Or paste screenshot URL and click + Add"
+                    className="flex-1 px-3 py-1.5 rounded bg-surface border border-border text-text text-[11px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!galleryUrlInput.trim()) return;
+                      setCurrentProject({
+                        ...currentProject,
+                        images: [...(currentProject.images || []), galleryUrlInput.trim()]
+                      });
+                      setGalleryUrlInput('');
+                    }}
+                    className="px-3 py-1.5 rounded bg-cyan text-ink font-semibold"
+                  >
+                    + Add
+                  </button>
+                </div>
+                {(currentProject.images || []).length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                    {currentProject.images.map((imgUrl, idx) => (
+                      <div key={idx} className="relative group rounded-lg border border-border bg-surface overflow-hidden h-20">
+                        <img src={imgUrl} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCurrentProject({
+                              ...currentProject,
+                              images: currentProject.images.filter((_, i) => i !== idx)
+                            })
+                          }
+                          className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-ink/90 text-red text-[10px] font-bold hover:bg-red hover:text-ink"
+                          title="Remove screenshot"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Technical Case Study Details (Optional) */}
+              <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
+                <h4 className="font-display font-bold text-text text-sm flex items-center gap-2">
+                  <FileCode size={14} className="text-cyan" /> Architecture & Impact Details (Optional)
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-cyan mb-1">THE PROBLEM</label>
+                    <textarea
+                      rows={2}
+                      value={currentProject.problem || ''}
+                      onChange={(e) => setCurrentProject({ ...currentProject, problem: e.target.value })}
+                      placeholder="Core challenge the client faced..."
+                      className="w-full px-3 py-2 rounded bg-surface border border-border text-text resize-none"
+                    ></textarea>
+                  </div>
+                  <div>
+                    <label className="block text-cyan mb-1">THE SOLUTION</label>
+                    <textarea
+                      rows={2}
+                      value={currentProject.solution || ''}
+                      onChange={(e) => setCurrentProject({ ...currentProject, solution: e.target.value })}
+                      placeholder="How we architected the solution..."
+                      className="w-full px-3 py-2 rounded bg-surface border border-border text-text resize-none"
+                    ></textarea>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-cyan mb-1">TECHNICAL & ARCHITECTURAL APPROACH</label>
+                  <textarea
+                    rows={2}
+                    value={currentProject.approach || ''}
+                    onChange={(e) => setCurrentProject({ ...currentProject, approach: e.target.value })}
+                    placeholder="System design, database modeling, caching, security..."
+                    className="w-full px-3 py-2 rounded bg-surface border border-border text-text resize-none"
+                  ></textarea>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-cyan mb-1">OBSTACLES OVERCOME</label>
+                    <textarea
+                      rows={2}
+                      value={currentProject.challenges || ''}
+                      onChange={(e) => setCurrentProject({ ...currentProject, challenges: e.target.value })}
+                      placeholder="Bottlenecks or edge cases resolved..."
+                      className="w-full px-3 py-2 rounded bg-surface border border-border text-text resize-none"
+                    ></textarea>
+                  </div>
+                  <div>
+                    <label className="block text-cyan mb-1">MEASURABLE IMPACT & METRICS</label>
+                    <textarea
+                      rows={2}
+                      value={currentProject.results || ''}
+                      onChange={(e) => setCurrentProject({ ...currentProject, results: e.target.value })}
+                      placeholder="e.g. 3x faster checkout, 99.9% uptime..."
+                      className="w-full px-3 py-2 rounded bg-surface border border-border text-text resize-none"
+                    ></textarea>
+                  </div>
+                </div>
+              </div>
+
               <div className="flex justify-end gap-3 pt-4 border-t border-border">
                 <button
                   type="button"
@@ -1478,10 +1966,11 @@ export default function AdminDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 flex items-center gap-1.5 active:scale-95 transition-all"
+                  disabled={savingProject}
+                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 disabled:opacity-60 flex items-center gap-1.5 active:scale-95 transition-all"
                 >
                   <Save size={14} />
-                  <span>save_project()</span>
+                  <span>{savingProject ? 'saving...' : 'save_project()'}</span>
                 </button>
               </div>
             </form>
@@ -1546,26 +2035,80 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-cyan mb-1">SLUG (URL KEY) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={currentMember.slug || ''}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        slug: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-')
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+                <div>
+                  <label className="block text-cyan mb-1">SPECIALTY SUBTITLE</label>
+                  <input
+                    type="text"
+                    value={currentMember.specialty || ''}
+                    onChange={(e) => setCurrentMember({ ...currentMember, specialty: e.target.value })}
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block text-cyan mb-1">SPECIALTY SUBTITLE</label>
-                <input
-                  type="text"
-                  value={currentMember.specialty || ''}
-                  onChange={(e) => setCurrentMember({ ...currentMember, specialty: e.target.value })}
-                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
-                />
+                <label className="block text-cyan mb-1">SHORT BIO (CARD SUMMARY)</label>
+                <textarea
+                  rows={2}
+                  value={currentMember.shortBio || ''}
+                  onChange={(e) => setCurrentMember({ ...currentMember, shortBio: e.target.value })}
+                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text resize-none"
+                ></textarea>
               </div>
 
               <div>
                 <label className="block text-cyan mb-1">FULL BIOGRAPHY</label>
                 <textarea
                   rows={3}
-                  value={currentMember.bio}
+                  value={currentMember.bio || ''}
                   onChange={(e) => setCurrentMember({ ...currentMember, bio: e.target.value })}
                   className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text resize-none"
                 ></textarea>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-cyan mb-1">ENGINEERING PHILOSOPHY QUOTE</label>
+                  <input
+                    type="text"
+                    value={currentMember.quote || ''}
+                    onChange={(e) => setCurrentMember({ ...currentMember, quote: e.target.value })}
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+                <div>
+                  <label className="block text-cyan mb-1">TYPEWRITER ROLES (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={(currentMember.rolesTypewriter || []).join(', ')}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        rolesTypewriter: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+              </div>
+
+              {/* Contact & Links */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-cyan mb-1">EMAIL</label>
@@ -1596,7 +2139,21 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-cyan mb-1">GITHUB</label>
+                  <label className="block text-cyan mb-1">LOCATION</label>
+                  <input
+                    type="text"
+                    value={currentMember.contact?.location || ''}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        contact: { ...currentMember.contact, location: e.target.value }
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+                <div>
+                  <label className="block text-cyan mb-1">GITHUB URL</label>
                   <input
                     type="text"
                     value={currentMember.contact?.github || ''}
@@ -1609,6 +2166,216 @@ export default function AdminDashboardPage() {
                     className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
                   />
                 </div>
+                <div>
+                  <label className="block text-cyan mb-1">LINKEDIN URL</label>
+                  <input
+                    type="text"
+                    value={currentMember.contact?.linkedin || ''}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        contact: { ...currentMember.contact, linkedin: e.target.value }
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+                <div>
+                  <label className="block text-cyan mb-1">RESUME PDF URL</label>
+                  <input
+                    type="text"
+                    value={currentMember.contact?.resumeUrl || ''}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        contact: { ...currentMember.contact, resumeUrl: e.target.value }
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+              </div>
+
+              {/* Education */}
+              <div className="p-3.5 rounded-xl border border-border bg-surface2/40 space-y-3">
+                <p className="text-amber font-bold">// EDUCATION &amp; CREDENTIALS</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    placeholder="Degree (e.g. B.Tech CSE)"
+                    value={currentMember.education?.degree || ''}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        education: { ...(currentMember.education || {}), degree: e.target.value }
+                      })
+                    }
+                    className="px-3 py-1.5 rounded bg-surface border border-border text-text"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Institution"
+                    value={currentMember.education?.institution || ''}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        education: { ...(currentMember.education || {}), institution: e.target.value }
+                      })
+                    }
+                    className="px-3 py-1.5 rounded bg-surface border border-border text-text"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Duration (e.g. 2023-2027)"
+                    value={currentMember.education?.duration || ''}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        education: { ...(currentMember.education || {}), duration: e.target.value }
+                      })
+                    }
+                    className="px-3 py-1.5 rounded bg-surface border border-border text-text"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Score (e.g. 8.8 CGPA)"
+                    value={currentMember.education?.score || ''}
+                    onChange={(e) =>
+                      setCurrentMember({
+                        ...currentMember,
+                        education: { ...(currentMember.education || {}), score: e.target.value }
+                      })
+                    }
+                    className="px-3 py-1.5 rounded bg-surface border border-border text-text"
+                  />
+                </div>
+              </div>
+
+              {/* Stats & Skills */}
+              <div className="p-3.5 rounded-xl border border-border bg-surface2/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-amber font-bold">// PORTFOLIO STATS</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentMember({
+                        ...currentMember,
+                        stats: [...(currentMember.stats || []), { label: 'Projects', value: 10, suffix: '+' }]
+                      })
+                    }
+                    className="text-cyan hover:underline"
+                  >
+                    + Add Stat
+                  </button>
+                </div>
+                {(currentMember.stats || []).map((st, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      type="text"
+                      placeholder="Label"
+                      value={st.label || ''}
+                      onChange={(e) => {
+                        const next = [...(currentMember.stats || [])];
+                        next[idx] = { ...next[idx], label: e.target.value };
+                        setCurrentMember({ ...currentMember, stats: next });
+                      }}
+                      className="col-span-6 px-2.5 py-1.5 rounded bg-surface border border-border text-text"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Value"
+                      value={st.value ?? 0}
+                      onChange={(e) => {
+                        const next = [...(currentMember.stats || [])];
+                        next[idx] = { ...next[idx], value: Number(e.target.value) || 0 };
+                        setCurrentMember({ ...currentMember, stats: next });
+                      }}
+                      className="col-span-3 px-2.5 py-1.5 rounded bg-surface border border-border text-amber font-bold"
+                    />
+                    <input
+                      type="text"
+                      placeholder="+"
+                      value={st.suffix || ''}
+                      onChange={(e) => {
+                        const next = [...(currentMember.stats || [])];
+                        next[idx] = { ...next[idx], suffix: e.target.value };
+                        setCurrentMember({ ...currentMember, stats: next });
+                      }}
+                      className="col-span-2 px-2.5 py-1.5 rounded bg-surface border border-border text-text text-center"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCurrentMember({
+                          ...currentMember,
+                          stats: (currentMember.stats || []).filter((_, i) => i !== idx)
+                        })
+                      }
+                      className="col-span-1 text-red"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-3.5 rounded-xl border border-border bg-surface2/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-amber font-bold">// SKILL CATEGORIES</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentMember({
+                        ...currentMember,
+                        skills: [...(currentMember.skills || []), { category: 'Tools', items: ['Git'] }]
+                      })
+                    }
+                    className="text-cyan hover:underline"
+                  >
+                    + Add Group
+                  </button>
+                </div>
+                {(currentMember.skills || []).map((grp, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <input
+                      type="text"
+                      placeholder="Category"
+                      value={grp.category || ''}
+                      onChange={(e) => {
+                        const next = [...(currentMember.skills || [])];
+                        next[idx] = { ...next[idx], category: e.target.value };
+                        setCurrentMember({ ...currentMember, skills: next });
+                      }}
+                      className="col-span-4 px-2.5 py-1.5 rounded bg-surface border border-border text-cyan"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Comma-separated skills"
+                      value={(grp.items || []).join(', ')}
+                      onChange={(e) => {
+                        const next = [...(currentMember.skills || [])];
+                        next[idx] = {
+                          ...next[idx],
+                          items: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
+                        };
+                        setCurrentMember({ ...currentMember, skills: next });
+                      }}
+                      className="col-span-7 px-2.5 py-1.5 rounded bg-surface border border-border text-text"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCurrentMember({
+                          ...currentMember,
+                          skills: (currentMember.skills || []).filter((_, i) => i !== idx)
+                        })
+                      }
+                      className="col-span-1 text-red"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-border">
@@ -1723,20 +2490,159 @@ export default function AdminDashboardPage() {
                 <textarea
                   rows={2}
                   required
-                  value={currentService.shortDescription}
+                  value={currentService.shortDescription || ''}
                   onChange={(e) => setCurrentService({ ...currentService, shortDescription: e.target.value })}
                   className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text resize-none"
                 ></textarea>
               </div>
 
               <div>
-                <label className="block text-cyan mb-1">TYPICAL TIMELINE</label>
-                <input
-                  type="text"
-                  value={currentService.typicalTimeline || ''}
-                  onChange={(e) => setCurrentService({ ...currentService, typicalTimeline: e.target.value })}
-                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
-                />
+                <label className="block text-cyan mb-1">DETAILED OVERVIEW (OPTIONAL)</label>
+                <textarea
+                  rows={3}
+                  value={currentService.overview || ''}
+                  onChange={(e) => setCurrentService({ ...currentService, overview: e.target.value })}
+                  placeholder="In-depth service description shown on /services page..."
+                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text resize-none"
+                ></textarea>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-cyan mb-1">TYPICAL TIMELINE</label>
+                  <input
+                    type="text"
+                    value={currentService.typicalTimeline || ''}
+                    onChange={(e) => setCurrentService({ ...currentService, typicalTimeline: e.target.value })}
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+                <div>
+                  <label className="block text-cyan mb-1">DISPLAY ORDER</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={currentService.order ?? 0}
+                    onChange={(e) => setCurrentService({ ...currentService, order: parseInt(e.target.value, 10) || 0 })}
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text"
+                  />
+                </div>
+              </div>
+
+              {/* Technologies */}
+              <div>
+                <label className="block text-cyan mb-1">CORE TECHNOLOGIES</label>
+                <div className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={serviceTechInput}
+                    onChange={(e) => setServiceTechInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!serviceTechInput.trim()) return;
+                        setCurrentService({
+                          ...currentService,
+                          technologies: [...(currentService.technologies || []), serviceTechInput.trim()]
+                        });
+                        setServiceTechInput('');
+                      }
+                    }}
+                    placeholder="e.g. React, PostgreSQL"
+                    className="flex-1 px-3 py-1.5 rounded bg-surface2 border border-border text-text"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!serviceTechInput.trim()) return;
+                      setCurrentService({
+                        ...currentService,
+                        technologies: [...(currentService.technologies || []), serviceTechInput.trim()]
+                      });
+                      setServiceTechInput('');
+                    }}
+                    className="px-3 py-1.5 rounded bg-amber text-ink font-semibold"
+                  >
+                    + Add
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5 p-2 rounded border border-border bg-surface2 min-h-[36px]">
+                  {(currentService.technologies || []).map((t, i) => (
+                    <span key={i} className="px-2 py-0.5 rounded bg-surface border border-border text-text flex items-center gap-1">
+                      {t}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCurrentService({
+                            ...currentService,
+                            technologies: currentService.technologies.filter((_, idx) => idx !== i)
+                          })
+                        }
+                        className="text-red font-bold"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Problems Solved */}
+              <div>
+                <label className="block text-cyan mb-1">PROBLEMS SOLVED</label>
+                <div className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={serviceProblemInput}
+                    onChange={(e) => setServiceProblemInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!serviceProblemInput.trim()) return;
+                        setCurrentService({
+                          ...currentService,
+                          problemsSolved: [...(currentService.problemsSolved || []), serviceProblemInput.trim()]
+                        });
+                        setServiceProblemInput('');
+                      }
+                    }}
+                    placeholder="e.g. Slow legacy checkout conversion"
+                    className="flex-1 px-3 py-1.5 rounded bg-surface2 border border-border text-text"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!serviceProblemInput.trim()) return;
+                      setCurrentService({
+                        ...currentService,
+                        problemsSolved: [...(currentService.problemsSolved || []), serviceProblemInput.trim()]
+                      });
+                      setServiceProblemInput('');
+                    }}
+                    className="px-3 py-1.5 rounded bg-cyan text-ink font-semibold"
+                  >
+                    + Add
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5 p-2 rounded border border-border bg-surface2 min-h-[36px]">
+                  {(currentService.problemsSolved || []).map((prob, i) => (
+                    <span key={i} className="px-2 py-0.5 rounded bg-surface border border-border text-text flex items-center gap-1">
+                      {prob}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCurrentService({
+                            ...currentService,
+                            problemsSolved: currentService.problemsSolved.filter((_, idx) => idx !== i)
+                          })
+                        }
+                        className="text-red font-bold"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
               </div>
 
               {/* Managed Deliverables List */}
@@ -1895,12 +2801,40 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                <div>
+                  <label className="block text-cyan mb-1">STAR RATING (1-5)</label>
+                  <select
+                    value={currentTestimonial.rating ?? 5}
+                    onChange={(e) =>
+                      setCurrentTestimonial({ ...currentTestimonial, rating: parseInt(e.target.value, 10) || 5 })
+                    }
+                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-amber font-bold"
+                  >
+                    <option value={5}>5 Stars (★★★★★)</option>
+                    <option value={4}>4 Stars (★★★★)</option>
+                    <option value={3}>3 Stars (★★★)</option>
+                    <option value={2}>2 Stars (★★)</option>
+                    <option value={1}>1 Star (★)</option>
+                  </select>
+                </div>
+                <label className="flex items-center justify-between gap-3 p-3 rounded-lg bg-surface2 border border-border cursor-pointer mt-4 sm:mt-0">
+                  <span className="text-text font-semibold">Verified Client Badge</span>
+                  <input
+                    type="checkbox"
+                    checked={currentTestimonial.verified !== false}
+                    onChange={(e) => setCurrentTestimonial({ ...currentTestimonial, verified: e.target.checked })}
+                    className="w-4 h-4 accent-green"
+                  />
+                </label>
+              </div>
+
               <div>
                 <label className="block text-cyan mb-1">FEEDBACK / REVIEW CONTENT *</label>
                 <textarea
                   rows={4}
                   required
-                  value={currentTestimonial.content}
+                  value={currentTestimonial.content || ''}
                   onChange={(e) => setCurrentTestimonial({ ...currentTestimonial, content: e.target.value })}
                   className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text resize-none"
                 ></textarea>

@@ -29,6 +29,7 @@ export default function ProjectDetailPage() {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [lightboxImage, setLightboxImage] = useState(null);
 
   useEffect(() => {
     async function loadData() {
@@ -166,6 +167,10 @@ export default function ProjectDetailPage() {
                 <img
                   src={project.coverImage || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80'}
                   alt={project.title}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80';
+                  }}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-ink/40 group-hover:bg-ink/20 transition-all flex items-center justify-center">
@@ -253,7 +258,7 @@ export default function ProjectDetailPage() {
                 {(project.customerName || 'C').charAt(0).toUpperCase()}
               </div>
               <div>
-                <p className="font-display font-semibold text-text text-sm">{project.customerName}</p>
+                <p className="font-display font-semibold text-text text-sm">{project.customerName || 'Verified Client'}</p>
                 {(project.customerDesignation || project.customerCompany) && (
                   <p className="text-xs text-muted">
                     {project.customerDesignation}{project.customerDesignation && project.customerCompany ? ', ' : ''}{project.customerCompany}
@@ -264,8 +269,8 @@ export default function ProjectDetailPage() {
           </section>
         )}
 
-        {/* Legacy Problem & Solution (shown only if no customer review) */}
-        {!project.customerName && !project.customerFeedback && (
+        {/* Problem & Solution */}
+        {(project.problem || project.solution) && (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Problem */}
             {project.problem && (
@@ -338,7 +343,7 @@ export default function ProjectDetailPage() {
           <section className="space-y-3">
             <h2 className="font-display text-xl font-bold text-text flex items-center gap-2">
               <Layers size={18} className="text-cyan" />
-              Technologies & Frameworks
+              Technologies &amp; Frameworks
             </h2>
             <div className="flex flex-wrap gap-2">
               {project.technologies.map((t) => (
@@ -349,6 +354,35 @@ export default function ProjectDetailPage() {
                   <span className="w-1.5 h-1.5 rounded-full bg-amber"></span>
                   {t}
                 </span>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Project Screenshots Gallery */}
+        {Array.isArray(project.images) && project.images.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="font-display text-2xl font-bold text-text flex items-center gap-2">
+              <span className="font-mono text-cyan text-base font-normal">// 03</span>
+              Product Screenshots &amp; UI Gallery
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {project.images.map((imgUrl, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setLightboxImage(imgUrl)}
+                  className="group relative h-48 rounded-xl overflow-hidden border border-border bg-surface2 text-left focus:outline-none focus:border-amber"
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${project.title} screenshot ${idx + 1}`}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-ink/85 border border-border text-[10px] font-mono text-cyan opacity-0 group-hover:opacity-100 transition-opacity">
+                    expand()
+                  </span>
+                </button>
               ))}
             </div>
           </section>
@@ -439,7 +473,7 @@ export default function ProjectDetailPage() {
               Want a similar system built for your company?
             </h3>
             <p className="text-xs sm:text-sm text-muted leading-relaxed">
-              Skip agency bureaucracy. Speak directly with Akshat & Vasu to architect, design, and deploy a custom solution tailored to your product roadmap.
+              Skip agency bureaucracy. Speak directly with {settings?.founders?.length ? settings.founders.join(' & ') : (settings?.companyName || 'our engineering founders')} to architect, design, and deploy a custom solution tailored to your product roadmap.
             </p>
           </div>
 
@@ -477,6 +511,19 @@ export default function ProjectDetailPage() {
           >
             view_all_projects()
           </Link>
+        </div>
+      )}
+      {/* Lightbox Modal for Gallery */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-[100] bg-ink/90 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <img
+            src={lightboxImage}
+            alt="Project screenshot preview"
+            className="max-w-5xl max-h-[85vh] w-auto h-auto rounded-xl border border-border shadow-2xl object-contain"
+          />
         </div>
       )}
     </div>
