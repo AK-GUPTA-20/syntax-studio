@@ -18,6 +18,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { buildUpiUri, openPrintableEstimate } from '../utils/paymentHelpers';
+import { trackEvent } from '../utils/analytics';
 
 const ICON_MAP = {
   Layers,
@@ -242,6 +243,12 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
       timeline: timelineLabel,
       code: promoActive && applyPromo ? activePromoCode : '',
       scopeSummary: `Custom Scope: ${typeObj?.title}${featureLabels ? ` with [${featureLabels}]` : ''}. Estimated ${formattedTotal}${gstEnabled ? ` (incl. ${gstPercentage}% GST)` : ''} within ${timelineLabel}.`
+    });
+
+    trackEvent('estimator_proceed', {
+      project_type: typeObj?.title || 'Custom Engineering',
+      estimated_weeks: calculation.estimatedWeeks || '',
+      feature_count: selectedFeatureIds.length,
     });
 
     navigate(`/contact?${params.toString()}`, { state: { estimateDetails } });

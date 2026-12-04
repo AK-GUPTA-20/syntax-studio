@@ -18,8 +18,18 @@
     <!-- Content Security Policy (Defense-in-depth against XSS and unauthorized data exfiltration) -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://apis.google.com https://*.firebaseapp.com https://www.google.com https://*.google.com https://www.gstatic.com https://*.gstatic.com https://recaptcha.google.com https://*.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com https://*.gstatic.com https://www.google.com https://*.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://ik.imagekit.io https://*.googleusercontent.com https://images.unsplash.com https://*.onrender.com https://www.google.com https://*.google.com https://www.gstatic.com https://*.gstatic.com https://*.recaptcha.net; connect-src 'self' https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net https://www.gstatic.com https://*.gstatic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.onrender.com https://syntax-studio-backend-0up1.onrender.com https://ik.imagekit.io http://localhost:5000 http://127.0.0.1:5000; frame-src 'self' https://*.firebaseapp.com https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net; object-src 'none'; base-uri 'self';"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://*.google.com https://www.gstatic.com https://*.gstatic.com https://recaptcha.google.com https://*.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com https://*.gstatic.com https://www.google.com https://*.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://ik.imagekit.io https://*.googleusercontent.com https://images.unsplash.com https://*.onrender.com https://www.google.com https://*.google.com https://www.gstatic.com https://*.gstatic.com https://*.recaptcha.net https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; connect-src 'self' https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net https://www.gstatic.com https://*.gstatic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.onrender.com https://syntax-studio-backend-0up1.onrender.com https://ik.imagekit.io https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com http://localhost:5000 http://127.0.0.1:5000; frame-src 'self' https://*.firebaseapp.com https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net; object-src 'none'; base-uri 'self';"
     />
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-BTT0BT4VBZ"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      window.gtag = gtag;
+      gtag('js', new Date());
+      gtag('config', 'G-BTT0BT4VBZ', { send_page_view: false });
+    </script>
     
     <!-- Google Fonts: Space Grotesk, Inter, JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

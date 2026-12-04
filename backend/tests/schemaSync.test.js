@@ -34,9 +34,11 @@ import { validateSettingsInput } from '../src/validators/settingsValidator.js';
 import { getSettings } from '../src/controllers/settingsController.js';
 
 import {
+  validateContactInput,
   validateBlueprintUnlockInput,
   validateInquiryPatchInput
 } from '../src/validators/contactValidator.js';
+import { generateVerificationProof, verifyVerificationProof } from '../src/services/verificationService.js';
 
 function makeRes() {
   return {
@@ -338,4 +340,33 @@ test('Blueprint unlock and inquiry billing patch validators work as expected', a
     headers: {}
   });
   assert.equal(patchOk.payload, null);
+});
+
+test('Contact validator accepts estimateDetails: null and preserves dotted/+ Gmail for verification proof', async () => {
+  const email = 'First.Last+work@gmail.com';
+  const proof = generateVerificationProof(email.toLowerCase());
+  const req = {
+    body: {
+      name: 'Akshat Gupta',
+      email,
+      company: '',
+      phone: '',
+      projectType: 'Custom Engineering',
+      budget: '₹15,000 – ₹30,000',
+      timeline: '2 – 4 Weeks (Standard)',
+      message: 'Need a production React and Node.js platform with admin workflows.',
+      firebaseToken: '',
+      emailVerificationProof: proof,
+      estimateDetails: null,
+      termsAccepted: true
+    },
+    params: {},
+    query: {},
+    headers: {}
+  };
+
+  const res = await runChain(validateContactInput, req);
+  assert.equal(res.payload, null);
+  assert.equal(req.body.email, 'first.last+work@gmail.com');
+  assert.equal(verifyVerificationProof(proof, req.body.email), true);
 });

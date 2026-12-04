@@ -3,6 +3,7 @@ import { Routes, Route, useLocation, Link } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import QuickActionPill from './components/QuickActionPill';
+import { initAnalytics, trackPageView } from './utils/analytics';
 
 // Pages
 import HomePage from './pages/HomePage';
@@ -37,6 +38,21 @@ function ScrollToTop() {
   return null;
 }
 
+// Track SPA page views in Google Analytics 4
+function AnalyticsTracker() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    initAnalytics();
+  }, []);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      trackPageView(`${pathname}${search}`);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [pathname, search]);
+  return null;
+}
+
 // 404 NotFound Page
 function NotFoundPage() {
   return (
@@ -67,6 +83,7 @@ export default function App() {
       <div className="dot-grid fixed inset-0 pointer-events-none opacity-20 z-0" />
 
       <ScrollToTop />
+      <AnalyticsTracker />
       <Navbar />
 
       <main className="flex-1 relative z-10 w-full min-w-0 max-w-full overflow-x-clip">

@@ -1,6 +1,16 @@
 import { body, validationResult } from 'express-validator';
 import { ApiResponse } from '../utils/apiResponse.js';
 
+// Preserve dots and +subaddress characters so normalized emails match verification proofs and Firestore keys
+const EMAIL_NORMALIZE_OPTIONS = {
+  all_lowercase: true,
+  gmail_remove_dots: false,
+  gmail_remove_subaddress: false,
+  outlookdotcom_remove_subaddress: false,
+  yahoo_remove_subaddress: false,
+  icloud_remove_subaddress: false,
+};
+
 export const validateContactInput = [
   body('name')
     .trim()
@@ -10,13 +20,13 @@ export const validateContactInput = [
     .trim()
     .notEmpty().withMessage('Email is required')
     .isEmail().withMessage('Please provide a valid email address')
-    .normalizeEmail(),
+    .normalizeEmail(EMAIL_NORMALIZE_OPTIONS),
   body('company')
-    .optional()
+    .optional({ values: 'null' })
     .trim()
     .isLength({ max: 120 }).withMessage('Company name cannot exceed 120 characters'),
   body('phone')
-    .optional({ checkFalsy: true })
+    .optional({ values: 'falsy' })
     .trim()
     .custom((val) => {
       const cleaned = val.replace(/[\s\-\(\)]/g, '').replace(/^(\+91|91|0)/, '');
@@ -26,23 +36,23 @@ export const validateContactInput = [
       return true;
     }),
   body('projectType')
-    .optional()
+    .optional({ values: 'null' })
     .trim(),
   body('budget')
-    .optional()
+    .optional({ values: 'null' })
     .trim(),
   body('timeline')
-    .optional()
+    .optional({ values: 'null' })
     .trim(),
   body('message')
     .trim()
     .notEmpty().withMessage('Project details / message is required')
     .isLength({ min: 10, max: 3000 }).withMessage('Message must be between 10 and 3000 characters'),
   body('firebaseToken')
-    .optional({ checkFalsy: true })
+    .optional({ values: 'falsy' })
     .trim(),
   body('emailVerificationProof')
-    .optional({ checkFalsy: true })
+    .optional({ values: 'falsy' })
     .trim(),
   body().custom((reqBody) => {
     const hasFirebase = Boolean(reqBody.firebaseToken && reqBody.firebaseToken.trim());
@@ -53,18 +63,18 @@ export const validateContactInput = [
     return true;
   }),
   body('code')
-    .optional()
+    .optional({ values: 'null' })
     .trim()
     .isLength({ max: 50 }).withMessage('Promo code cannot exceed 50 characters'),
   body('promoCode')
-    .optional()
+    .optional({ values: 'null' })
     .trim()
     .isLength({ max: 50 }),
   body('termsAccepted')
-    .optional()
+    .optional({ values: 'null' })
     .isBoolean().withMessage('Terms acceptance must be a boolean value'),
   body('estimateDetails')
-    .optional()
+    .optional({ values: 'null' })
     .isObject().withMessage('Estimate details must be an object'),
 
   (req, res, next) => {
@@ -81,7 +91,7 @@ export const validateBlueprintUnlockInput = [
     .trim()
     .notEmpty().withMessage('Email address is required')
     .isEmail().withMessage('Please provide a valid email address')
-    .normalizeEmail(),
+    .normalizeEmail(EMAIL_NORMALIZE_OPTIONS),
 
   (req, res, next) => {
     const errors = validationResult(req);

@@ -40,6 +40,7 @@ import {
   verifyEmailOtpApi
 } from '../api/client';
 import { sanitizeInput, sanitizePromoCode, SafeExternalLink } from '../utils/security';
+import { trackEvent } from '../utils/analytics';
 import {
   auth,
   validateIndianPhone,
@@ -553,7 +554,7 @@ export default function ContactPage() {
     setSuccessMessage(null); setErrorMessage(null);
 
     if (!termsAccepted) { setErrorMessage('Please accept the Terms & Conditions before submitting.'); return; }
-    if (!formData.name.trim()) { setErrorMessage('Please enter your full name.'); return; }
+    if (!formData.name.trim() || formData.name.trim().length < 2) { setErrorMessage('Please enter your full name (at least 2 characters).'); return; }
     if (!emailValidation.isValid) { setErrorMessage(emailValidation.error); return; }
     if (formData.phone.trim() && !phoneValidation.isValid) { setErrorMessage(phoneValidation.error); return; }
     if (!formData.message.trim() || formData.message.trim().length < 10) { setErrorMessage('Please provide project details (at least 10 characters).'); return; }
@@ -583,11 +584,16 @@ export default function ContactPage() {
         firebaseToken: tokenToUse || '',
         emailVerificationProof: emailVerificationProof || '',
         verificationMethod,
-        estimateDetails,
+        ...(estimateDetails && typeof estimateDetails === 'object' ? { estimateDetails } : {}),
         termsAccepted: true
       };
 
       const res = await submitContact(payload);
+      trackEvent('generate_lead', {
+        project_type: payload.projectType || 'custom',
+        verification_method: verificationMethod,
+        has_estimate: Boolean(estimateDetails),
+      });
       setSuccessMessage(res.message || 'Your verified inquiry has been received! Our founders will review it and respond within 24 hours.');
 
       // Reset

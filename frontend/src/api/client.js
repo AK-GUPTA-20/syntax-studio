@@ -26,7 +26,10 @@ async function request(endpoint, options = {}) {
     if ((response.status === 401 || response.status === 403) && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('syntax-auth-expired', { detail: { status: response.status } }));
     }
-    const rawError = data.message || data.error || `HTTP error ${response.status}`;
+    const rawError =
+      data.message && data.error && typeof data.error === 'string' && data.message !== data.error
+        ? `${data.message}: ${data.error}`
+        : data.message || data.error || `HTTP error ${response.status}`;
     // Strip HTML tags and limit length to prevent payload reflection
     const safeErrorMsg = typeof rawError === 'string'
       ? rawError.replace(/<[^>]*>?/gm, '').slice(0, 300)
