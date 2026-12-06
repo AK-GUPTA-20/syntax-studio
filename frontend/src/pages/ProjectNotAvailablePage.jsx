@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { ShieldAlert, ArrowLeft, Layers, Mail } from 'lucide-react';
+import SEO from '../components/SEO';
 
 export default function ProjectNotAvailablePage() {
   const [searchParams] = useSearchParams();
@@ -9,6 +10,12 @@ export default function ProjectNotAvailablePage() {
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <SEO
+        title="Deployment Unavailable"
+        description="Live deployment preview unavailable due to client NDA or private hosting."
+        path="/not-available"
+        noindex
+      />
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs font-mono text-muted mb-8">
         <Link to="/projects" className="hover:text-text flex items-center gap-1">

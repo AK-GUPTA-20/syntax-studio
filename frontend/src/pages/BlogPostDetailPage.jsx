@@ -14,6 +14,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { getBlogPostBySlug, getBlogPosts } from '../api/client';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 export default function BlogPostDetailPage() {
   const { slug } = useParams();
@@ -62,8 +63,14 @@ export default function BlogPostDetailPage() {
   if (!post) {
     return (
       <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-4 text-center space-y-4">
+        <SEO
+          title="Article Not Found"
+          description="The requested engineering article could not be located on Syntax Studio."
+          path={`/blog/${slug}`}
+          noindex
+        />
         <Terminal size={40} className="mx-auto text-amber opacity-70" />
-        <h2 className="font-display text-2xl font-bold text-text">Article Not Found</h2>
+        <h1 className="font-display text-2xl font-bold text-text">Article Not Found</h1>
         <p className="text-sm text-muted">The requested engineering dispatch could not be located on this server.</p>
         <Link
           to="/blog"
@@ -76,8 +83,29 @@ export default function BlogPostDetailPage() {
     );
   }
 
+  const articleSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.excerpt || '',
+    author: { '@type': 'Person', name: post.author || 'Syntax Studio' },
+    publisher: { '@type': 'Organization', name: 'Syntax Studio', url: SITE_ORIGIN },
+    datePublished: post.createdAt || undefined,
+    dateModified: post.updatedAt || post.createdAt || undefined,
+    image: post.coverImage || `${SITE_ORIGIN}/images/og-preview.png`,
+    mainEntityOfPage: `${SITE_ORIGIN}/blog/${post.slug || slug}`,
+  };
+
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <SEO
+        title={post.title}
+        description={post.excerpt || `${post.title} — engineering article from Syntax Studio.`}
+        path={`/blog/${post.slug || slug}`}
+        image={post.coverImage}
+        type="article"
+        structuredData={articleSchema}
+      />
       {/* Back button */}
       <div className="mb-8">
         <Link

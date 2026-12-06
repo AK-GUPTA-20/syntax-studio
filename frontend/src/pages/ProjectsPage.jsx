@@ -23,6 +23,7 @@ import { getProjects, getSettings } from '../api/client';
 import ProjectCard from '../components/ProjectCard';
 import { ProjectSkeleton } from '../components/SkeletonLoader';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 // ─── Sort options ─────────────────────────────────────────────────────────────
 const SORT_OPTIONS = [
@@ -254,6 +255,11 @@ export default function ProjectsPage() {
 
   return (
     <div className="relative min-h-screen pt-[116px] sm:pt-28 pb-24 overflow-x-clip">
+      <SEO
+        title="Projects & Case Studies"
+        description="Explore Syntax Studio production web applications, SaaS platforms, e-commerce systems, and scalable REST API case studies."
+        path="/projects"
+      />
       {/* Ambient glows */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-20 left-1/4 w-96 h-96 bg-cyan/5 rounded-full blur-3xl" />

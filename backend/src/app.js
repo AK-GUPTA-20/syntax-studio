@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { config } from './config/env.js';
@@ -21,6 +22,9 @@ import settingsRoutes from './routes/settingsRoutes.js';
 import verificationRoutes from './routes/verificationRoutes.js';
 
 const app = express();
+
+// Enable gzip/deflate HTTP compression for JSON API responses
+app.use(compression());
 
 // Trust reverse proxy (enables correct client IP retrieval for rate limiters behind Cloudflare/Render/Vercel)
 app.set('trust proxy', 1);

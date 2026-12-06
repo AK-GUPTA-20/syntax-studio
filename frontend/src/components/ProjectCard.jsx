@@ -79,6 +79,8 @@ export default function ProjectCard({ project }) {
         <img
           src={displayImage}
           alt={title}
+          loading="lazy"
+          decoding="async"
           onError={(e) => {
             e.currentTarget.onerror = null;
             e.currentTarget.src = 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80';

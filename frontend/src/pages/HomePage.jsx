@@ -20,9 +20,8 @@ import {
   CheckCircle2,
   Calculator
 } from 'lucide-react';
-import { getProjects, getServices, getTeam, getTestimonials, getSettings } from '../api/client';
+import { getProjects, getTeam, getTestimonials, getSettings } from '../api/client';
 import ProjectCard from '../components/ProjectCard';
-import ServiceCard from '../components/ServiceCard';
 import TeamCard from '../components/TeamCard';
 import TestimonialCard from '../components/TestimonialCard';
 import TerminalBox from '../components/TerminalBox';
@@ -31,8 +30,8 @@ import ProcessRoadmap from '../components/ProcessRoadmap';
 import FaqAccordion from '../components/FaqAccordion';
 import TechStackTicker from '../components/TechStackTicker';
 import UnlockableCaseStudy from '../components/cro/UnlockableCaseStudy';
-import RoadmapBuilder from '../components/cro/RoadmapBuilder';
-import { ProjectSkeleton, ServiceSkeleton, TestimonialSkeleton } from '../components/SkeletonLoader';
+import { ProjectSkeleton, TestimonialSkeleton } from '../components/SkeletonLoader';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 function MobileScrollFadeIn({ children, className = '', delayMs = 0, offsetClass = 'translate-y-6', triggerAt = 0.86 }) {
   const ref = useRef(null);
@@ -99,7 +98,6 @@ function MobileScrollFadeIn({ children, className = '', delayMs = 0, offsetClass
 
 export default function HomePage() {
   const [projects, setProjects] = useState([]);
-  const [services, setServices] = useState([]);
   const [team, setTeam] = useState([]);
   const [testimonials, setTestimonials] = useState([]);
   const [settings, setSettings] = useState(null);
@@ -108,15 +106,13 @@ export default function HomePage() {
   useEffect(() => {
     async function loadHomeData() {
       try {
-        const [projRes, servRes, teamRes, testRes, settRes] = await Promise.all([
+        const [projRes, teamRes, testRes, settRes] = await Promise.all([
           getProjects({ featured: 'true' }),
-          getServices(),
           getTeam(),
           getTestimonials(),
           getSettings().catch(() => null)
         ]);
         setProjects(projRes || []);
-        setServices(servRes || []);
         setTeam(teamRes || []);
         setTestimonials(testRes || []);
         setSettings(settRes || null);
@@ -141,8 +137,54 @@ export default function HomePage() {
 
   const displayedStats = settings?.stats || [];
 
+  const homeSchema = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: settings?.companyName || 'Syntax Studio',
+      url: SITE_ORIGIN,
+      logo: `${SITE_ORIGIN}/images/og-preview.png`,
+      description: '2-person digital engineering agency founded by Akshat Gupta & Vasu Singhal specializing in React, Node.js, REST APIs, and Cloud Firestore architecture.',
+      founders: [
+        { '@type': 'Person', name: 'Akshat Gupta', url: `${SITE_ORIGIN}/team/akshat-gupta` },
+        { '@type': 'Person', name: 'Vasu Singhal', url: `${SITE_ORIGIN}/team/vasu-singhal` },
+      ],
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'sales',
+        email: settings?.contactEmail || 'contact@syntaxstudio.dev',
+        availableLanguage: ['English', 'Hindi'],
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: settings?.companyName || 'Syntax Studio',
+      url: SITE_ORIGIN,
+    },
+    ...(Array.isArray(settings?.faqs) && settings.faqs.length > 0
+      ? [{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: settings.faqs
+            .filter((f) => f?.question && f?.answer)
+            .map((f) => ({
+              '@type': 'Question',
+              name: f.question,
+              acceptedAnswer: { '@type': 'Answer', text: f.answer },
+            })),
+        }]
+      : []),
+  ];
+
   return (
     <div className="relative">
+      <SEO
+        title="Syntax Studio — Web Development & Systems Architecture"
+        description="Syntax Studio engineers fast, scalable full-stack web apps, REST APIs, and conversion-ready digital platforms. Direct founder engineering by Akshat Gupta & Vasu Singhal."
+        path="/"
+        structuredData={homeSchema}
+      />
       {/* 1. HERO SECTION WITH AMBIENT GLOW */}
       <section className="relative pt-[116px] pb-16 sm:pt-28 md:pt-28 md:pb-24 overflow-hidden">
         {/* Ambient Neon Glow Orbs */}
@@ -334,39 +376,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 7. SERVICES SECTION */}
-      <section className="py-24 border-t border-border bg-surface/20">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <p className="font-mono text-xs text-amber uppercase tracking-wider mb-2">
-              {settings?.servicesSectionBadge || "// What We Do"}
-            </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-text mb-4">
-              {settings?.servicesSectionTitle || "Comprehensive web development services."}
-            </h2>
-            <p className="text-sm text-muted">
-              {settings?.servicesSectionSubtitle || "Whether you need a brand-new website from scratch or a high-traffic backend overhauled, we handle the engineering."}
-            </p>
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {[1, 2].map((n) => <ServiceSkeleton key={n} />)}
-            </div>
-          ) : (
-            <div className={`grid grid-cols-1 ${services.filter(s => s.enabled !== false).length <= 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'} gap-8`}>
-              {services.filter(s => s.enabled !== false).map((service) => (
-                <ServiceCard
-                  key={service.id}
-                  service={service}
-                  currencySymbol={settings?.paymentDetails?.currencySymbol || '₹'}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
       {/* TEAM PREVIEW SECTION */}
       <section className="py-24 border-t border-border bg-surface/30">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
@@ -437,13 +446,6 @@ export default function HomePage() {
           </div>
 
           <FaqAccordion customFaqs={settings?.faqs} loading={loading} />
-        </div>
-      </section>
-
-      {/* 11.5 INTERACTIVE ROADMAP BUILDER (CRO) */}
-      <section className="py-24 border-t border-border bg-gradient-to-r from-amber/[0.02] via-surface to-cyan/[0.02]">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <RoadmapBuilder />
         </div>
       </section>
 

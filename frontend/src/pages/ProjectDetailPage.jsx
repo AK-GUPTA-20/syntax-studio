@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { getProjectBySlug, getProjects, getSettings } from '../api/client';
 import { SafeExternalLink, safeWindowOpen } from '../utils/security';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 export default function ProjectDetailPage() {
   const { slug } = useParams();
@@ -66,8 +67,14 @@ export default function ProjectDetailPage() {
   if (error || !project) {
     return (
       <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-5 sm:px-8 text-center space-y-4">
+        <SEO
+          title="Case Study Not Found"
+          description="The requested project case study could not be found on Syntax Studio."
+          path={`/projects/${slug}`}
+          noindex
+        />
         <p className="font-mono text-xs text-red">// Error 404</p>
-        <h2 className="font-display text-2xl font-bold text-text">Case study not found</h2>
+        <h1 className="font-display text-2xl font-bold text-text">Case study not found</h1>
         <p className="text-sm text-muted">{error}</p>
         <Link
           to="/projects"
@@ -86,8 +93,27 @@ export default function ProjectDetailPage() {
       ? allProjects[currentIndex + 1]
       : allProjects[0];
 
+  const projectSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    name: project.title,
+    description: project.shortDescription || project.overview || '',
+    author: { '@type': 'Organization', name: 'Syntax Studio', url: SITE_ORIGIN },
+    image: project.coverImage || `${SITE_ORIGIN}/images/og-preview.png`,
+    url: `${SITE_ORIGIN}/projects/${project.slug || slug}`,
+    keywords: Array.isArray(project.technologies) ? project.technologies.join(', ') : undefined,
+  };
+
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <SEO
+        title={project.title}
+        description={project.shortDescription || `${project.title} engineering case study by Syntax Studio.`}
+        path={`/projects/${project.slug || slug}`}
+        image={project.coverImage}
+        type="article"
+        structuredData={projectSchema}
+      />
       {/* Back Button & Breadcrumbs */}
       <div className="flex items-center gap-2 text-xs font-mono text-muted mb-8">
         <Link to="/projects" className="hover:text-text flex items-center gap-1">
@@ -377,6 +403,8 @@ export default function ProjectDetailPage() {
                   <img
                     src={imgUrl}
                     alt={`${project.title} screenshot ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-ink/85 border border-border text-[10px] font-mono text-cyan opacity-0 group-hover:opacity-100 transition-opacity">

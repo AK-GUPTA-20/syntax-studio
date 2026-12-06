@@ -41,6 +41,7 @@ import {
 } from '../api/client';
 import { sanitizeInput, sanitizePromoCode, SafeExternalLink } from '../utils/security';
 import { trackEvent } from '../utils/analytics';
+import SEO from '../components/SEO';
 import {
   auth,
   validateIndianPhone,
@@ -610,7 +611,7 @@ export default function ContactPage() {
   };
 
   // ─── Step validation helpers ──────────────────────────────────────────────
-  const canProceedStep1 = formData.name.trim() && emailValidation.isValid;
+  const canProceedStep1 = formData.name.trim().length >= 2 && emailValidation.isValid;
   const canProceedStep2 = formData.message.trim().length >= 10;
   const canProceedStep3 = hasAtLeastOneVerified;
 
@@ -623,6 +624,11 @@ export default function ContactPage() {
   // ─── JSX ─────────────────────────────────────────────────────────────────
   return (
     <div className="relative min-h-screen pt-[116px] sm:pt-28 pb-24 overflow-x-clip">
+      <SEO
+        title="Start a Project & Contact"
+        description="Start your web application, SaaS, or API project with Syntax Studio. Verified multi-step intake with 24-hour founder response."
+        path="/contact"
+      />
       {/* ── Toast Notification ────────────────────────────────────────────── */}
       {toast && (
         <div
@@ -1228,6 +1234,10 @@ export default function ContactPage() {
                           I have read and agree to the{' '}
                           <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-cyan hover:text-amber underline">
                             Terms & Conditions
+                          </a>{' '}
+                          and{' '}
+                          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-cyan hover:text-amber underline">
+                            Privacy Policy
                           </a>{' '}
                           of Syntax Studio. *
                         </span>

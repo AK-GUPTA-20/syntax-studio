@@ -25,6 +25,7 @@ import FaqAccordion from '../components/FaqAccordion';
 import ProjectEstimator from '../components/ProjectEstimator';
 import { SafeExternalLink } from '../utils/security';
 import { buildUpiUri } from '../utils/paymentHelpers';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 export default function ServicesPage() {
   const [services, setServices] = useState([]);
@@ -59,9 +60,30 @@ export default function ServicesPage() {
   }, []);
 
   const engagementTiers = settings?.engagementTiers || [];
+  const enabledServices = services.filter((s) => s.enabled !== false);
+  const servicesSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    serviceType: 'Full-Stack Web Development & Systems Architecture',
+    provider: { '@type': 'Organization', name: settings?.companyName || 'Syntax Studio', url: SITE_ORIGIN },
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: 'Engineering Services',
+      itemListElement: enabledServices.map((s) => ({
+        '@type': 'Offer',
+        itemOffered: { '@type': 'Service', name: s.title, description: s.shortDescription || s.description || '' },
+      })),
+    },
+  };
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <SEO
+        title="Engineering Services & Project Estimator"
+        description="Full-cycle React, Node.js, SaaS, API, and cloud architecture services from Syntax Studio with interactive cost estimator and transparent milestone pricing."
+        path="/services"
+        structuredData={servicesSchema}
+      />
       {/* Page Header */}
       <div className="max-w-3xl mb-16">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-surface text-xs font-mono mb-4 text-cyan shadow-sm">
@@ -451,6 +473,8 @@ export default function ServicesPage() {
                         <img
                           src={settings.paymentDetails.qrCodeImage}
                           alt="Studio Payment QR"
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-contain"
                         />
                       </div>

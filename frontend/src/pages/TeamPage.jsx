@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { getTeam, getSettings } from '../api/client';
 import TeamCard from '../components/TeamCard';
+import SEO from '../components/SEO';
 
 const ADVANTAGE_ICONS = [MessageSquare, Cpu, GitBranch, Shield, Zap, Layers];
 const ADVANTAGE_COLORS = ['text-cyan', 'text-amber', 'text-green', 'text-cyan', 'text-amber'];
@@ -46,6 +47,11 @@ export default function TeamPage() {
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <SEO
+        title="Founders & Engineering Team"
+        description="Meet Akshat Gupta and Vasu Singhal, co-founders of Syntax Studio. Work directly with the senior engineers architecting and shipping your product."
+        path="/team"
+      />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-20 left-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-cyan/5 rounded-full blur-3xl pointer-events-none" />

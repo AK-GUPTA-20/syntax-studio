@@ -1,0 +1,67 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Syntax Studio",
+    "identifier": "syntax-studio-sigma.vercel.app",
+    "documentationUrl": "https://syntax-studio-sigma.vercel.app/llms.txt"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:syntax-studio-sigma.vercel.app:docs:llms",
+      "displayName": "Syntax Studio LLMs Guide",
+      "type": "text/markdown",
+      "url": "https://syntax-studio-sigma.vercel.app/llms.txt",
+      "description": "Structured Markdown overview of Syntax Studio engineering services, featured case studies, founder profiles, policies, and contact channels.",
+      "representativeQueries": [
+        "What services does Syntax Studio offer?",
+        "Show me an overview of Syntax Studio and its founders",
+        "Where can I find Syntax Studio engineering case studies and policies?"
+      ]
+    },
+    {
+      "identifier": "urn:air:syntax-studio-sigma.vercel.app:web:services-estimator",
+      "displayName": "Engineering Services & Interactive Cost Estimator",
+      "type": "text/html",
+      "url": "https://syntax-studio-sigma.vercel.app/services",
+      "description": "Explore full-stack React, Node.js, SaaS, and API engineering tiers, transparent milestone pricing, and interactive scope/timeline estimation.",
+      "representativeQueries": [
+        "How much does a full-stack SaaS or e-commerce web app cost at Syntax Studio?",
+        "What engineering services and engagement tiers does Syntax Studio provide?",
+        "Estimate a custom software project timeline with Syntax Studio"
+      ]
+    },
+    {
+      "identifier": "urn:air:syntax-studio-sigma.vercel.app:web:projects-catalog",
+      "displayName": "Case Studies & Production Portfolio",
+      "type": "text/html",
+      "url": "https://syntax-studio-sigma.vercel.app/projects",
+      "description": "Browse verified Syntax Studio production builds, live deployments, architectures, and engineering outcomes.",
+      "representativeQueries": [
+        "Show featured full-stack case studies built by Syntax Studio",
+        "What technologies does Syntax Studio use in client projects?"
+      ]
+    },
+    {
+      "identifier": "urn:air:syntax-studio-sigma.vercel.app:web:contact-intake",
+      "displayName": "Verified Client Inquiry & Project Intake",
+      "type": "text/html",
+      "url": "https://syntax-studio-sigma.vercel.app/contact",
+      "description": "Start a project inquiry directly with founders Akshat Gupta and Vasu Singhal with verified email or phone intake.",
+      "representativeQueries": [
+        "How do I contact Syntax Studio to start a project?",
+        "Submit a web development project inquiry to Syntax Studio"
+      ]
+    },
+    {
+      "identifier": "urn:air:syntax-studio-sigma.vercel.app:discovery:sitemap",
+      "displayName": "Public XML Sitemap",
+      "type": "application/xml",
+      "url": "https://syntax-studio-sigma.vercel.app/sitemap.xml",
+      "description": "Machine-readable XML sitemap enumerating all public pages, case study slugs, and published engineering blog posts.",
+      "representativeQueries": [
+        "List all indexable public URLs on Syntax Studio",
+        "Fetch the latest sitemap for Syntax Studio"
+      ]
+    }
+  ]
+}

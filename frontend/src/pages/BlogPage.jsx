@@ -14,6 +14,7 @@ import {
   Cpu
 } from 'lucide-react';
 import { getBlogPosts } from '../api/client';
+import SEO from '../components/SEO';
 
 export default function BlogPage() {
   const [posts, setPosts] = useState([]);
@@ -65,6 +66,11 @@ export default function BlogPage() {
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <SEO
+        title="Engineering Dispatches & Tech Blog"
+        description="Deep-dive articles on React architecture, Node.js APIs, Firebase security rules, performance optimization, and full-stack product engineering by Syntax Studio."
+        path="/blog"
+      />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute top-20 left-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-cyan/5 rounded-full blur-3xl pointer-events-none" />

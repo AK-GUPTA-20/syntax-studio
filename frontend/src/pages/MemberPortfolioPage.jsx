@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { getTeamMemberBySlug, getProjects } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 export default function MemberPortfolioPage() {
   const { slug } = useParams();
@@ -112,8 +113,14 @@ export default function MemberPortfolioPage() {
   if (error || !member) {
     return (
       <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-5 sm:px-8 text-center space-y-4">
+        <SEO
+          title="Founder Profile Not Found"
+          description="The requested team profile could not be found on Syntax Studio."
+          path={`/team/${slug}`}
+          noindex
+        />
         <p className="font-mono text-xs text-red">// 404</p>
-        <h2 className="font-display text-2xl font-bold text-text">Founder profile not found</h2>
+        <h1 className="font-display text-2xl font-bold text-text">Founder profile not found</h1>
         <Link
           to="/team"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface border border-border text-xs font-mono text-amber hover:bg-surface2"
@@ -125,9 +132,27 @@ export default function MemberPortfolioPage() {
   }
 
   const isAkshat = slug.includes('akshat');
+  const personSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: member.name,
+    jobTitle: member.role,
+    description: member.shortBio || member.bio || '',
+    image: member.profileImage || `${SITE_ORIGIN}/images/og-preview.png`,
+    url: `${SITE_ORIGIN}/team/${member.slug || slug}`,
+    worksFor: { '@type': 'Organization', name: 'Syntax Studio', url: SITE_ORIGIN },
+  };
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <SEO
+        title={`${member.name} — ${member.role}`}
+        description={member.shortBio || `${member.name}, ${member.role} at Syntax Studio.`}
+        path={`/team/${member.slug || slug}`}
+        image={member.profileImage}
+        type="profile"
+        structuredData={personSchema}
+      />
       {/* Top Breadcrumb & Studio Tag */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-muted mb-8 pb-4 border-b border-border">
         <div className="flex items-center gap-2">

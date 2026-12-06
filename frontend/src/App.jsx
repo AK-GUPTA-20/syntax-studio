@@ -1,24 +1,37 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation, Link } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import QuickActionPill from './components/QuickActionPill';
+import SEO from './components/SEO';
 import { initAnalytics, trackPageView } from './utils/analytics';
 
-// Pages
+// Keep landing page eager for fast LCP; lazy-load secondary and admin routes
 import HomePage from './pages/HomePage';
-import ProjectsPage from './pages/ProjectsPage';
-import ProjectDetailPage from './pages/ProjectDetailPage';
-import ServicesPage from './pages/ServicesPage';
-import AboutPage from './pages/AboutPage';
-import TeamPage from './pages/TeamPage';
-import MemberPortfolioPage from './pages/MemberPortfolioPage';
-import ContactPage from './pages/ContactPage';
-import AdminDashboardPage from './pages/AdminDashboardPage';
-import ProjectNotAvailablePage from './pages/ProjectNotAvailablePage';
-import TermsPage from './pages/TermsPage';
-import BlogPage from './pages/BlogPage';
-import BlogPostDetailPage from './pages/BlogPostDetailPage';
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage'));
+const ProjectDetailPage = lazy(() => import('./pages/ProjectDetailPage'));
+const ServicesPage = lazy(() => import('./pages/ServicesPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const TeamPage = lazy(() => import('./pages/TeamPage'));
+const MemberPortfolioPage = lazy(() => import('./pages/MemberPortfolioPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+const ProjectNotAvailablePage = lazy(() => import('./pages/ProjectNotAvailablePage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const BlogPage = lazy(() => import('./pages/BlogPage'));
+const BlogPostDetailPage = lazy(() => import('./pages/BlogPostDetailPage'));
+
+function RouteLoader() {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center pt-28 pb-20">
+      <div className="flex flex-col items-center gap-3 font-mono text-xs text-muted">
+        <div className="w-7 h-7 rounded-full border-2 border-amber/20 border-t-amber animate-spin" />
+        <span>loading_module()...</span>
+      </div>
+    </div>
+  );
+}
 
 // Scroll to top on route change or scroll to hash anchor
 function ScrollToTop() {
@@ -56,7 +69,13 @@ function AnalyticsTracker() {
 // 404 NotFound Page
 function NotFoundPage() {
   return (
-    <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-5 py-32 space-y-4">
+    <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-5 py-32 space-y-5">
+      <SEO
+        title="404 — Page Not Found"
+        description="The requested page could not be found on Syntax Studio."
+        path="/404"
+        noindex
+      />
       <span className="font-mono text-xs text-amber px-3 py-1 rounded-full bg-amber/10 border border-amber/30">
         // 404 — PAGE NOT FOUND
       </span>
@@ -64,14 +83,34 @@ function NotFoundPage() {
         Resource Not Found
       </h1>
       <p className="text-sm text-muted max-w-md">
-        The requested path does not exist on this agency server.
+        The requested path does not exist on this agency server. Explore our work, services, or get in touch directly.
       </p>
-      <Link
-        to="/"
-        className="px-5 py-2.5 rounded-lg bg-amber text-ink font-mono text-xs font-semibold hover:bg-amber/90 transition-all"
-      >
-        return_home()
-      </Link>
+      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <Link
+          to="/"
+          className="px-5 py-2.5 rounded-lg bg-amber text-ink font-mono text-xs font-semibold hover:bg-amber/90 transition-all"
+        >
+          return_home()
+        </Link>
+        <Link
+          to="/projects"
+          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-text font-mono text-xs hover:border-cyan transition-all"
+        >
+          browse_projects()
+        </Link>
+        <Link
+          to="/services"
+          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-text font-mono text-xs hover:border-cyan transition-all"
+        >
+          view_services()
+        </Link>
+        <Link
+          to="/contact"
+          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-cyan font-mono text-xs hover:border-cyan transition-all"
+        >
+          start_project()
+        </Link>
+      </div>
     </div>
   );
 }
@@ -79,6 +118,13 @@ function NotFoundPage() {
 export default function App() {
   return (
     <div className="min-h-screen bg-ink text-text flex flex-col relative selection:bg-amber/30 selection:text-text overflow-x-clip max-w-full">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber focus:text-ink focus:font-mono focus:text-xs focus:font-bold"
+      >
+        Skip to main content
+      </a>
+
       {/* Background Dot-Grid Overlay */}
       <div className="dot-grid fixed inset-0 pointer-events-none opacity-20 z-0" />
 
@@ -86,24 +132,27 @@ export default function App() {
       <AnalyticsTracker />
       <Navbar />
 
-      <main className="flex-1 relative z-10 w-full min-w-0 max-w-full overflow-x-clip">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/projects" element={<ProjectsPage />} />
-          <Route path="/projects/:slug" element={<ProjectDetailPage />} />
-          <Route path="/services" element={<ServicesPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/team" element={<TeamPage />} />
-          <Route path="/team/:slug" element={<MemberPortfolioPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/blog" element={<BlogPage />} />
-          <Route path="/blog/:slug" element={<BlogPostDetailPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/admin" element={<AdminDashboardPage />} />
-          <Route path="/not-available" element={<ProjectNotAvailablePage />} />
-          <Route path="/404" element={<ProjectNotAvailablePage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+      <main id="main-content" className="flex-1 relative z-10 w-full min-w-0 max-w-full overflow-x-clip">
+        <Suspense fallback={<RouteLoader />}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/projects/:slug" element={<ProjectDetailPage />} />
+            <Route path="/services" element={<ServicesPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/team" element={<TeamPage />} />
+            <Route path="/team/:slug" element={<MemberPortfolioPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/blog" element={<BlogPage />} />
+            <Route path="/blog/:slug" element={<BlogPostDetailPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/admin" element={<AdminDashboardPage />} />
+            <Route path="/not-available" element={<ProjectNotAvailablePage />} />
+            <Route path="/404" element={<ProjectNotAvailablePage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </main>
 
       <QuickActionPill />

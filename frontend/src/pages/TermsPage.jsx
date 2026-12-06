@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { FileText, ArrowLeft, Shield, Clock } from 'lucide-react';
 import { getSettings } from '../api/client';
+import SEO from '../components/SEO';
 
 export default function TermsPage() {
   const [settings, setSettings] = useState(null);
@@ -47,7 +48,12 @@ export default function TermsPage() {
   }
 
   return (
-    <div className="pt-32 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <SEO
+        title="Terms & Conditions"
+        description="Service engagement terms, milestone payment schedule, and IP ownership policy for Syntax Studio clients."
+        path="/terms"
+      />
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="mb-12">

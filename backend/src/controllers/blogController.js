@@ -2,6 +2,7 @@ import { FirestoreService } from '../services/firestoreService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { sanitizeInput, sanitizeSlug } from '../utils/sanitize.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
+import { resolveAdminUser } from '../middleware/authMiddleware.js';
 
 const blogService = new FirestoreService('blogPosts');
 
@@ -23,10 +24,10 @@ function pickBlogData(rawBody) {
   for (const field of ALLOWED_BLOG_FIELDS) {
     if (field in rawBody) {
       const val = rawBody[field];
-      if (typeof val === 'string') {
-        picked[field] = sanitizeInput(val, field === 'content' ? 50000 : 1000);
-      } else if (field === 'slug' && typeof val === 'string') {
+      if (field === 'slug' && typeof val === 'string') {
         picked[field] = sanitizeSlug(val);
+      } else if (typeof val === 'string') {
+        picked[field] = sanitizeInput(val, field === 'content' ? 50000 : 1000);
       } else if (field === 'tags' && Array.isArray(val)) {
         picked[field] = val.map(t => sanitizeInput(String(t), 50)).filter(Boolean);
       } else if (field === 'published') {
@@ -42,10 +43,11 @@ function pickBlogData(rawBody) {
 export const getAllBlogPosts = async (req, res, next) => {
   try {
     const { includeDrafts } = req.query;
+    const isAdmin = includeDrafts === 'true' ? Boolean(await resolveAdminUser(req)) : false;
     let posts = await blogService.getAll();
 
-    // If public request, show only published posts
-    if (includeDrafts !== 'true') {
+    // Only authenticated admins can retrieve unpublished drafts
+    if (!isAdmin) {
       posts = posts.filter(p => p.published !== false);
     }
 
@@ -64,6 +66,12 @@ export const getBlogPostBySlug = async (req, res, next) => {
     const post = await blogService.getByField('slug', slug);
     if (!post) {
       return ApiResponse.error(res, `Blog post '${slug}' not found`, null, 404);
+    }
+    if (post.published === false) {
+      const isAdmin = Boolean(await resolveAdminUser(req));
+      if (!isAdmin) {
+        return ApiResponse.error(res, `Blog post '${slug}' not found`, null, 404);
+      }
     }
     return ApiResponse.success(res, 'Blog post retrieved successfully', post);
   } catch (error) {

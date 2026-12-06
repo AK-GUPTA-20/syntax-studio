@@ -1,4 +1,12 @@
 User-agent: *
 Allow: /
 Disallow: /admin
-Sitemap: https://syntaxstudio.dev/sitemap.xml
+Disallow: /not-available
+
+# OpenAI Search Bot
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /not-available
+
+Sitemap: https://syntax-studio-sigma.vercel.app/sitemap.xml

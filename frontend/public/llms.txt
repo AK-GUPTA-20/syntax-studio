@@ -1,0 +1,20 @@
+# Syntax Studio
+
+> Syntax Studio is a 2-person full-stack digital engineering agency founded by Akshat Gupta & Vasu Singhal, specializing in production React/Next.js web applications, high-throughput Node.js REST APIs, and Cloud Firestore architectures.
+
+## Core Pages
+
+- [Home](https://syntax-studio-sigma.vercel.app/): Agency overview, engineering capabilities, featured projects, client reviews, and FAQ.
+- [Services & Scope Estimator](https://syntax-studio-sigma.vercel.app/services): Full-cycle web development services, engagement tiers, milestone billing schedule, and interactive project cost calculator.
+- [Projects & Case Studies](https://syntax-studio-sigma.vercel.app/projects): Production case studies across e-commerce, SaaS, fintech ledgers, and AI workflows.
+- [Engineering Blog](https://syntax-studio-sigma.vercel.app/blog): Technical dispatches on database indexing, API scalability, React architecture, and security.
+- [About Syntax Studio](https://syntax-studio-sigma.vercel.app/about): Engineering values, workflow principles, and studio background.
+- [Founders & Team](https://syntax-studio-sigma.vercel.app/team): Direct collaboration profiles for [Akshat Gupta](https://syntax-studio-sigma.vercel.app/team/akshat-gupta) and [Vasu Singhal](https://syntax-studio-sigma.vercel.app/team/vasu-singhal).
+- [Start a Project & Contact](https://syntax-studio-sigma.vercel.app/contact): Verified multi-step inquiry intake with 24-hour founder response.
+
+## Policies & Machine Discovery
+
+- [Privacy Policy](https://syntax-studio-sigma.vercel.app/privacy): Data collection, OTP verification, analytics, and retention practices.
+- [Terms & Conditions](https://syntax-studio-sigma.vercel.app/terms): Engagement terms, milestone payment schedule, and source code / IP ownership transfer policy.
+- [XML Sitemap](https://syntax-studio-sigma.vercel.app/sitemap.xml): Complete list of indexable public URLs.
+- [ARD Manifest](https://syntax-studio-sigma.vercel.app/.well-known/ard.json): Agentic Resource Discovery manifest for automated agents.
