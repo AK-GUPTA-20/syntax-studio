@@ -47,18 +47,23 @@ async function generateSitemap() {
 
   try {
     const projectService = new FirestoreService('projects');
-    const teamService = new FirestoreService('team');
+    const teamMembersService = new FirestoreService('teamMembers');
+    const legacyTeamService = new FirestoreService('team');
     const blogService = new FirestoreService('blogPosts');
 
-    const [projects, team, blogPosts] = await Promise.all([
+    const [projects, teamMembers, legacyTeam, blogPosts] = await Promise.all([
       projectService.getAll().catch(() => []),
-      teamService.getAll().catch(() => []),
+      teamMembersService.getAll().catch(() => []),
+      legacyTeamService.getAll().catch(() => []),
       blogService.getAll().catch(() => []),
     ]);
 
+    const team = Array.isArray(teamMembers) && teamMembers.length > 0 ? teamMembers : (legacyTeam || []);
+
     for (const p of projects || []) {
-      if (p?.slug) {
-        const routePath = `/projects/${encodeURIComponent(p.slug)}`;
+      const cleanSlug = typeof p?.slug === 'string' ? p.slug.trim() : '';
+      if (cleanSlug && !/\s/.test(cleanSlug)) {
+        const routePath = `/projects/${encodeURIComponent(cleanSlug)}`;
         urls.set(routePath, {
           path: routePath,
           changefreq: 'monthly',
@@ -69,8 +74,9 @@ async function generateSitemap() {
     }
 
     for (const m of team || []) {
-      if (m?.slug) {
-        const routePath = `/team/${encodeURIComponent(m.slug)}`;
+      const cleanSlug = typeof m?.slug === 'string' ? m.slug.trim() : '';
+      if (cleanSlug && !/\s/.test(cleanSlug)) {
+        const routePath = `/team/${encodeURIComponent(cleanSlug)}`;
         urls.set(routePath, {
           path: routePath,
           changefreq: 'monthly',
@@ -81,8 +87,9 @@ async function generateSitemap() {
     }
 
     for (const b of blogPosts || []) {
-      if (b?.slug && b.published !== false) {
-        const routePath = `/blog/${encodeURIComponent(b.slug)}`;
+      const cleanSlug = typeof b?.slug === 'string' ? b.slug.trim() : '';
+      if (cleanSlug && !/\s/.test(cleanSlug) && b.published !== false) {
+        const routePath = `/blog/${encodeURIComponent(cleanSlug)}`;
         urls.set(routePath, {
           path: routePath,
           changefreq: 'monthly',
@@ -101,7 +108,7 @@ async function generateSitemap() {
     )
     .join('\n');
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/sitemap/0.9">\n${xmlEntries}\n</urlset>\n`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlEntries}\n</urlset>\n`;
 
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
   fs.writeFileSync(OUTPUT_PATH, xml, 'utf8');
