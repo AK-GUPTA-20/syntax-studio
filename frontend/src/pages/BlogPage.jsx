@@ -187,7 +187,10 @@ export default function BlogPage() {
 
                 {/* Title */}
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-text group-hover:text-cyan transition-colors leading-tight">
-                  <Link to={`/blog/${post.slug}`}>
+                  <Link
+                    to={`/blog/${post.slug}`}
+                    className="block w-full focus:outline-none focus:underline"
+                  >
                     {post.title}
                   </Link>
                 </h2>
