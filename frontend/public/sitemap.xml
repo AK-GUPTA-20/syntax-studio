@@ -2,57 +2,69 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.00</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/projects</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/services</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/blog</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/team</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/about</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/contact</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/privacy</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.40</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/terms</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.40</priority>
+  </url>
+  <url>
+    <loc>https://syntax-studio-sigma.vercel.app/services/full-stack-web-saas-engineering</loc>
+    <lastmod>2026-09-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://syntax-studio-sigma.vercel.app/services/ongoing-performance-maintenance</loc>
+    <lastmod>2026-09-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://syntax-studio-sigma.vercel.app/projects/project-stitch-clothing</loc>

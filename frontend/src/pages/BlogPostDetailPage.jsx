@@ -183,7 +183,7 @@ export default function BlogPostDetailPage() {
       </header>
 
       {/* Article Body Content */}
-      <main className="prose prose-invert max-w-none text-text/90 font-sans leading-relaxed space-y-6">
+      <article className="prose prose-invert max-w-none text-text/90 font-sans leading-relaxed space-y-6">
         {post.content.split('\n\n').map((paragraph, idx) => {
           // If paragraph starts with # or ## or ###, render as headings
           if (paragraph.startsWith('### ')) {
@@ -221,7 +221,7 @@ export default function BlogPostDetailPage() {
             </p>
           );
         })}
-      </main>
+      </article>
 
       {/* Author Card Footer */}
       <div className="mt-16 p-6 sm:p-8 rounded-2xl border border-border/80 bg-surface2/60 backdrop-blur-md flex flex-col sm:flex-row items-center sm:items-start gap-6">
@@ -235,13 +235,26 @@ export default function BlogPostDetailPage() {
           <p className="text-xs text-muted leading-relaxed max-w-xl">
             Co-Founder & Lead Systems Engineer at Syntax Studio. Crafts fault-tolerant digital architectures, high-concurrency APIs, and bespoke software systems for fast-growing companies.
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap items-center gap-4">
             <Link
               to="/contact"
               className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-amber hover:text-amber/80 transition-colors"
             >
               <span>Consult on this architecture</span>
               <ArrowRight size={13} />
+            </Link>
+            <Link
+              to="/services"
+              className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan hover:underline"
+            >
+              <span>Explore Engineering Services</span>
+              <ArrowRight size={13} />
+            </Link>
+            <Link
+              to="/projects"
+              className="inline-flex items-center gap-1.5 text-xs font-mono text-muted hover:text-text"
+            >
+              <span>View Production Case Studies →</span>
             </Link>
           </div>
         </div>

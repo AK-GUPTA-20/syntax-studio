@@ -180,39 +180,41 @@ export default function HomePage() {
   return (
     <div className="relative">
       <SEO
-        title="Syntax Studio — Web Development & Systems Architecture"
-        description="Syntax Studio engineers fast, scalable full-stack web apps, REST APIs, and conversion-ready digital platforms. Direct founder engineering by Akshat Gupta & Vasu Singhal."
+        title="Syntax Studio — Custom Web Development, MERN Stack & Scalable APIs"
+        description="Custom website development, MERN stack web apps, e-commerce platforms & scalable Node.js APIs built by founders Akshat Gupta & Vasu Singhal. Get a free quote."
         path="/"
         structuredData={homeSchema}
       />
       {/* 1. HERO SECTION WITH AMBIENT GLOW */}
       <section className="relative pt-[116px] pb-16 sm:pt-28 md:pt-28 md:pb-24 overflow-hidden">
-        {/* Ambient Neon Glow Orbs */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-gradient-to-tr from-amber/15 via-cyan/10 to-transparent blur-[120px] rounded-full pointer-events-none"></div>
+        {/* Ambient Neon Glow Orbs (fixed offset prevents percentage-based CLS shifts) */}
+        <div className="absolute top-12 left-1/2 -translate-x-1/2 w-[320px] sm:w-[560px] h-[240px] sm:h-[320px] bg-gradient-to-tr from-amber/15 via-cyan/10 to-transparent blur-3xl rounded-full pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
           {/* Top Announcement Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-surface/80 backdrop-blur-md text-xs font-mono mb-6 text-cyan shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-cyan animate-pulse"></span>
-            <span>// {settings?.heroAnnouncement || '2-person engineering studio • Galgotias & ABES co-founders'}</span>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-surface/80 backdrop-blur-md text-xs font-mono mb-6 text-cyan shadow-sm min-h-[30px] max-w-full overflow-hidden">
+            <span className="w-2 h-2 rounded-full bg-cyan animate-pulse shrink-0"></span>
+            <span className="truncate">// {settings?.heroAnnouncement || '2-person engineering studio • Galgotias & ABES co-founders'}</span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
             {/* Left Headline & CTA */}
             <div className="lg:col-span-7 space-y-6">
-              <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-text leading-[1.08]">
-                {settings?.tagline ? (
-                  settings.tagline
-                ) : (
-                  <>
-                    We build websites & APIs that <span className="gradient-text-amber">move businesses</span> forward.
-                  </>
-                )}
-              </h1>
+              <div className="space-y-6 min-h-[245px] sm:min-h-[290px] lg:min-h-[310px]">
+                <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-text leading-[1.08]">
+                  {settings?.tagline ? (
+                    settings.tagline
+                  ) : (
+                    <>
+                      We build websites & APIs that <span className="gradient-text-amber">move businesses</span> forward.
+                    </>
+                  )}
+                </h1>
 
-              <p className="text-base sm:text-lg text-muted leading-relaxed max-w-2xl font-sans">
-                {settings?.subtagline || 'We engineer custom web applications, e-commerce platforms, and resilient backend systems. Built for speed, scale, and clean architecture.'}
-              </p>
+                <p className="text-base sm:text-lg text-muted leading-relaxed max-w-2xl font-sans">
+                  {settings?.subtagline || 'We engineer custom web applications, e-commerce platforms, and resilient backend systems. Built for speed, scale, and clean architecture.'}
+                </p>
+              </div>
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Link
@@ -240,16 +242,24 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              {/* Quick Trust Highlights (Dynamic from settings.stats) */}
-              {displayedStats.length > 0 && (
-                <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-border/60 font-mono text-xs text-muted">
-                  {displayedStats.map((stat, i) => (
-                    <div key={i} className="p-2.5 rounded-lg bg-surface/50 border border-border/40">
-                      <span className="font-display text-xl sm:text-2xl font-bold text-amber block">{stat.value}</span>
-                      <span className="text-[11px] text-muted">{stat.label}</span>
-                    </div>
+              {/* Quick Trust Highlights (Reserve height while loading to prevent CLS) */}
+              {loading ? (
+                <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-border/60">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="p-2.5 h-[72px] rounded-lg bg-surface/50 border border-border/40 animate-pulse" />
                   ))}
                 </div>
+              ) : (
+                displayedStats.length > 0 && (
+                  <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-border/60 font-mono text-xs text-muted">
+                    {displayedStats.map((stat, i) => (
+                      <div key={i} className="p-2.5 rounded-lg bg-surface/50 border border-border/40">
+                        <span className="font-display text-xl sm:text-2xl font-bold text-amber block">{stat.value}</span>
+                        <span className="text-[11px] text-muted">{stat.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )
               )}
             </div>
 
@@ -278,7 +288,11 @@ export default function HomePage() {
                 </h2>
               </div>
               <p className="text-sm text-muted max-w-md font-sans">
-                {settings?.capabilitiesSubtitle || "We cover the entire product lifecycle — combining computer science fundamentals with modern frontend craftsmanship."}
+                {settings?.capabilitiesSubtitle || "We cover the entire product lifecycle — from custom website development and e-commerce builds to MERN stack web applications."}
+                {' '}
+                <Link to="/services" className="text-cyan hover:text-amber underline underline-offset-2 font-mono text-xs whitespace-nowrap">
+                  View all engineering services →
+                </Link>
               </p>
             </div>
 

@@ -27,23 +27,28 @@
     <!-- Content Security Policy (Defense-in-depth against XSS and unauthorized data exfiltration) -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://*.google.com https://www.gstatic.com https://*.gstatic.com https://recaptcha.google.com https://*.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com https://*.gstatic.com https://www.google.com https://*.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://ik.imagekit.io https://*.googleusercontent.com https://images.unsplash.com https://*.onrender.com https://www.google.com https://*.google.com https://www.gstatic.com https://*.gstatic.com https://*.recaptcha.net https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; connect-src 'self' https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net https://www.gstatic.com https://*.gstatic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.onrender.com https://syntax-studio-backend-0up1.onrender.com https://ik.imagekit.io https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com http://localhost:5000 http://127.0.0.1:5000; frame-src 'self' https://*.firebaseapp.com https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net; object-src 'none'; base-uri 'self';"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://*.google.com https://www.gstatic.com https://*.gstatic.com https://recaptcha.google.com https://*.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com https://*.gstatic.com https://www.google.com https://*.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://ik.imagekit.io https://*.googleusercontent.com https://images.unsplash.com https://*.onrender.com https://www.google.com https://*.google.com https://www.google.co.in https://www.gstatic.com https://*.gstatic.com https://*.recaptcha.net https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://stats.g.doubleclick.net; connect-src 'self' https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net https://www.gstatic.com https://*.gstatic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.onrender.com https://syntax-studio-backend-0up1.onrender.com https://ik.imagekit.io https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net http://localhost:5000 http://127.0.0.1:5000; frame-src 'self' https://*.firebaseapp.com https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net; object-src 'none'; base-uri 'self';"
     />
 
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-BTT0BT4VBZ"></script>
+    <!-- Initialize GA4 dataLayer queue early; third-party gtag.js loads deferred without blocking TBT -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       window.gtag = gtag;
-      gtag('js', new Date());
-      gtag('config', 'G-BTT0BT4VBZ', { send_page_view: false });
     </script>
-    
-    <!-- Google Fonts: Space Grotesk, Inter, JetBrains Mono -->
+
+    <!-- Google Fonts: non-render-blocking load -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=optional"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=optional" rel="stylesheet" />
+    </noscript>
     
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E8A33D' stroke-width='2'><polyline points='4 17 10 11 4 5'/><line x1='12' y1='19' x2='20' y2='19'/></svg>" />
   </head>

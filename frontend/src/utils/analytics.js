@@ -25,17 +25,51 @@ export function initAnalytics() {
     };
   }
 
-  // Inject script only if not already loaded for this measurement ID (e.g. env override)
-  const existingScript = document.querySelector(
-    `script[src*="googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}"]`
-  );
-  if (!existingScript) {
+  const loadScript = () => {
+    const existingScript = document.querySelector(
+      `script[src*="googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}"]`
+    );
+    if (existingScript || window.__syntaxGaLoaded) return;
+    window.__syntaxGaLoaded = true;
+
+    window.gtag('js', new Date());
+    window.gtag('config', GA_MEASUREMENT_ID, {
+      send_page_view: false,
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+    });
+
     const script = document.createElement('script');
     script.async = true;
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
     document.head.appendChild(script);
-    window.gtag('js', new Date());
-    window.gtag('config', GA_MEASUREMENT_ID, { send_page_view: false });
+  };
+
+  if (window.__syntaxGaScheduled) return;
+  window.__syntaxGaScheduled = true;
+
+  // Defer GA4 third-party script execution until first interaction or idle after load
+  const interactionEvents = ['pointerdown', 'keydown', 'scroll'];
+  const triggerLoad = () => {
+    interactionEvents.forEach((evt) => window.removeEventListener(evt, triggerLoad));
+    loadScript();
+  };
+  interactionEvents.forEach((evt) =>
+    window.addEventListener(evt, triggerLoad, { once: true, passive: true })
+  );
+
+  const scheduleAfterLoad = () => {
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(() => setTimeout(triggerLoad, 4500), { timeout: 6000 });
+    } else {
+      setTimeout(triggerLoad, 5000);
+    }
+  };
+
+  if (document.readyState === 'complete') {
+    scheduleAfterLoad();
+  } else {
+    window.addEventListener('load', scheduleAfterLoad, { once: true });
   }
 }
 

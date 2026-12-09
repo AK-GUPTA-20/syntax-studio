@@ -154,7 +154,7 @@ export default function UnlockableCaseStudy({ settings = null }) {
                     {submitting ? 'Unlocking...' : ctaText} <ChevronRight size={16} />
                   </button>
                 </form>
-                <p className="text-[10px] text-muted/60 mt-4 text-center">
+                <p className="text-xs text-muted mt-4 text-center">
                   We respect your inbox. No spam, just pure engineering value.
                 </p>
               </div>

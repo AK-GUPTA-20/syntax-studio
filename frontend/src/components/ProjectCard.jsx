@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, ExternalLink, Globe, AlertTriangle, Star } from 'lucide-react';
 import { SafeExternalLink, safeWindowOpen } from '../utils/security';
+import { optimizeImageUrl } from '../utils/seoHelpers';
 
 export default function ProjectCard({ project }) {
   const navigate = useNavigate();
@@ -31,7 +32,10 @@ export default function ProjectCard({ project }) {
     }
   };
 
-  const displayImage = coverImage || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80';
+  const displayImage = optimizeImageUrl(
+    coverImage || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80',
+    { width: 800, height: 420, quality: 80 }
+  );
 
   return (
     <article className="group rounded-xl border border-border bg-surface overflow-hidden hover-lift flex flex-col justify-between transition-all duration-300">
@@ -79,6 +83,8 @@ export default function ProjectCard({ project }) {
         <img
           src={displayImage}
           alt={title}
+          width={800}
+          height={420}
           loading="lazy"
           decoding="async"
           onError={(e) => {

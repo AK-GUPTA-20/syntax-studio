@@ -44,9 +44,9 @@ export default function TestimonialCard({ testimonial }) {
       <div className="pt-4 border-t border-border/60 relative z-10">
         <div className="flex items-center justify-between">
           <div>
-            <h4 className="font-display font-semibold text-text text-sm">
+            <h3 className="font-display font-semibold text-text text-sm">
               {clientName}
-            </h4>
+            </h3>
             <p className="text-xs text-muted font-sans">
               {role}{company ? `, ${company}` : ''}
             </p>

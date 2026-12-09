@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Github, Linkedin, Mail, Award, BookOpen } from 'lucide-react';
 import { SafeExternalLink, sanitizeUrl } from '../utils/security';
+import { optimizeImageUrl } from '../utils/seoHelpers';
 
 export default function TeamCard({ member, compact = false }) {
   const {
@@ -30,8 +31,10 @@ export default function TeamCard({ member, compact = false }) {
           <div className="relative shrink-0">
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 border-border group-hover:border-amber/70 bg-surface2 profile-pulse transition-colors">
               <img
-                src={profileImage || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80"}
+                src={optimizeImageUrl(profileImage || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80", { width: 320, height: 320, quality: 80 })}
                 alt={name}
+                width={160}
+                height={160}
                 loading="lazy"
                 decoding="async"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -79,8 +82,10 @@ export default function TeamCard({ member, compact = false }) {
           <div className="relative shrink-0">
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 border-border bg-surface2 profile-pulse">
               <img
-                src={profileImage || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80"}
+                src={optimizeImageUrl(profileImage || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80", { width: 320, height: 320, quality: 80 })}
                 alt={name}
+                width={160}
+                height={160}
                 loading="lazy"
                 decoding="async"
                 className="w-full h-full object-cover"

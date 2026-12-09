@@ -26,6 +26,7 @@ import ProjectEstimator from '../components/ProjectEstimator';
 import { SafeExternalLink } from '../utils/security';
 import { buildUpiUri } from '../utils/paymentHelpers';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { toSlug } from '../utils/seoHelpers';
 
 export default function ServicesPage() {
   const [services, setServices] = useState([]);
@@ -79,8 +80,8 @@ export default function ServicesPage() {
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
-        title="Engineering Services & Project Estimator"
-        description="Full-cycle React, Node.js, SaaS, API, and cloud architecture services from Syntax Studio with interactive cost estimator and transparent milestone pricing."
+        title="Web Development Services, MERN Stack & Custom APIs"
+        description="Custom website development, MERN stack applications, e-commerce platforms, and scalable REST API services by Syntax Studio with transparent milestone pricing."
         path="/services"
         structuredData={servicesSchema}
       />
@@ -260,13 +261,20 @@ export default function ServicesPage() {
                       </div>
                     )}
 
-                    <div className="pt-4">
+                    <div className="pt-4 flex flex-wrap items-center gap-3">
                       <Link
                         to={`/contact?service=${encodeURIComponent(service.title)}`}
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm active:scale-95"
                       >
                         <span>Inquire About {service.title}</span>
                         <ArrowRight size={14} />
+                      </Link>
+                      <Link
+                        to={`/services/${toSlug(service.title)}`}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-mono border border-border bg-surface2 text-cyan hover:border-cyan/60 transition-all"
+                      >
+                        <span>Service Details &amp; Case Studies</span>
+                        <ArrowRight size={13} />
                       </Link>
                     </div>
                   </div>

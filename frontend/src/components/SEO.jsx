@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
+import { normalizeCanonicalPath } from '../utils/seoHelpers';
 
 const SITE_NAME = 'Syntax Studio';
 const DEFAULT_SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://syntax-studio-sigma.vercel.app').replace(/\/+$/, '');
 const DEFAULT_DESCRIPTION =
-  'Syntax Studio is a 2-person digital engineering agency founded by Akshat Gupta & Vasu Singhal. We build modern full-stack web apps, scalable APIs, and high-converting digital systems.';
+  'Syntax Studio is a custom web development agency founded by Akshat Gupta & Vasu Singhal. We build MERN stack apps, e-commerce websites, REST APIs, and scalable cloud platforms.';
 const DEFAULT_OG_IMAGE = `${DEFAULT_SITE_URL}/images/og-preview.png`;
 
 function upsertMeta(attrName, attrValue, content) {
@@ -39,13 +40,13 @@ export default function SEO({
   noindex = false,
   structuredData = null,
 }) {
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const normalizedPath = normalizeCanonicalPath(path);
   const fullTitle = title
     ? title.includes(SITE_NAME)
       ? title
       : `${title} | ${SITE_NAME}`
-    : `${SITE_NAME} — Web Development & Systems Architecture`;
-  const canonicalUrl = `${DEFAULT_SITE_URL}${normalizedPath === '/' ? '/' : normalizedPath.replace(/\/+$/, '')}`;
+    : `${SITE_NAME} — Custom Web Development & Full-Stack Engineering`;
+  const canonicalUrl = `${DEFAULT_SITE_URL}${normalizedPath}`;
   const resolvedImage = image && /^https?:\/\//i.test(image)
     ? image
     : `${DEFAULT_SITE_URL}${image?.startsWith('/') ? image : `/${image || 'images/og-preview.png'}`}`;

@@ -54,17 +54,17 @@ export default function Footer() {
           {/* Navigation Links */}
           <div className="space-y-3 font-mono text-xs">
             <p className="text-amber font-semibold uppercase tracking-wider">// Agency</p>
-            <ul className="space-y-2 text-muted">
-              <li><Link to="/projects" className="hover:text-text transition-colors">Work & Case Studies</Link></li>
-              <li><Link to="/services" className="hover:text-text transition-colors">Services Offered</Link></li>
-              <li><Link to="/services#estimator" className="hover:text-amber transition-colors flex items-center gap-1 font-semibold text-text"><span>Scope Estimator</span> <span className="text-[10px] text-amber">⚡</span></Link></li>
-              <li><Link to="/blog" className="hover:text-text transition-colors">Tech Dispatches & Blog</Link></li>
-              <li><Link to="/about" className="hover:text-text transition-colors">About Our Studio</Link></li>
-              <li><Link to="/team" className="hover:text-text transition-colors">The Founders</Link></li>
-              <li><Link to="/contact" className="hover:text-text transition-colors">Start a Project</Link></li>
-              <li><Link to="/terms" className="hover:text-text transition-colors">Terms & Conditions</Link></li>
-              <li><Link to="/privacy" className="hover:text-text transition-colors">Privacy Policy</Link></li>
-              <li><Link to="/admin" className="hover:text-text transition-colors">Admin Console</Link></li>
+            <ul className="space-y-1 text-muted">
+              <li><Link to="/projects" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Work &amp; Case Studies</Link></li>
+              <li><Link to="/services" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Services Offered</Link></li>
+              <li><Link to="/services#estimator" className="inline-flex items-center gap-1 min-h-[26px] py-0.5 hover:text-amber transition-colors font-semibold text-text"><span>Scope Estimator</span> <span className="text-[10px] text-amber">⚡</span></Link></li>
+              <li><Link to="/blog" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Tech Dispatches &amp; Blog</Link></li>
+              <li><Link to="/about" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">About Our Studio</Link></li>
+              <li><Link to="/team" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">The Founders</Link></li>
+              <li><Link to="/contact" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Start a Project</Link></li>
+              <li><Link to="/terms" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Terms &amp; Conditions</Link></li>
+              <li><Link to="/privacy" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Privacy Policy</Link></li>
+              <li><Link to="/admin" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Admin Console</Link></li>
             </ul>
           </div>
 
@@ -80,10 +80,10 @@ export default function Footer() {
                 <p className="text-muted text-[11px] leading-relaxed line-clamp-2">
                   {founder.role}. {founder.education?.institution ? `${founder.education.institution} (${founder.education.score || ''})` : founder.specialty}.
                 </p>
-                <div className="space-y-1.5 pt-1">
+                <div className="space-y-1 pt-1">
                   <Link
                     to={`/team/${founder.slug}`}
-                    className={`flex items-center gap-1 ${accentColor} hover:underline`}
+                    className={`flex items-center gap-1 min-h-[26px] py-0.5 ${accentColor} hover:underline`}
                   >
                     <span>View Portfolio</span>
                     <ArrowUpRight size={13} />
@@ -91,7 +91,7 @@ export default function Footer() {
                   {founder.contact?.github && (
                     <SafeExternalLink
                       href={founder.contact.github}
-                      className="flex items-center gap-1.5 text-muted hover:text-text transition-colors"
+                      className="flex items-center gap-1.5 min-h-[26px] py-0.5 text-muted hover:text-text transition-colors"
                     >
                       <Github size={13} />
                       <span className="truncate max-w-[170px]">{founder.contact.github.replace('https://', '')}</span>
@@ -100,7 +100,7 @@ export default function Footer() {
                   {founder.contact?.linkedin && (
                     <SafeExternalLink
                       href={founder.contact.linkedin}
-                      className="flex items-center gap-1.5 text-muted hover:text-text transition-colors"
+                      className="flex items-center gap-1.5 min-h-[26px] py-0.5 text-muted hover:text-text transition-colors"
                     >
                       <Linkedin size={13} />
                       <span>LinkedIn Profile</span>
@@ -109,7 +109,7 @@ export default function Footer() {
                   {founder.contact?.email && (
                     <a
                       href={`mailto:${founder.contact.email}`}
-                      className="flex items-center gap-1.5 text-muted hover:text-text transition-colors"
+                      className="flex items-center gap-1.5 min-h-[26px] py-0.5 text-muted hover:text-text transition-colors"
                     >
                       <Mail size={13} />
                       <span className="truncate max-w-[170px]">{founder.contact.email}</span>

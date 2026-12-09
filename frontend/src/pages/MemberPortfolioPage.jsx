@@ -22,6 +22,7 @@ import {
 import { getTeamMemberBySlug, getProjects } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { optimizeImageUrl } from '../utils/seoHelpers';
 
 export default function MemberPortfolioPage() {
   const { slug } = useParams();
@@ -176,8 +177,11 @@ export default function MemberPortfolioPage() {
             <div className="relative">
               <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-2 border-border bg-surface2 profile-pulse shadow-2xl">
                 <img
-                  src={member.profileImage || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80"}
+                  src={optimizeImageUrl(member.profileImage || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80", { width: 320, height: 320, quality: 80 })}
                   alt={member.name}
+                  width={160}
+                  height={160}
+                  decoding="async"
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.target.src = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80";

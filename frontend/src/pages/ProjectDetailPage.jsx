@@ -21,6 +21,7 @@ import {
 import { getProjectBySlug, getProjects, getSettings } from '../api/client';
 import { SafeExternalLink, safeWindowOpen } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { optimizeImageUrl } from '../utils/seoHelpers';
 
 export default function ProjectDetailPage() {
   const { slug } = useParams();
@@ -107,7 +108,7 @@ export default function ProjectDetailPage() {
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
-        title={project.title}
+        title={`${project.title} — ${project.category || 'Web Development'} Case Study`}
         description={project.shortDescription || `${project.title} engineering case study by Syntax Studio.`}
         path={`/projects/${project.slug || slug}`}
         image={project.coverImage}
@@ -191,8 +192,11 @@ export default function ProjectDetailPage() {
                 title={hasLiveDeploy ? `Click to launch ${project.title} live demo` : `${project.title} — Deployment Unavailable (Click for 404 details)`}
               >
                 <img
-                  src={project.coverImage || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80'}
+                  src={optimizeImageUrl(project.coverImage || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80', { width: 1200, height: 630, quality: 82 })}
                   alt={project.title}
+                  width={1200}
+                  height={630}
+                  decoding="async"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80';
@@ -401,8 +405,10 @@ export default function ProjectDetailPage() {
                   className="group relative h-48 rounded-xl overflow-hidden border border-border bg-surface2 text-left focus:outline-none focus:border-amber"
                 >
                   <img
-                    src={imgUrl}
+                    src={optimizeImageUrl(imgUrl, { width: 800, height: 480, quality: 80 })}
                     alt={`${project.title} screenshot ${idx + 1}`}
+                    width={800}
+                    height={480}
                     loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -527,11 +533,11 @@ export default function ProjectDetailPage() {
         <div className="mt-16 pt-10 border-t border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <p className="font-mono text-xs text-muted">Next Case Study</p>
-            <h4 className="font-display text-lg font-bold text-text hover:text-amber">
+            <h3 className="font-display text-lg font-bold text-text hover:text-amber">
               <Link to={`/projects/${nextProject.slug}`}>
                 {nextProject.title} →
               </Link>
-            </h4>
+            </h3>
           </div>
           <Link
             to="/projects"

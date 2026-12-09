@@ -37,6 +37,14 @@ function toIsoDate(value) {
   return parsed.toISOString().split('T')[0];
 }
 
+function toServiceSlug(value = '') {
+  return String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 async function generateSitemap() {
   const urls = new Map();
   const today = new Date().toISOString().split('T')[0];
@@ -47,16 +55,31 @@ async function generateSitemap() {
 
   try {
     const projectService = new FirestoreService('projects');
+    const servicesDb = new FirestoreService('services');
     const teamMembersService = new FirestoreService('teamMembers');
     const legacyTeamService = new FirestoreService('team');
     const blogService = new FirestoreService('blogPosts');
 
-    const [projects, teamMembers, legacyTeam, blogPosts] = await Promise.all([
+    const [projects, services, teamMembers, legacyTeam, blogPosts] = await Promise.all([
       projectService.getAll().catch(() => []),
+      servicesDb.getAll().catch(() => []),
       teamMembersService.getAll().catch(() => []),
       legacyTeamService.getAll().catch(() => []),
       blogService.getAll().catch(() => []),
     ]);
+
+    for (const s of services || []) {
+      const cleanSlug = s?.enabled !== false ? toServiceSlug(s?.title) : '';
+      if (cleanSlug) {
+        const routePath = `/services/${encodeURIComponent(cleanSlug)}`;
+        urls.set(routePath, {
+          path: routePath,
+          changefreq: 'monthly',
+          priority: '0.85',
+          lastmod: toIsoDate(s.updatedAt || s.createdAt) || today,
+        });
+      }
+    }
 
     const team = Array.isArray(teamMembers) && teamMembers.length > 0 ? teamMembers : (legacyTeam || []);
 
