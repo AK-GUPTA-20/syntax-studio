@@ -259,6 +259,8 @@ export default function ProjectsPage() {
         title="Projects & Case Studies"
         description="Explore Syntax Studio production web applications, SaaS platforms, e-commerce systems, and scalable REST API case studies."
         path="/projects"
+        image="/images/og-projects.png"
+        imageAlt="Syntax Studio — Production Web Apps & Case Studies Portfolio"
       />
       {/* Ambient glows */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">

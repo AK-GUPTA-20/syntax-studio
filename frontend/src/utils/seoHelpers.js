@@ -57,3 +57,52 @@ export function optimizeImageUrl(url, { width = 800, height = null, quality = 80
 
   return trimmed;
 }
+
+export const SERVICE_OG_IMAGES = {
+  'full-stack-web-saas-engineering': '/images/og-service-fullstack.png',
+  'ongoing-performance-maintenance': '/images/og-service-maintenance.png',
+};
+
+export const BLOG_OG_IMAGES = {
+  'rest-api-indexing-strategies-for-scale': '/images/og-blog-indexing.png',
+};
+
+/**
+ * Resolves an image URL to a 1200x630 social-crawler-safe absolute HTTPS URL (PNG/JPEG).
+ */
+export function toOgImageUrl(
+  image,
+  fallbackPath = '/images/og-preview.png',
+  siteOrigin = 'https://syntax-studio-sigma.vercel.app'
+) {
+  const origin = String(siteOrigin || 'https://syntax-studio-sigma.vercel.app').replace(/\/+$/, '');
+  const raw = typeof image === 'string' ? image.trim() : '';
+  const target = raw || fallbackPath;
+
+  if (/^https:\/\/ik\.imagekit\.io\//i.test(target)) {
+    if (/[?&]tr=/.test(target)) return target;
+    const isPng = /\.png(\?|$)/i.test(target);
+    const sep = target.includes('?') ? '&' : '?';
+    return `${target}${sep}tr=w-1200,h-630,cm-pad_resize,bg-0B0F14,f-${isPng ? 'png' : 'jpg'}`;
+  }
+
+  if (/^https:\/\/images\.unsplash\.com\//i.test(target)) {
+    try {
+      const parsed = new URL(target);
+      parsed.searchParams.set('w', '1200');
+      parsed.searchParams.set('h', '630');
+      parsed.searchParams.set('fit', 'crop');
+      parsed.searchParams.set('fm', 'jpg');
+      parsed.searchParams.set('q', '85');
+      return parsed.toString();
+    } catch {
+      return target;
+    }
+  }
+
+  if (/^https?:\/\//i.test(target)) {
+    return target;
+  }
+
+  return `${origin}${target.startsWith('/') ? target : `/${target}`}`;
+}

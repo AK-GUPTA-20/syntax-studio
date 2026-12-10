@@ -628,6 +628,7 @@ export default function ContactPage() {
         title="Start a Project & Contact"
         description="Start your web application, SaaS, or API project with Syntax Studio. Verified multi-step intake with 24-hour founder response."
         path="/contact"
+        imageAlt="Start a Project with Syntax Studio — Direct Founder Contact"
       />
       {/* ── Toast Notification ────────────────────────────────────────────── */}
       {toast && (

@@ -15,7 +15,7 @@ import { getServices, getProjects, getSettings } from '../api/client';
 import ProjectCard from '../components/ProjectCard';
 import FaqAccordion from '../components/FaqAccordion';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
-import { toSlug } from '../utils/seoHelpers';
+import { toSlug, SERVICE_OG_IMAGES } from '../utils/seoHelpers';
 
 export default function ServiceDetailPage() {
   const { slug } = useParams();
@@ -162,6 +162,8 @@ export default function ServiceDetailPage() {
         title={`${service.title} — Custom Web Development Service`}
         description={metaDescription}
         path={`/services/${canonicalSlug}`}
+        image={service.coverImage || SERVICE_OG_IMAGES[canonicalSlug] || '/images/og-services.png'}
+        imageAlt={`${service.title} — Syntax Studio Engineering Service`}
         structuredData={serviceSchema}
       />
 

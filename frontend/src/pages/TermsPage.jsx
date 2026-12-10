@@ -53,6 +53,7 @@ export default function TermsPage() {
         title="Terms & Conditions"
         description="Service engagement terms, milestone payment schedule, and IP ownership policy for Syntax Studio clients."
         path="/terms"
+        imageAlt="Syntax Studio Terms & Conditions"
       />
       <div className="max-w-4xl mx-auto">
         {/* Header */}

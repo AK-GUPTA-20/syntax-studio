@@ -151,6 +151,7 @@ export default function MemberPortfolioPage() {
         description={member.shortBio || `${member.name}, ${member.role} at Syntax Studio.`}
         path={`/team/${member.slug || slug}`}
         image={member.profileImage}
+        imageAlt={`${member.name} — ${member.role} at Syntax Studio`}
         type="profile"
         structuredData={personSchema}
       />

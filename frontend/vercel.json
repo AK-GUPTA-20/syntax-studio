@@ -20,6 +20,45 @@
       ]
     },
     {
+      "source": "/(favicon\\.ico)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "image/x-icon"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(favicon\\.png|favicon-96x96\\.png|apple-touch-icon\\.png)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "image/png"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/favicon.svg",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "image/svg+xml; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
       "source": "/sitemap.xml",
       "headers": [
         {
@@ -105,10 +144,15 @@
       ]
     }
   ],
+  "functions": {
+    "api/seo.mjs": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "rewrites": [
     {
-      "source": "/((?!assets/|images/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$).*)",
-      "destination": "/"
+      "source": "/((?!$|index\\.html$|api/|assets/|images/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|favicon\\.ico$|favicon\\.png$|favicon-96x96\\.png$|favicon\\.svg$|apple-touch-icon\\.png$).*)",
+      "destination": "/api/seo?path=/$1"
     }
   ]
 }

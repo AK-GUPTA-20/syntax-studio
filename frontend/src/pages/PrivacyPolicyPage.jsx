@@ -54,6 +54,7 @@ export default function PrivacyPolicyPage() {
         title="Privacy Policy"
         description={`Learn how ${companyName} collects, verifies, protects, and retains project inquiry and analytics data.`}
         path="/privacy"
+        imageAlt="Syntax Studio Privacy Policy"
       />
 
       <div className="mb-10">

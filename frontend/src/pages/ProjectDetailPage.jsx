@@ -112,6 +112,7 @@ export default function ProjectDetailPage() {
         description={project.shortDescription || `${project.title} engineering case study by Syntax Studio.`}
         path={`/projects/${project.slug || slug}`}
         image={project.coverImage}
+        imageAlt={`${project.title} — ${project.category || 'Engineering'} Case Study Preview`}
         type="article"
         structuredData={projectSchema}
       />

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { getBlogPostBySlug, getBlogPosts } from '../api/client';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { BLOG_OG_IMAGES } from '../utils/seoHelpers';
 
 export default function BlogPostDetailPage() {
   const { slug } = useParams();
@@ -102,7 +103,8 @@ export default function BlogPostDetailPage() {
         title={post.title}
         description={post.excerpt || `${post.title} — engineering article from Syntax Studio.`}
         path={`/blog/${post.slug || slug}`}
-        image={post.coverImage}
+        image={post.coverImage || BLOG_OG_IMAGES[post.slug || slug] || '/images/og-blog.png'}
+        imageAlt={`${post.title} — Syntax Studio Engineering Dispatch`}
         type="article"
         structuredData={articleSchema}
       />

@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { normalizeCanonicalPath } from '../utils/seoHelpers';
+import { normalizeCanonicalPath, toOgImageUrl } from '../utils/seoHelpers';
 
 const SITE_NAME = 'Syntax Studio';
 const DEFAULT_SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://syntax-studio-sigma.vercel.app').replace(/\/+$/, '');
 const DEFAULT_DESCRIPTION =
   'Syntax Studio is a custom web development agency founded by Akshat Gupta & Vasu Singhal. We build MERN stack apps, e-commerce websites, REST APIs, and scalable cloud platforms.';
 const DEFAULT_OG_IMAGE = `${DEFAULT_SITE_URL}/images/og-preview.png`;
+const DEFAULT_OG_IMAGE_ALT = 'Syntax Studio — Full-Stack Web Apps, APIs & Cloud Architecture';
 
 function upsertMeta(attrName, attrValue, content) {
   if (!content) return;
@@ -37,6 +38,10 @@ export default function SEO({
   path = '/',
   type = 'website',
   image = DEFAULT_OG_IMAGE,
+  imageAlt = DEFAULT_OG_IMAGE_ALT,
+  imageWidth = '1200',
+  imageHeight = '630',
+  locale = 'en_US',
   noindex = false,
   structuredData = null,
 }) {
@@ -47,9 +52,8 @@ export default function SEO({
       : `${title} | ${SITE_NAME}`
     : `${SITE_NAME} — Custom Web Development & Full-Stack Engineering`;
   const canonicalUrl = `${DEFAULT_SITE_URL}${normalizedPath}`;
-  const resolvedImage = image && /^https?:\/\//i.test(image)
-    ? image
-    : `${DEFAULT_SITE_URL}${image?.startsWith('/') ? image : `/${image || 'images/og-preview.png'}`}`;
+  const resolvedImage = toOgImageUrl(image, '/images/og-preview.png', DEFAULT_SITE_URL);
+  const resolvedImageAlt = imageAlt || `${fullTitle} preview`;
   const robotsContent = noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
   const jsonLdString = structuredData ? JSON.stringify(structuredData) : '';
 
@@ -63,16 +67,21 @@ export default function SEO({
     // Open Graph
     upsertMeta('property', 'og:type', type);
     upsertMeta('property', 'og:site_name', SITE_NAME);
+    upsertMeta('property', 'og:locale', locale);
     upsertMeta('property', 'og:title', fullTitle);
     upsertMeta('property', 'og:description', description);
     upsertMeta('property', 'og:url', canonicalUrl);
     upsertMeta('property', 'og:image', resolvedImage);
+    upsertMeta('property', 'og:image:alt', resolvedImageAlt);
+    upsertMeta('property', 'og:image:width', String(imageWidth));
+    upsertMeta('property', 'og:image:height', String(imageHeight));
 
     // Twitter Card
     upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', fullTitle);
     upsertMeta('name', 'twitter:description', description);
     upsertMeta('name', 'twitter:image', resolvedImage);
+    upsertMeta('name', 'twitter:image:alt', resolvedImageAlt);
 
     // Schema.org JSON-LD
     let scriptEl = document.head.querySelector('script[data-seo-jsonld="true"]');
@@ -94,7 +103,19 @@ export default function SEO({
         existingScript.remove();
       }
     };
-  }, [fullTitle, description, robotsContent, canonicalUrl, type, resolvedImage, jsonLdString]);
+  }, [
+    fullTitle,
+    description,
+    robotsContent,
+    canonicalUrl,
+    type,
+    locale,
+    resolvedImage,
+    resolvedImageAlt,
+    imageWidth,
+    imageHeight,
+    jsonLdString,
+  ]);
 
   return null;
 }

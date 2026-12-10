@@ -1,20 +1,50 @@
 # Syntax Studio
 
-> Syntax Studio is a 2-person full-stack digital engineering agency founded by Akshat Gupta & Vasu Singhal, specializing in production React/Next.js web applications, high-throughput Node.js REST APIs, and Cloud Firestore architectures.
+> Syntax Studio is a founder-led, 2-person digital engineering studio founded by Akshat Gupta and Vasu Singhal in 2024, providing custom web development, full-stack React and Next.js applications, e-commerce platforms, and Node.js backend API engineering.
 
-## Core Pages
+## About Syntax Studio
 
-- [Home](https://syntax-studio-sigma.vercel.app/): Agency overview, engineering capabilities, featured projects, client reviews, and FAQ.
-- [Services & Scope Estimator](https://syntax-studio-sigma.vercel.app/services): Full-cycle web development services, engagement tiers, milestone billing schedule, and interactive project cost calculator.
-- [Projects & Case Studies](https://syntax-studio-sigma.vercel.app/projects): Production case studies across e-commerce, SaaS, fintech ledgers, and AI workflows.
+Syntax Studio builds custom, hand-coded web software without template bloat or middle-management layers. Clients collaborate directly with founders Akshat Gupta (Galgotias University CSE, Data Science) and Vasu Singhal (ABES Engineering College IT), who write the production code across frontend interfaces, REST APIs, and cloud databases (React, Next.js, Node.js, Express, Firebase Firestore, PostgreSQL, MongoDB, Redis, and Tailwind CSS). Engagements use fixed-price milestone billing, include a 14-day post-launch warranty, and transfer 100% source code and intellectual property ownership upon completion. Based in Uttar Pradesh, India, working remotely worldwide.
+
+- [Home](https://syntax-studio-sigma.vercel.app/): Studio overview, full-cycle engineering capabilities, featured projects, client feedback, and FAQ.
+- [About Syntax Studio](https://syntax-studio-sigma.vercel.app/about): Studio story, core engineering values, and workflow principles.
+
+## Services
+
+- [Services Overview & Cost Estimator](https://syntax-studio-sigma.vercel.app/services): Full-cycle web development services, transparent milestone-based pricing tiers, payment schedule details, and interactive project cost and timeline estimator.
+- [Full-Stack Web & SaaS Engineering](https://syntax-studio-sigma.vercel.app/services/full-stack-web-saas-engineering): Custom high-concurrency web platforms, SaaS applications, React and Node.js codebases, database indexing, authentication, and Day-1 GitHub repository ownership (typical timeline: 2–4 weeks).
+- [Ongoing Performance & Maintenance](https://syntax-studio-sigma.vercel.app/services/ongoing-performance-maintenance): Monthly retainer covering 24/7 uptime monitoring, security patching, dependency upgrades, database backups, and priority hotfix SLAs.
+
+## Projects and Case Studies
+
+- [All Projects & Case Studies](https://syntax-studio-sigma.vercel.app/projects): Filterable portfolio of Syntax Studio production web applications, e-commerce systems, and backend architectures.
+- [Stitch — Clothing E-Commerce Web App](https://syntax-studio-sigma.vercel.app/projects/project-stitch-clothing): Interactive clothing e-commerce web application with 3D clothing visualization, product customization, OTP-based verification, and checkout built with React, Node.js, Tailwind CSS, and MongoDB.
+- [Lakshya Corporate Hub](https://syntax-studio-sigma.vercel.app/projects/lakshya-corporate-hub): Centralized career management system with dynamic job domains, real-time opening counts, online candidate applications, and an administrative recruitment dashboard.
+- [GreenCart — Direct Vendor E-Commerce Platform](https://syntax-studio-sigma.vercel.app/projects/greencart): Multi-tenant e-commerce marketplace enabling local produce and dairy vendors to sell directly online with custom storefronts, vendor dashboards, JWT/RBAC auth, and optimized database indexing.
+- [Agora — Debate & Community Hub](https://syntax-studio-sigma.vercel.app/projects/agora-debate): Full-stack collegiate debate tournament portal featuring synchronized real-time Socket.io parliamentary timers, automated team pairings, and adjudicator scorecards.
+- [Grow-Easy — AI CSV Importer](https://syntax-studio-sigma.vercel.app/projects/groweasy-ai-csv-importer): Next.js web application powered by the Gemini API automating CSV parsing, semantic header mapping, and schema validation.
+- [Atomic Banking Ledger & Transaction Engine](https://syntax-studio-sigma.vercel.app/projects/banking-ledger): High-concurrency financial ledger engine enforcing double-entry bookkeeping, pessimistic concurrency control, RBAC, and immutable transaction audit trails with Node.js, PostgreSQL, and Docker.
+
+## Team
+
+- [Founders & Engineering Team](https://syntax-studio-sigma.vercel.app/team): Overview of the 2-person founder-led engineering team and direct-collaboration model.
+- [Akshat Gupta — Co-Founder & Lead Backend Architect](https://syntax-studio-sigma.vercel.app/team/akshat-gupta): Specialist in RESTful API design, database indexing, concurrency, and backend security (Node.js, Express, Firebase Firestore, MongoDB, MySQL, Redis, Java).
+- [Vasu Singhal — Co-Founder & Lead Full-Stack / UI-UX Engineer](https://syntax-studio-sigma.vercel.app/team/vasu-singhal): Specialist in interactive frontend engineering and resilient full-stack pipelines (React, Next.js, Tailwind CSS, Framer Motion, Node.js, Socket.io, PostgreSQL, Gemini API).
+
+## Blog and Resources
+
 - [Engineering Blog](https://syntax-studio-sigma.vercel.app/blog): Technical dispatches on database indexing, API scalability, React architecture, and security.
-- [About Syntax Studio](https://syntax-studio-sigma.vercel.app/about): Engineering values, workflow principles, and studio background.
-- [Founders & Team](https://syntax-studio-sigma.vercel.app/team): Direct collaboration profiles for [Akshat Gupta](https://syntax-studio-sigma.vercel.app/team/akshat-gupta) and [Vasu Singhal](https://syntax-studio-sigma.vercel.app/team/vasu-singhal).
-- [Start a Project & Contact](https://syntax-studio-sigma.vercel.app/contact): Verified multi-step inquiry intake with 24-hour founder response.
+- [Database Indexing & Schema Design for High-Throughput REST APIs](https://syntax-studio-sigma.vercel.app/blog/rest-api-indexing-strategies-for-scale): Technical article on B-Tree indexing, query planning, covered queries, and Redis caching strategies.
 
-## Policies & Machine Discovery
+## Contact
 
-- [Privacy Policy](https://syntax-studio-sigma.vercel.app/privacy): Data collection, OTP verification, analytics, and retention practices.
-- [Terms & Conditions](https://syntax-studio-sigma.vercel.app/terms): Engagement terms, milestone payment schedule, and source code / IP ownership transfer policy.
-- [XML Sitemap](https://syntax-studio-sigma.vercel.app/sitemap.xml): Complete list of indexable public URLs.
-- [ARD Manifest](https://syntax-studio-sigma.vercel.app/.well-known/ard.json): Agentic Resource Discovery manifest for automated agents.
+- [Start a Project & Contact](https://syntax-studio-sigma.vercel.app/contact): Public multi-step project inquiry form with verified email/phone intake and 24-hour founder response.
+- Email (Akshat Gupta / Studio Desk): guptaakshat7795@gmail.com
+- Email (Vasu Singhal): vasusinghal2906@gmail.com
+
+## Optional
+
+- [Privacy Policy](https://syntax-studio-sigma.vercel.app/privacy): Data collection, contact verification, analytics, and retention practices.
+- [Terms & Conditions](https://syntax-studio-sigma.vercel.app/terms): Engagement scope, fixed-price milestone billing, intellectual property transfer, and 14-day post-launch warranty terms.
+- [XML Sitemap](https://syntax-studio-sigma.vercel.app/sitemap.xml): Public XML sitemap of indexable pages.
+- [ARD Manifest](https://syntax-studio-sigma.vercel.app/.well-known/ard.json): Agentic Resource Discovery JSON manifest.

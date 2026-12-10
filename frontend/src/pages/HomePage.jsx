@@ -183,6 +183,8 @@ export default function HomePage() {
         title="Syntax Studio — Custom Web Development, MERN Stack & Scalable APIs"
         description="Custom website development, MERN stack web apps, e-commerce platforms & scalable Node.js APIs built by founders Akshat Gupta & Vasu Singhal. Get a free quote."
         path="/"
+        image="/images/og-preview.png"
+        imageAlt="Syntax Studio — Full-Stack Web Apps, APIs & Cloud Architecture"
         structuredData={homeSchema}
       />
       {/* 1. HERO SECTION WITH AMBIENT GLOW */}

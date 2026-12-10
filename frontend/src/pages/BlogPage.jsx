@@ -70,6 +70,8 @@ export default function BlogPage() {
         title="Engineering Dispatches & Tech Blog"
         description="Deep-dive articles on React architecture, Node.js APIs, Firebase security rules, performance optimization, and full-stack product engineering by Syntax Studio."
         path="/blog"
+        image="/images/og-blog.png"
+        imageAlt="Syntax Studio Engineering Blog — Architectural Insights & Technical Dispatches"
       />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">

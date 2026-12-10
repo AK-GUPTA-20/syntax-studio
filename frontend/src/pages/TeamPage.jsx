@@ -51,6 +51,7 @@ export default function TeamPage() {
         title="Founders & Engineering Team"
         description="Meet Akshat Gupta and Vasu Singhal, co-founders of Syntax Studio. Work directly with the senior engineers architecting and shipping your product."
         path="/team"
+        imageAlt="Syntax Studio Founders — Akshat Gupta & Vasu Singhal"
       />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">

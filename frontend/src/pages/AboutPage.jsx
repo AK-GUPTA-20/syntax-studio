@@ -56,9 +56,10 @@ export default function AboutPage() {
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
-        title="About Syntax Studio"
+        title="About Syntax Studio — Engineering Philosophy & Story"
         description="Learn how Akshat Gupta and Vasu Singhal built Syntax Studio — a founder-led full-stack engineering agency focused on clean architecture, velocity, and reliability."
         path="/about"
+        imageAlt="About Syntax Studio — Founder-Led Full-Stack Engineering Studio"
       />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">

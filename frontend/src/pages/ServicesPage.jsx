@@ -83,6 +83,8 @@ export default function ServicesPage() {
         title="Web Development Services, MERN Stack & Custom APIs"
         description="Custom website development, MERN stack applications, e-commerce platforms, and scalable REST API services by Syntax Studio with transparent milestone pricing."
         path="/services"
+        image="/images/og-services.png"
+        imageAlt="Syntax Studio — Web Development, SaaS & Custom API Engineering Services"
         structuredData={servicesSchema}
       />
       {/* Page Header */}
