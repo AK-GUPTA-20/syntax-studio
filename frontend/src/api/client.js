@@ -1,6 +1,15 @@
-import { sanitizeHeaderToken } from '../utils/security';
+import { sanitizeHeaderToken } from '../utils/security.js';
 
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const API_BASE =
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) || '/api';
+
+const parsedClientTtl =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? parseInt(import.meta.env.VITE_API_CACHE_TTL_MS, 10)
+    : NaN;
+export const DEFAULT_GET_CACHE_TTL_MS =
+  Number.isFinite(parsedClientTtl) && parsedClientTtl >= 1000 ? parsedClientTtl : 60_000;
+const MAX_CLIENT_CACHE_ENTRIES = 200;
 
 export const authHeader = (token) => {
   const sanitized = sanitizeHeaderToken(token);
@@ -43,96 +52,166 @@ async function request(endpoint, options = {}) {
   return data;
 }
 
-// Client-side in-memory and sessionStorage cache
-const memoryCache = new Map();
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes TTL
-
-export const invalidateProjectsCache = () => {
-  memoryCache.clear();
-  try {
-    const keysToRemove = [];
+// Clean up any legacy sessionStorage cache entries so API responses stay strictly in memory
+try {
+  if (typeof sessionStorage !== 'undefined') {
+    const legacyKeys = [];
     for (let i = 0; i < sessionStorage.length; i++) {
       const k = sessionStorage.key(i);
-      if (k && k.startsWith('syntax_projects_')) keysToRemove.push(k);
+      if (k && k.startsWith('syntax_projects_')) legacyKeys.push(k);
     }
-    keysToRemove.forEach((k) => sessionStorage.removeItem(k));
-  } catch (e) {}
+    legacyKeys.forEach((k) => sessionStorage.removeItem(k));
+  }
+} catch {
+  // Ignore storage access errors in restricted contexts
+}
+
+// Client-side in-memory TTL cache + in-flight request deduplication (never persists to sessionStorage/localStorage)
+const memoryCache = new Map();
+const inFlightRequests = new Map();
+const clientMetrics = {
+  cacheHits: 0,
+  deduped: 0,
+  networkCalls: 0,
 };
 
-// Public API endpoints
-export const getProjects = async (params = {}, options = {}) => {
-  const query = new URLSearchParams(params).toString();
-  const cacheKey = `syntax_projects_${query || 'all'}`;
-  const forceRefresh = options.forceRefresh || false;
+function evictOldestClientCache() {
+  if (memoryCache.size < MAX_CLIENT_CACHE_ENTRIES) return;
+  const oldestKey = memoryCache.keys().next().value;
+  if (oldestKey !== undefined) {
+    memoryCache.delete(oldestKey);
+  }
+}
+
+/**
+ * Executes a public GET request with:
+ * 1. Short-lived in-memory TTL cache (skips network on warm hits).
+ * 2. In-flight Promise deduplication (concurrent identical callers share 1 HTTP request).
+ */
+async function cachedGet(cacheKey, endpoint, options = {}) {
+  const ttlMs = Number.isFinite(options.ttlMs) && options.ttlMs >= 0 ? options.ttlMs : DEFAULT_GET_CACHE_TTL_MS;
+  const forceRefresh = Boolean(options.forceRefresh);
+  const now = Date.now();
 
   if (!forceRefresh) {
-    // 1. Check in-memory cache
-    const memEntry = memoryCache.get(cacheKey);
-    if (memEntry && Date.now() - memEntry.timestamp < CACHE_TTL_MS) {
-      return memEntry.data;
+    const cached = memoryCache.get(cacheKey);
+    if (cached && now < cached.expiresAt) {
+      clientMetrics.cacheHits += 1;
+      return cached.data;
     }
-
-    // 2. Check sessionStorage
-    try {
-      const sessRaw = sessionStorage.getItem(cacheKey);
-      if (sessRaw) {
-        const sessEntry = JSON.parse(sessRaw);
-        if (sessEntry && Date.now() - sessEntry.timestamp < CACHE_TTL_MS) {
-          memoryCache.set(cacheKey, sessEntry);
-          return sessEntry.data;
-        }
-      }
-    } catch (e) {}
+  } else {
+    memoryCache.delete(cacheKey);
   }
 
+  if (!forceRefresh && inFlightRequests.has(cacheKey)) {
+    clientMetrics.deduped += 1;
+    return inFlightRequests.get(cacheKey);
+  }
+
+  clientMetrics.networkCalls += 1;
+  const pendingPromise = request(endpoint, options.headers ? { headers: options.headers } : {})
+    .then((res) => {
+      const data = res.data;
+      evictOldestClientCache();
+      memoryCache.set(cacheKey, {
+        data,
+        expiresAt: Date.now() + ttlMs,
+      });
+      return data;
+    })
+    .finally(() => {
+      if (inFlightRequests.get(cacheKey) === pendingPromise) {
+        inFlightRequests.delete(cacheKey);
+      }
+    });
+
+  inFlightRequests.set(cacheKey, pendingPromise);
+  return pendingPromise;
+}
+
+export function invalidateApiCache(prefix = '') {
+  if (!prefix) {
+    memoryCache.clear();
+    inFlightRequests.clear();
+    return;
+  }
+  for (const key of memoryCache.keys()) {
+    if (key.startsWith(prefix)) {
+      memoryCache.delete(key);
+    }
+  }
+  for (const key of inFlightRequests.keys()) {
+    if (key.startsWith(prefix)) {
+      inFlightRequests.delete(key);
+    }
+  }
+}
+
+export const invalidateProjectsCache = () => {
+  invalidateApiCache('projects:');
+};
+
+export function getClientCacheStats() {
+  return {
+    ...clientMetrics,
+    entries: memoryCache.size,
+    inFlight: inFlightRequests.size,
+  };
+}
+
+export function resetClientCacheForTest() {
+  memoryCache.clear();
+  inFlightRequests.clear();
+  clientMetrics.cacheHits = 0;
+  clientMetrics.deduped = 0;
+  clientMetrics.networkCalls = 0;
+}
+
+// Public API endpoints (cached + deduplicated in-memory)
+export const getProjects = async (params = {}, options = {}) => {
+  const query = new URLSearchParams(params).toString();
+  const cacheKey = `projects:list:${query || 'all'}`;
   const endpoint = `/projects${query ? `?${query}` : ''}`;
-  const res = await request(endpoint);
-  const data = res.data;
-
-  // Save to cache
-  const cacheEntry = { data, timestamp: Date.now() };
-  memoryCache.set(cacheKey, cacheEntry);
-  try {
-    sessionStorage.setItem(cacheKey, JSON.stringify(cacheEntry));
-  } catch (e) {}
-
-  return data;
+  return cachedGet(cacheKey, endpoint, options);
 };
 
-export const getProjectBySlug = async (slug) => {
-  const res = await request(`/projects/${slug}`);
-  return res.data;
+export const getProjectBySlug = async (slug, options = {}) => {
+  return cachedGet(`projects:slug:${slug}`, `/projects/${slug}`, options);
 };
 
-export const getTeam = async () => {
-  const res = await request('/team');
-  return res.data;
+export const getTeam = async (options = {}) => {
+  return cachedGet('team:list', '/team', options);
 };
 
-export const getTeamMemberBySlug = async (slug) => {
-  const res = await request(`/team/${slug}`);
-  return res.data;
+export const getTeamMemberBySlug = async (slug, options = {}) => {
+  return cachedGet(`team:slug:${slug}`, `/team/${slug}`, options);
 };
 
-export const getServices = async () => {
-  const res = await request('/services');
-  return res.data;
+export const getServices = async (options = {}) => {
+  return cachedGet('services:list', '/services', options);
 };
 
-export const getTestimonials = async () => {
-  const res = await request('/testimonials');
-  return res.data;
+export const getTestimonials = async (options = {}) => {
+  return cachedGet('testimonials:list', '/testimonials', options);
 };
 
 export const getBlogPosts = async (options = {}) => {
-  const query = options.includeDrafts ? '?includeDrafts=true' : '';
-  const res = await request(`/blog${query}`);
-  return res.data;
+  // Admin draft queries must NEVER be cached in public cache
+  if (options.includeDrafts) {
+    const reqOpts = options.token ? { headers: { ...authHeader(options.token) } } : {};
+    const res = await request('/blog?includeDrafts=true', reqOpts);
+    return res.data;
+  }
+  return cachedGet('blog:list:public', '/blog', options);
 };
 
-export const getBlogPostBySlug = async (slug) => {
-  const res = await request(`/blog/${slug}`);
-  return res.data;
+export const getBlogPostBySlug = async (slug, options = {}) => {
+  if (options.token || options.skipCache) {
+    const reqOpts = options.token ? { headers: { ...authHeader(options.token) } } : {};
+    const res = await request(`/blog/${slug}`, reqOpts);
+    return res.data;
+  }
+  return cachedGet(`blog:slug:${slug}`, `/blog/${slug}`, options);
 };
 
 export const submitContact = async (formData) => {
@@ -143,7 +222,7 @@ export const submitContact = async (formData) => {
   return res;
 };
 
-// Admin authentication & management endpoints
+// Admin authentication & management endpoints (NEVER cached)
 export const loginAdmin = async (password) => {
   const res = await request('/auth/login', {
     method: 'POST',
@@ -235,6 +314,7 @@ export const updateTeamMemberApi = async (id, payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('team:');
   return res.data;
 };
 
@@ -244,6 +324,7 @@ export const createServiceApi = async (payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('services:');
   return res.data;
 };
 
@@ -253,6 +334,7 @@ export const updateServiceApi = async (id, payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('services:');
   return res.data;
 };
 
@@ -261,6 +343,7 @@ export const deleteServiceApi = async (id, token) => {
     method: 'DELETE',
     headers: { ...authHeader(token) },
   });
+  invalidateApiCache('services:');
   return res.data;
 };
 
@@ -274,10 +357,9 @@ export const uploadImageApi = async (fileData, fileName, folder = '/syntax-studi
   return res.data;
 };
 
-// Studio settings API
-export const getSettings = async () => {
-  const res = await request('/settings');
-  return res.data;
+// Studio settings API (cached + deduplicated in-memory)
+export const getSettings = async (options = {}) => {
+  return cachedGet('settings:general', '/settings', options);
 };
 
 export const updateSettingsApi = async (payload, token) => {
@@ -286,6 +368,7 @@ export const updateSettingsApi = async (payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('settings:');
   return res.data;
 };
 
@@ -296,6 +379,7 @@ export const createTeamMemberApi = async (payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('team:');
   return res.data;
 };
 
@@ -304,6 +388,7 @@ export const deleteTeamMemberApi = async (id, token) => {
     method: 'DELETE',
     headers: { ...authHeader(token) },
   });
+  invalidateApiCache('team:');
   return res.data;
 };
 
@@ -314,6 +399,7 @@ export const createTestimonialApi = async (payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('testimonials:');
   return res.data;
 };
 
@@ -323,6 +409,7 @@ export const updateTestimonialApi = async (id, payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('testimonials:');
   return res.data;
 };
 
@@ -331,13 +418,14 @@ export const deleteTestimonialApi = async (id, token) => {
     method: 'DELETE',
     headers: { ...authHeader(token) },
   });
+  invalidateApiCache('testimonials:');
   return res.data;
 };
 
-// Pricing plans (convenience wrapper)
-export const getPricingPlans = async () => {
-  const res = await request('/services');
-  return (res.data || []).filter(s => s.enabled !== false);
+// Pricing plans (reuses cached & deduplicated getServices)
+export const getPricingPlans = async (options = {}) => {
+  const services = await getServices(options);
+  return (services || []).filter(s => s.enabled !== false);
 };
 
 // Email Verification APIs (Resend)
@@ -379,6 +467,7 @@ export const createBlogPostApi = async (payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('blog:');
   return res.data;
 };
 
@@ -388,6 +477,7 @@ export const updateBlogPostApi = async (id, payload, token) => {
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
   });
+  invalidateApiCache('blog:');
   return res.data;
 };
 
@@ -396,22 +486,22 @@ export const deleteBlogPostApi = async (id, token) => {
     method: 'DELETE',
     headers: { ...authHeader(token) },
   });
+  invalidateApiCache('blog:');
   return res.data;
 };
 
-// Security Audit Logs API
-export const getAuditLogsApi = async (token, limit = 50) => {
-  const res = await request(`/auth/audit-logs?limit=${limit}`, {
+// Security Audit Logs API (NEVER cached)
+export const getAuditLogsApi = async (token, limit = 50, cursor = null) => {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (cursor) params.append('cursor', cursor);
+  const res = await request(`/auth/audit-logs?${params.toString()}`, {
     headers: { ...authHeader(token) },
   });
   return res.data;
 };
 
-// System Health API
+// System Health API (NEVER cached)
 export const getSystemHealthApi = async () => {
   const res = await request('/health');
   return res;
 };
-
-
-

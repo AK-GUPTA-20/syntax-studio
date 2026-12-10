@@ -2,6 +2,11 @@ import { FirestoreService } from '../services/firestoreService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { sanitizeInput } from '../utils/sanitize.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
+import {
+  getOrLoadCached,
+  invalidateCacheNamespace,
+  sendPublicCachedResponse
+} from '../utils/responseCache.js';
 
 const testimonialService = new FirestoreService('testimonials');
 
@@ -59,8 +64,10 @@ function normalizeTestimonialOutput(item) {
 
 export const getAllTestimonials = async (req, res, next) => {
   try {
-    const testimonials = (await testimonialService.getAll()).map(normalizeTestimonialOutput);
-    return ApiResponse.success(res, 'Testimonials retrieved successfully', testimonials);
+    const { data, etag, cacheStatus } = await getOrLoadCached('testimonials:list:all', async () => {
+      return (await testimonialService.getAll()).map(normalizeTestimonialOutput);
+    });
+    return sendPublicCachedResponse(res, req, 'Testimonials retrieved successfully', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -70,6 +77,7 @@ export const createTestimonial = async (req, res, next) => {
   try {
     const cleanData = pickTestimonialData(req.body);
     const created = await testimonialService.create(cleanData);
+    invalidateCacheNamespace('testimonials');
 
     await logAuditEvent({
       eventType: AuditEventType.PROJECT_CREATED,
@@ -94,6 +102,7 @@ export const updateTestimonial = async (req, res, next) => {
     if (!updated) {
       return ApiResponse.error(res, `Testimonial '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('testimonials');
     return ApiResponse.success(res, 'Testimonial updated successfully', normalizeTestimonialOutput(updated));
   } catch (error) {
     next(error);
@@ -107,6 +116,7 @@ export const deleteTestimonial = async (req, res, next) => {
     if (!deleted) {
       return ApiResponse.error(res, `Testimonial '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('testimonials');
     return ApiResponse.success(res, 'Testimonial deleted successfully', { id });
   } catch (error) {
     next(error);

@@ -2,6 +2,11 @@ import { FirestoreService } from '../services/firestoreService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { sanitizeInput, sanitizeSlug } from '../utils/sanitize.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
+import {
+  getOrLoadCached,
+  invalidateCacheNamespace,
+  sendPublicCachedResponse
+} from '../utils/responseCache.js';
 
 const projectService = new FirestoreService('projects');
 
@@ -137,20 +142,29 @@ function normalizeProjectOutput(project) {
 export const getAllProjects = async (req, res, next) => {
   try {
     const { category, featured } = req.query;
-    let projects = (await projectService.getAll()).map(normalizeProjectOutput);
+    const cleanCategory = category && category !== 'all'
+      ? sanitizeInput(category, 50).toLowerCase()
+      : 'all';
+    const featuredOnly = featured === 'true' ? 'true' : 'all';
+    const cacheKey = `projects:list:cat=${cleanCategory}:feat=${featuredOnly}`;
 
-    if (category && category !== 'all') {
-      const cleanCategory = sanitizeInput(category, 50).toLowerCase();
-      projects = projects.filter(p => p.category?.toLowerCase() === cleanCategory);
-    }
+    const { data, etag, cacheStatus } = await getOrLoadCached(cacheKey, async () => {
+      const base = await getOrLoadCached('projects:list:all', async () => {
+        const all = (await projectService.getAll()).map(normalizeProjectOutput);
+        all.sort((a, b) => (Number(a.priority) || 999) - (Number(b.priority) || 999));
+        return all;
+      });
+      let filtered = base.data;
+      if (cleanCategory !== 'all') {
+        filtered = filtered.filter((p) => p.category?.toLowerCase() === cleanCategory);
+      }
+      if (featuredOnly === 'true') {
+        filtered = filtered.filter((p) => p.featured === true);
+      }
+      return filtered;
+    });
 
-    if (featured === 'true') {
-      projects = projects.filter(p => p.featured === true);
-    }
-
-    projects.sort((a, b) => (Number(a.priority) || 999) - (Number(b.priority) || 999));
-
-    return ApiResponse.success(res, 'Projects retrieved successfully', projects);
+    return sendPublicCachedResponse(res, req, 'Projects retrieved successfully', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -159,11 +173,18 @@ export const getAllProjects = async (req, res, next) => {
 export const getProjectBySlug = async (req, res, next) => {
   try {
     const slug = sanitizeSlug(req.params.slug);
-    const project = await projectService.getByField('slug', slug);
-    if (!project) {
+    const { data, etag, cacheStatus } = await getOrLoadCached(
+      `projects:slug:${slug}`,
+      async () => {
+        const project = await projectService.getByField('slug', slug);
+        return project ? normalizeProjectOutput(project) : null;
+      },
+      { shouldCache: (val) => val !== null }
+    );
+    if (!data) {
       return ApiResponse.error(res, `Project '${slug}' not found`, null, 404);
     }
-    return ApiResponse.success(res, 'Project retrieved successfully', normalizeProjectOutput(project));
+    return sendPublicCachedResponse(res, req, 'Project retrieved successfully', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -178,6 +199,7 @@ export const createProject = async (req, res, next) => {
     }
 
     const created = await projectService.create(cleanData);
+    invalidateCacheNamespace('projects');
 
     await logAuditEvent({
       eventType: AuditEventType.PROJECT_CREATED,
@@ -210,6 +232,7 @@ export const updateProject = async (req, res, next) => {
     if (!updated) {
       return ApiResponse.error(res, `Project with id '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('projects');
 
     await logAuditEvent({
       eventType: AuditEventType.PROJECT_UPDATED,
@@ -233,6 +256,7 @@ export const deleteProject = async (req, res, next) => {
     if (!deleted) {
       return ApiResponse.error(res, `Project with id '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('projects');
 
     await logAuditEvent({
       eventType: AuditEventType.PROJECT_DELETED,

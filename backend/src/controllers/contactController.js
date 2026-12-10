@@ -6,9 +6,9 @@ import { sendConfirmationEmail, sendInvoiceEmail } from '../services/emailServic
 import { sanitizeInput, sanitizeObject } from '../utils/sanitize.js';
 import { config } from '../config/env.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
+import { getCachedSettingsEntry } from './settingsController.js';
 
 const contactService = new FirestoreService('contactMessages');
-const settingsService = new FirestoreService('settings');
 const usersService = new FirestoreService('users');
 
 export const submitContactForm = async (req, res, next) => {
@@ -82,7 +82,8 @@ export const submitContactForm = async (req, res, next) => {
     if (submittedCode) {
       let currentSettings = null;
       try {
-        currentSettings = await settingsService.getById('general');
+        const entry = await getCachedSettingsEntry();
+        currentSettings = entry?.data || null;
       } catch (err) {
         // non-fatal
       }
@@ -183,8 +184,21 @@ export const submitContactForm = async (req, res, next) => {
 
 export const getAllInquiries = async (req, res, next) => {
   try {
-    const inquiries = await contactService.getAll();
-    inquiries.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const parsedLimit = parseInt(req.query?.limit, 10);
+    const limit = Math.max(1, Math.min(200, Number.isFinite(parsedLimit) ? parsedLimit : 200));
+    const cursor = typeof req.query?.cursor === 'string' && req.query.cursor.trim()
+      ? req.query.cursor.trim()
+      : null;
+
+    const inquiries = await contactService.queryOrdered({
+      orderByField: 'createdAt',
+      direction: 'desc',
+      limit,
+      startAfterCursor: cursor,
+    });
+    if (typeof res.setHeader === 'function') {
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
     return ApiResponse.success(res, 'Inquiries retrieved successfully', inquiries);
   } catch (error) {
     next(error);
@@ -244,7 +258,8 @@ export const sendInquiryInvoice = async (req, res, next) => {
       return ApiResponse.error(res, 'Please enter a valid positive Quoted Amount before sending an invoice.', null, 400);
     }
 
-    const settings = (await settingsService.getById('general').catch(() => null)) || {};
+    const settingsEntry = await getCachedSettingsEntry().catch(() => null);
+    const settings = settingsEntry?.data || {};
     const paymentDetails = settings.paymentDetails || {};
     const advancePercentage =
       paymentDetails.advancePercentage !== undefined ? Number(paymentDetails.advancePercentage) : 40;
@@ -314,7 +329,8 @@ export const sendInquiryInvoice = async (req, res, next) => {
 export const captureBlueprintUnlock = async (req, res, next) => {
   try {
     const cleanedEmail = sanitizeInput((req.body.email || '').toLowerCase(), 100);
-    const settings = (await settingsService.getById('general').catch(() => null)) || {};
+    const settingsEntry = await getCachedSettingsEntry().catch(() => null);
+    const settings = settingsEntry?.data || {};
     const unlockConfig = settings.unlockableCaseStudy || {};
 
     const lead = await contactService.create({

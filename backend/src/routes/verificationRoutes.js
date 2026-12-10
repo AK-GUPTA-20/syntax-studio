@@ -5,7 +5,7 @@ import {
   handleVerifyEmailLink,
   handleCheckVerificationStatus
 } from '../controllers/verificationController.js';
-import { verificationLimiter } from '../middleware/rateLimiter.js';
+import { verificationLimiter, publicReadLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
@@ -19,9 +19,9 @@ router.post('/resend', verificationLimiter, handleSendVerification);
 router.post('/verify-otp', verificationLimiter, handleVerifyOtp);
 
 // Verify email when user clicks the link in their email
-router.get('/verify-email', handleVerifyEmailLink);
+router.get('/verify-email', publicReadLimiter, handleVerifyEmailLink);
 
 // Check if an email is already verified
-router.get('/status', handleCheckVerificationStatus);
+router.get('/status', publicReadLimiter, handleCheckVerificationStatus);
 
 export default router;

@@ -83,6 +83,136 @@ class MockDocRef {
   }
 }
 
+class MockQuery {
+  constructor(collectionRef, filters = [], orderBys = [], limitCount = null, startAfterCursor = null, selectFields = null) {
+    this.collectionRef = collectionRef;
+    this.filters = filters;
+    this.orderBys = orderBys;
+    this.limitCount = limitCount;
+    this.startAfterCursor = startAfterCursor;
+    this.selectFields = selectFields;
+  }
+
+  where(field, op, value) {
+    return new MockQuery(
+      this.collectionRef,
+      [...this.filters, { field, op, value }],
+      this.orderBys,
+      this.limitCount,
+      this.startAfterCursor,
+      this.selectFields
+    );
+  }
+
+  orderBy(field, direction = 'asc') {
+    return new MockQuery(
+      this.collectionRef,
+      this.filters,
+      [...this.orderBys, { field, direction: String(direction).toLowerCase() }],
+      this.limitCount,
+      this.startAfterCursor,
+      this.selectFields
+    );
+  }
+
+  limit(n) {
+    return new MockQuery(
+      this.collectionRef,
+      this.filters,
+      this.orderBys,
+      n,
+      this.startAfterCursor,
+      this.selectFields
+    );
+  }
+
+  startAfter(cursor) {
+    return new MockQuery(
+      this.collectionRef,
+      this.filters,
+      this.orderBys,
+      this.limitCount,
+      cursor,
+      this.selectFields
+    );
+  }
+
+  select(...fields) {
+    return new MockQuery(
+      this.collectionRef,
+      this.filters,
+      this.orderBys,
+      this.limitCount,
+      this.startAfterCursor,
+      fields.flat()
+    );
+  }
+
+  async get() {
+    let items = Array.from(this.collectionRef.store.values());
+
+    for (const { field, op, value } of this.filters) {
+      items = items.filter((item) => {
+        if (op === '==') return item[field] === value;
+        if (op === '!=') return item[field] !== value;
+        if (op === 'in') return Array.isArray(value) && value.includes(item[field]);
+        return true;
+      });
+    }
+
+    if (this.orderBys.length > 0) {
+      items.sort((a, b) => {
+        for (const { field, direction } of this.orderBys) {
+          const av = a[field] ?? '';
+          const bv = b[field] ?? '';
+          if (av < bv) return direction === 'desc' ? 1 : -1;
+          if (av > bv) return direction === 'desc' ? -1 : 1;
+        }
+        return 0;
+      });
+    }
+
+    if (this.startAfterCursor !== null && this.startAfterCursor !== undefined && this.orderBys.length > 0) {
+      const cursorVal =
+        typeof this.startAfterCursor === 'object' && this.startAfterCursor?.data
+          ? this.startAfterCursor.data()?.[this.orderBys[0].field]
+          : this.startAfterCursor;
+      const { field, direction } = this.orderBys[0];
+      items = items.filter((item) => {
+        const val = item[field] ?? '';
+        return direction === 'desc' ? val < cursorVal : val > cursorVal;
+      });
+    }
+
+    if (typeof this.limitCount === 'number' && this.limitCount >= 0) {
+      items = items.slice(0, this.limitCount);
+    }
+
+    const docs = items.map((doc) => {
+      let dataObj = { ...doc };
+      if (Array.isArray(this.selectFields) && this.selectFields.length > 0) {
+        const projected = {};
+        for (const f of this.selectFields) {
+          if (f in dataObj) projected[f] = dataObj[f];
+        }
+        dataObj = projected;
+      }
+      return {
+        id: doc.id,
+        exists: true,
+        data: () => ({ ...dataObj }),
+      };
+    });
+
+    return {
+      docs,
+      empty: docs.length === 0,
+      size: docs.length,
+      forEach: (fn) => docs.forEach(fn),
+    };
+  }
+}
+
 class MockCollectionRef {
   constructor(firestore, name, initialItems = []) {
     this.firestore = firestore;
@@ -108,46 +238,23 @@ class MockCollectionRef {
   }
 
   async get() {
-    const docs = Array.from(this.store.values()).map(doc => ({
-      id: doc.id,
-      exists: true,
-      data: () => ({ ...doc })
-    }));
-    return {
-      docs,
-      empty: docs.length === 0,
-      size: docs.length,
-      forEach: fn => docs.forEach(fn)
-    };
+    return new MockQuery(this).get();
   }
 
   where(field, op, value) {
-    return {
-      get: async () => {
-        const all = Array.from(this.store.values());
-        const filtered = all.filter(item => {
-          if (op === '==') return item[field] === value;
-          if (op === '!=') return item[field] !== value;
-          if (op === 'in') return Array.isArray(value) && value.includes(item[field]);
-          return true;
-        });
-        const docs = filtered.map(doc => ({
-          id: doc.id,
-          exists: true,
-          data: () => ({ ...doc })
-        }));
-        return {
-          docs,
-          empty: docs.length === 0,
-          size: docs.length,
-          forEach: fn => docs.forEach(fn)
-        };
-      }
-    };
+    return new MockQuery(this, [{ field, op, value }]);
   }
 
-  orderBy() {
-    return this;
+  orderBy(field, direction = 'asc') {
+    return new MockQuery(this, [], [{ field, direction }]);
+  }
+
+  limit(n) {
+    return new MockQuery(this, [], [], n);
+  }
+
+  select(...fields) {
+    return new MockQuery(this, [], [], null, null, fields.flat());
   }
 }
 

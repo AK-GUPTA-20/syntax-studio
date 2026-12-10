@@ -2,6 +2,11 @@ import { FirestoreService } from '../services/firestoreService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { sanitizeInput, sanitizeSlug } from '../utils/sanitize.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
+import {
+  getOrLoadCached,
+  invalidateCacheNamespace,
+  sendPublicCachedResponse
+} from '../utils/responseCache.js';
 
 // Primary collection is 'teamMembers', with fallback to 'team'
 const teamMembersService = new FirestoreService('teamMembers');
@@ -57,12 +62,15 @@ function pickTeamData(rawBody) {
 
 export const getAllTeamMembers = async (req, res, next) => {
   try {
-    let team = await teamMembersService.getAll();
-    if (!team || team.length === 0) {
-      team = await legacyTeamService.getAll();
-    }
-    team.sort((a, b) => (a.order || 0) - (b.order || 0));
-    return ApiResponse.success(res, 'Team members retrieved successfully', team);
+    const { data, etag, cacheStatus } = await getOrLoadCached('team:list:all', async () => {
+      let team = await teamMembersService.getAll();
+      if (!team || team.length === 0) {
+        team = await legacyTeamService.getAll();
+      }
+      team.sort((a, b) => (a.order || 0) - (b.order || 0));
+      return team;
+    });
+    return sendPublicCachedResponse(res, req, 'Team members retrieved successfully', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -71,14 +79,21 @@ export const getAllTeamMembers = async (req, res, next) => {
 export const getTeamMemberBySlug = async (req, res, next) => {
   try {
     const slug = sanitizeSlug(req.params.slug);
-    let member = await teamMembersService.getByField('slug', slug);
-    if (!member) {
-      member = await legacyTeamService.getByField('slug', slug);
-    }
-    if (!member) {
+    const { data, etag, cacheStatus } = await getOrLoadCached(
+      `team:slug:${slug}`,
+      async () => {
+        let member = await teamMembersService.getByField('slug', slug);
+        if (!member) {
+          member = await legacyTeamService.getByField('slug', slug);
+        }
+        return member || null;
+      },
+      { shouldCache: (val) => val !== null }
+    );
+    if (!data) {
       return ApiResponse.error(res, `Team member '${slug}' not found`, null, 404);
     }
-    return ApiResponse.success(res, 'Team member retrieved successfully', member);
+    return sendPublicCachedResponse(res, req, 'Team member retrieved successfully', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -88,6 +103,7 @@ export const createTeamMember = async (req, res, next) => {
   try {
     const cleanData = pickTeamData(req.body);
     const created = await teamMembersService.create(cleanData);
+    invalidateCacheNamespace('team');
 
     await logAuditEvent({
       eventType: AuditEventType.TEAM_MODIFIED,
@@ -115,6 +131,7 @@ export const updateTeamMember = async (req, res, next) => {
     if (!updated) {
       return ApiResponse.error(res, `Team member '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('team');
 
     await logAuditEvent({
       eventType: AuditEventType.TEAM_MODIFIED,
@@ -141,6 +158,7 @@ export const deleteTeamMember = async (req, res, next) => {
     if (!deleted) {
       return ApiResponse.error(res, `Team member '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('team');
 
     await logAuditEvent({
       eventType: AuditEventType.TEAM_MODIFIED,

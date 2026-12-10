@@ -4,7 +4,11 @@ import compression from 'compression';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { config } from './config/env.js';
-import { globalLimiter } from './middleware/rateLimiter.js';
+import {
+  healthLimiter,
+  publicReadLimiter,
+  publicOrAdminMutationLimiter
+} from './middleware/rateLimiter.js';
 import { csrfProtection } from './middleware/csrfProtection.js';
 import { noSqlInjectionSanitizer } from './middleware/noSqlInjectionSanitizer.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -116,11 +120,9 @@ app.use(noSqlInjectionSanitizer);
 // CSRF Defense middleware for state-changing endpoints
 app.use('/api', csrfProtection);
 
-// Global Rate Limiting
-app.use('/api', globalLimiter);
-
-// Health check endpoint
-app.get('/api/health', (req, res) => {
+// Health check endpoint (isolated lightweight rate limit)
+app.get('/api/health', healthLimiter, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
@@ -129,19 +131,20 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Mount modular REST API routes
-app.use('/api/projects', projectRoutes);
-app.use('/api/team', teamRoutes);
-app.use('/api/services', serviceRoutes);
-app.use('/api/testimonials', testimonialRoutes);
+// Mount modular REST API routes with route-specific rate limiters
+app.use('/api/projects', publicOrAdminMutationLimiter, projectRoutes);
+app.use('/api/team', publicOrAdminMutationLimiter, teamRoutes);
+app.use('/api/services', publicOrAdminMutationLimiter, serviceRoutes);
+app.use('/api/testimonials', publicOrAdminMutationLimiter, testimonialRoutes);
+app.use('/api/blog', publicOrAdminMutationLimiter, blogRoutes);
+app.use('/api/settings', publicOrAdminMutationLimiter, settingsRoutes);
 app.use('/api/contact', contactRoutes);
-app.use('/api/blog', blogRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/upload', uploadRoutes);
-app.use('/api/settings', settingsRoutes);
 app.use('/api/verification', verificationRoutes);
 
-// Error handling middleware
+// Error handling middleware (apply publicReadLimiter to guard 404 floods)
+app.use('/api', publicReadLimiter, notFoundHandler);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

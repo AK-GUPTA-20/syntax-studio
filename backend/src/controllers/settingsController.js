@@ -3,6 +3,11 @@ import { ApiResponse } from '../utils/apiResponse.js';
 import { sanitizeInput, sanitizeObject } from '../utils/sanitize.js';
 import { config } from '../config/env.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
+import {
+  getOrLoadCached,
+  invalidateCacheNamespace,
+  sendPublicCachedResponse
+} from '../utils/responseCache.js';
 
 const settingsService = new FirestoreService('settings');
 
@@ -419,8 +424,8 @@ function hydrateSettingsDefaults(settings) {
   return result;
 }
 
-export const getSettings = async (req, res, next) => {
-  try {
+export async function getCachedSettingsEntry() {
+  return getOrLoadCached('settings:general', async () => {
     let settings = await settingsService.getById('general');
     if (!settings) {
       settings = await settingsService.create({
@@ -439,8 +444,14 @@ export const getSettings = async (req, res, next) => {
         timelineRanges: DEFAULT_TIMELINE_RANGES
       });
     }
+    return hydrateSettingsDefaults(settings);
+  });
+}
 
-    return ApiResponse.success(res, 'Studio settings retrieved', hydrateSettingsDefaults(settings));
+export const getSettings = async (req, res, next) => {
+  try {
+    const { data, etag, cacheStatus } = await getCachedSettingsEntry();
+    return sendPublicCachedResponse(res, req, 'Studio settings retrieved', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -453,6 +464,7 @@ export const updateSettings = async (req, res, next) => {
     if (!updated) {
       updated = await settingsService.create({ id: 'general', ...cleanData });
     }
+    invalidateCacheNamespace('settings');
 
     await logAuditEvent({
       eventType: AuditEventType.SETTINGS_UPDATED,

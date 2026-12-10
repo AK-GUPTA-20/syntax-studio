@@ -2,6 +2,11 @@ import { FirestoreService } from '../services/firestoreService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { sanitizeInput } from '../utils/sanitize.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
+import {
+  getOrLoadCached,
+  invalidateCacheNamespace,
+  sendPublicCachedResponse
+} from '../utils/responseCache.js';
 
 const servicesService = new FirestoreService('services');
 
@@ -101,13 +106,16 @@ function normalizeServiceOutput(service) {
 
 export const getAllServices = async (req, res, next) => {
   try {
-    const services = (await servicesService.getAll()).map(normalizeServiceOutput);
-    services.sort((a, b) => {
-      const orderDiff = (Number(a.order) || 0) - (Number(b.order) || 0);
-      if (orderDiff !== 0) return orderDiff;
-      return String(a.code || '').localeCompare(String(b.code || ''));
+    const { data, etag, cacheStatus } = await getOrLoadCached('services:list:all', async () => {
+      const services = (await servicesService.getAll()).map(normalizeServiceOutput);
+      services.sort((a, b) => {
+        const orderDiff = (Number(a.order) || 0) - (Number(b.order) || 0);
+        if (orderDiff !== 0) return orderDiff;
+        return String(a.code || '').localeCompare(String(b.code || ''));
+      });
+      return services;
     });
-    return ApiResponse.success(res, 'Services retrieved successfully', services);
+    return sendPublicCachedResponse(res, req, 'Services retrieved successfully', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -116,11 +124,18 @@ export const getAllServices = async (req, res, next) => {
 export const getServiceById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const service = await servicesService.getById(id);
-    if (!service) {
+    const { data, etag, cacheStatus } = await getOrLoadCached(
+      `services:id:${id}`,
+      async () => {
+        const service = await servicesService.getById(id);
+        return service ? normalizeServiceOutput(service) : null;
+      },
+      { shouldCache: (val) => val !== null }
+    );
+    if (!data) {
       return ApiResponse.error(res, `Service '${id}' not found`, null, 404);
     }
-    return ApiResponse.success(res, 'Service retrieved successfully', normalizeServiceOutput(service));
+    return sendPublicCachedResponse(res, req, 'Service retrieved successfully', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -130,6 +145,7 @@ export const createService = async (req, res, next) => {
   try {
     const cleanData = pickServiceData(req.body);
     const created = await servicesService.create(cleanData);
+    invalidateCacheNamespace('services');
 
     await logAuditEvent({
       eventType: AuditEventType.SERVICE_MODIFIED,
@@ -154,6 +170,7 @@ export const updateService = async (req, res, next) => {
     if (!updated) {
       return ApiResponse.error(res, `Service '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('services');
 
     await logAuditEvent({
       eventType: AuditEventType.SERVICE_MODIFIED,
@@ -177,6 +194,7 @@ export const deleteService = async (req, res, next) => {
     if (!deleted) {
       return ApiResponse.error(res, `Service '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('services');
 
     await logAuditEvent({
       eventType: AuditEventType.SERVICE_MODIFIED,

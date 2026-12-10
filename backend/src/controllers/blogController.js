@@ -3,6 +3,12 @@ import { ApiResponse } from '../utils/apiResponse.js';
 import { sanitizeInput, sanitizeSlug } from '../utils/sanitize.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
 import { resolveAdminUser } from '../middleware/authMiddleware.js';
+import {
+  getOrLoadCached,
+  invalidateCacheNamespace,
+  sendPublicCachedResponse,
+  safeSetHeader
+} from '../utils/responseCache.js';
 
 const blogService = new FirestoreService('blogPosts');
 
@@ -44,17 +50,23 @@ export const getAllBlogPosts = async (req, res, next) => {
   try {
     const { includeDrafts } = req.query;
     const isAdmin = includeDrafts === 'true' ? Boolean(await resolveAdminUser(req)) : false;
-    let posts = await blogService.getAll();
 
-    // Only authenticated admins can retrieve unpublished drafts
-    if (!isAdmin) {
-      posts = posts.filter(p => p.published !== false);
+    // Authenticated draft views must NEVER be stored in or served from public cache
+    if (isAdmin) {
+      const posts = await blogService.getAll();
+      posts.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      safeSetHeader(res, 'Cache-Control', 'private, no-store');
+      return ApiResponse.success(res, 'Blog posts retrieved successfully', posts);
     }
 
-    // Sort descending by creation date
-    posts.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    const { data, etag, cacheStatus } = await getOrLoadCached('blog:list:public', async () => {
+      let posts = await blogService.getAll();
+      posts = posts.filter((p) => p.published !== false);
+      posts.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      return posts;
+    });
 
-    return ApiResponse.success(res, 'Blog posts retrieved successfully', posts);
+    return sendPublicCachedResponse(res, req, 'Blog posts retrieved successfully', data, { etag, cacheStatus });
   } catch (error) {
     next(error);
   }
@@ -63,17 +75,33 @@ export const getAllBlogPosts = async (req, res, next) => {
 export const getBlogPostBySlug = async (req, res, next) => {
   try {
     const slug = sanitizeSlug(req.params.slug);
-    const post = await blogService.getByField('slug', slug);
-    if (!post) {
-      return ApiResponse.error(res, `Blog post '${slug}' not found`, null, 404);
+    const { data: cachedPublic, etag, cacheStatus } = await getOrLoadCached(
+      `blog:slug:${slug}`,
+      async () => {
+        const post = await blogService.getByField('slug', slug);
+        return post && post.published !== false ? post : null;
+      },
+      { shouldCache: (val) => val !== null }
+    );
+
+    if (cachedPublic) {
+      return sendPublicCachedResponse(res, req, 'Blog post retrieved successfully', cachedPublic, {
+        etag,
+        cacheStatus,
+      });
     }
-    if (post.published === false) {
-      const isAdmin = Boolean(await resolveAdminUser(req));
-      if (!isAdmin) {
-        return ApiResponse.error(res, `Blog post '${slug}' not found`, null, 404);
+
+    // Fallback check for authenticated admin accessing an unpublished draft
+    const isAdmin = Boolean(await resolveAdminUser(req));
+    if (isAdmin) {
+      const draftPost = await blogService.getByField('slug', slug);
+      if (draftPost) {
+        safeSetHeader(res, 'Cache-Control', 'private, no-store');
+        return ApiResponse.success(res, 'Blog post retrieved successfully', draftPost);
       }
     }
-    return ApiResponse.success(res, 'Blog post retrieved successfully', post);
+
+    return ApiResponse.error(res, `Blog post '${slug}' not found`, null, 404);
   } catch (error) {
     next(error);
   }
@@ -88,6 +116,7 @@ export const createBlogPost = async (req, res, next) => {
     }
 
     const created = await blogService.create(cleanData);
+    invalidateCacheNamespace('blog');
 
     await logAuditEvent({
       eventType: AuditEventType.PROJECT_CREATED, // generic content creation event
@@ -112,6 +141,7 @@ export const updateBlogPost = async (req, res, next) => {
     if (!updated) {
       return ApiResponse.error(res, `Blog post with id '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('blog');
 
     await logAuditEvent({
       eventType: AuditEventType.PROJECT_UPDATED,
@@ -135,6 +165,7 @@ export const deleteBlogPost = async (req, res, next) => {
     if (!deleted) {
       return ApiResponse.error(res, `Blog post with id '${id}' not found`, null, 404);
     }
+    invalidateCacheNamespace('blog');
 
     await logAuditEvent({
       eventType: AuditEventType.PROJECT_DELETED,

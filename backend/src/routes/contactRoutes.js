@@ -12,7 +12,7 @@ import {
   validateBlueprintUnlockInput,
   validateInquiryPatchInput
 } from '../validators/contactValidator.js';
-import { contactLimiter } from '../middleware/rateLimiter.js';
+import { contactLimiter, adminLimiter } from '../middleware/rateLimiter.js';
 import { requireAdmin } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -22,9 +22,9 @@ router.post('/', contactLimiter, validateContactInput, submitContactForm);
 router.post('/blueprint-unlock', contactLimiter, validateBlueprintUnlockInput, captureBlueprintUnlock);
 
 // Protected admin inquiry management
-router.get('/', requireAdmin, getAllInquiries);
-router.patch('/:id', requireAdmin, validateInquiryPatchInput, updateInquiryStatus);
-router.post('/:id/send-invoice', requireAdmin, sendInquiryInvoice);
-router.delete('/:id', requireAdmin, deleteInquiry);
+router.get('/', adminLimiter, requireAdmin, getAllInquiries);
+router.patch('/:id', adminLimiter, requireAdmin, validateInquiryPatchInput, updateInquiryStatus);
+router.post('/:id/send-invoice', adminLimiter, requireAdmin, sendInquiryInvoice);
+router.delete('/:id', adminLimiter, requireAdmin, deleteInquiry);
 
 export default router;
