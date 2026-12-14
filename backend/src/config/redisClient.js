@@ -69,25 +69,38 @@ export function getOrInitRedisClient() {
   }
   if (redisClient) return redisClient;
 
-  const url = process.env.REDIS_URL.trim();
-  const isTls = url.startsWith('rediss://');
+  const rawUrl = process.env.REDIS_URL.trim().replace(/^['"]|['"]$/g, '');
+  const isTls = rawUrl.startsWith('rediss://');
 
-  redisClient = createClient({
-    url,
-    socket: {
-      ...(isTls
-        ? {
-            tls: true,
-            rejectUnauthorized: process.env.REDIS_TLS_REJECT_UNAUTHORIZED !== 'false',
-          }
-        : {}),
-      connectTimeout: 5000,
-      reconnectStrategy: (retries) => {
-        if (retries > 10) return false;
-        return Math.min(retries * 200, 3000);
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'redis:' && parsed.protocol !== 'rediss:') {
+      throw new Error('Unsupported protocol');
+    }
+
+    redisClient = createClient({
+      url: rawUrl,
+      socket: {
+        ...(isTls
+          ? {
+              tls: true,
+              rejectUnauthorized: process.env.REDIS_TLS_REJECT_UNAUTHORIZED !== 'false',
+            }
+          : {}),
+        connectTimeout: 5000,
+        reconnectStrategy: (retries) => {
+          if (retries > 10) return false;
+          return Math.min(retries * 200, 3000);
+        },
       },
-    },
-  });
+    });
+  } catch {
+    redisClient = null;
+    redisReady = false;
+    lastRedisError = 'Invalid REDIS_URL format (expected rediss://... or redis://...)';
+    safeLogger.error('[Redis]', lastRedisError);
+    return null;
+  }
 
   redisClient.on('ready', () => {
     redisReady = true;

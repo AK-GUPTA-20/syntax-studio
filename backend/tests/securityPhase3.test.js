@@ -9,6 +9,7 @@ import {
   closeRedisClient,
   isRedisReady,
   isRedisMandatory,
+  getRedisStatus,
   redisSetEx,
   redisExists,
   redisIncrWithExpiry,
@@ -354,4 +355,22 @@ test('Destructive CMS routes enforce requireStepUp and errorHandler masks 500 st
   errorHandler(new Error('Database connection string leak'), req, errRes, () => {});
   assert.equal(errRes.statusCode, 500);
   process.env.NODE_ENV = origEnv;
+});
+
+test('Malformed REDIS_URL (e.g. pasted CLI command) fails gracefully without crashing boot', async () => {
+  await closeRedisClient();
+  const origRedisUrl = process.env.REDIS_URL;
+  try {
+    process.env.REDIS_URL = 'redis-cli --tls -u redis://default:fake_secret@example.upstash.io:6379';
+    const client = getOrInitRedisClient();
+    assert.equal(client, null);
+    const status = getRedisStatus();
+    assert.equal(status.configured, true);
+    assert.equal(status.ready, false);
+    assert.match(status.lastError || '', /Invalid REDIS_URL format/);
+  } finally {
+    await closeRedisClient();
+    if (origRedisUrl === undefined) delete process.env.REDIS_URL;
+    else process.env.REDIS_URL = origRedisUrl;
+  }
 });

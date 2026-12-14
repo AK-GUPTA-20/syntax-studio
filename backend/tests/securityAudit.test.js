@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './unitTestIsolation.js';
 
 import { requireAdmin, requireRole, resolveAdminUser } from '../src/middleware/authMiddleware.js';
 import { csrfProtection } from '../src/middleware/csrfProtection.js';
