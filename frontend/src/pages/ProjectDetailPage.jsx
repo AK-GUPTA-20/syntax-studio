@@ -94,23 +94,35 @@ export default function ProjectDetailPage() {
       ? allProjects[currentIndex + 1]
       : allProjects[0];
 
-  const projectSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'CreativeWork',
-    name: project.title,
-    description: project.shortDescription || project.overview || '',
-    author: { '@type': 'Organization', name: 'Syntax Studio', url: SITE_ORIGIN },
-    image: project.coverImage || `${SITE_ORIGIN}/images/og-preview.png`,
-    url: `${SITE_ORIGIN}/projects/${project.slug || slug}`,
-    keywords: Array.isArray(project.technologies) ? project.technologies.join(', ') : undefined,
-  };
+  const canonicalSlug = project.slug || slug;
+  const projectSchema = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CreativeWork',
+      name: project.title,
+      description: project.shortDescription || project.overview || '',
+      author: { '@type': 'Organization', name: 'Syntax Studio', url: SITE_ORIGIN },
+      image: project.coverImage || `${SITE_ORIGIN}/images/og-preview.png`,
+      url: `${SITE_ORIGIN}/projects/${canonicalSlug}`,
+      keywords: Array.isArray(project.technologies) ? project.technologies.join(', ') : undefined,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+        { '@type': 'ListItem', position: 2, name: 'Projects', item: `${SITE_ORIGIN}/projects` },
+        { '@type': 'ListItem', position: 3, name: project.title, item: `${SITE_ORIGIN}/projects/${canonicalSlug}` },
+      ],
+    },
+  ];
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
-        title={`${project.title} — ${project.category || 'Web Development'} Case Study`}
+        title={`${project.title} Case Study`}
         description={project.shortDescription || `${project.title} engineering case study by Syntax Studio.`}
-        path={`/projects/${project.slug || slug}`}
+        path={`/projects/${canonicalSlug}`}
         image={project.coverImage}
         imageAlt={`${project.title} — ${project.category || 'Engineering'} Case Study Preview`}
         type="article"
@@ -504,9 +516,9 @@ export default function ProjectDetailPage() {
               <Sparkles size={13} />
               <span>Tailored Digital Engineering</span>
             </div>
-            <h3 className="font-display text-2xl sm:text-3xl font-bold text-text">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
               Want a similar system built for your company?
-            </h3>
+            </h2>
             <p className="text-xs sm:text-sm text-muted leading-relaxed">
               Skip agency bureaucracy. Speak directly with {settings?.founders?.length ? settings.founders.join(' & ') : (settings?.companyName || 'our engineering founders')} to architect, design, and deploy a custom solution tailored to your product roadmap.
             </p>
@@ -534,11 +546,11 @@ export default function ProjectDetailPage() {
         <div className="mt-16 pt-10 border-t border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <p className="font-mono text-xs text-muted">Next Case Study</p>
-            <h3 className="font-display text-lg font-bold text-text hover:text-amber">
+            <h2 className="font-display text-lg font-bold text-text hover:text-amber">
               <Link to={`/projects/${nextProject.slug}`}>
                 {nextProject.title} →
               </Link>
-            </h3>
+            </h2>
           </div>
           <Link
             to="/projects"

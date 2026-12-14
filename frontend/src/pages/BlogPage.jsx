@@ -14,7 +14,7 @@ import {
   Cpu
 } from 'lucide-react';
 import { getBlogPosts } from '../api/client';
-import SEO from '../components/SEO';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 export default function BlogPage() {
   const [posts, setPosts] = useState([]);
@@ -64,6 +64,22 @@ export default function BlogPage() {
     });
   }, [posts, searchQuery, selectedTag]);
 
+  const blogSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: 'Syntax Studio Engineering Blog',
+    description:
+      'Deep-dive articles on React architecture, Node.js APIs, Firebase security rules, performance optimization, and full-stack product engineering.',
+    url: `${SITE_ORIGIN}/blog`,
+    publisher: { '@type': 'Organization', name: 'Syntax Studio', url: SITE_ORIGIN },
+    blogPost: filteredPosts.slice(0, 10).map((p) => ({
+      '@type': 'BlogPosting',
+      headline: p.title,
+      url: `${SITE_ORIGIN}/blog/${p.slug}`,
+      datePublished: p.createdAt || undefined,
+    })),
+  };
+
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
@@ -72,6 +88,7 @@ export default function BlogPage() {
         path="/blog"
         image="/images/og-blog.png"
         imageAlt="Syntax Studio Engineering Blog — Architectural Insights & Technical Dispatches"
+        structuredData={blogSchema}
       />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">

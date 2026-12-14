@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { normalizeCanonicalPath, toOgImageUrl } from '../utils/seoHelpers';
+import { normalizeCanonicalPath, toOgImageUrl, truncateMeta } from '../utils/seoHelpers';
 
 const SITE_NAME = 'Syntax Studio';
 const DEFAULT_SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://syntax-studio-sigma.vercel.app').replace(/\/+$/, '');
@@ -52,6 +52,7 @@ export default function SEO({
       : `${title} | ${SITE_NAME}`
     : `${SITE_NAME} — Custom Web Development & Full-Stack Engineering`;
   const canonicalUrl = `${DEFAULT_SITE_URL}${normalizedPath}`;
+  const cleanDescription = truncateMeta(description || DEFAULT_DESCRIPTION, 158);
   const resolvedImage = toOgImageUrl(image, '/images/og-preview.png', DEFAULT_SITE_URL);
   const resolvedImageAlt = imageAlt || `${fullTitle} preview`;
   const robotsContent = noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
@@ -60,7 +61,7 @@ export default function SEO({
   useEffect(() => {
     document.title = fullTitle;
 
-    upsertMeta('name', 'description', description);
+    upsertMeta('name', 'description', cleanDescription);
     upsertMeta('name', 'robots', robotsContent);
     upsertCanonical(canonicalUrl);
 
@@ -69,7 +70,7 @@ export default function SEO({
     upsertMeta('property', 'og:site_name', SITE_NAME);
     upsertMeta('property', 'og:locale', locale);
     upsertMeta('property', 'og:title', fullTitle);
-    upsertMeta('property', 'og:description', description);
+    upsertMeta('property', 'og:description', cleanDescription);
     upsertMeta('property', 'og:url', canonicalUrl);
     upsertMeta('property', 'og:image', resolvedImage);
     upsertMeta('property', 'og:image:alt', resolvedImageAlt);
@@ -79,7 +80,7 @@ export default function SEO({
     // Twitter Card
     upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', fullTitle);
-    upsertMeta('name', 'twitter:description', description);
+    upsertMeta('name', 'twitter:description', cleanDescription);
     upsertMeta('name', 'twitter:image', resolvedImage);
     upsertMeta('name', 'twitter:image:alt', resolvedImageAlt);
 
@@ -105,7 +106,7 @@ export default function SEO({
     };
   }, [
     fullTitle,
-    description,
+    cleanDescription,
     robotsContent,
     canonicalUrl,
     type,

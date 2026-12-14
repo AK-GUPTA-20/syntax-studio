@@ -18,6 +18,12 @@ export default function TermsPage() {
   if (loading) {
     return (
       <div className="pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center min-h-[50vh]">
+        <SEO
+          title="Terms & Conditions"
+          description="Service engagement terms, milestone payment schedule, and IP ownership policy for Syntax Studio clients."
+          path="/terms"
+          imageAlt="Syntax Studio Terms & Conditions"
+        />
         <div className="flex flex-col items-center gap-4">
           <div className="w-8 h-8 rounded-full border-2 border-amber/20 border-t-amber animate-spin" />
           <span className="font-mono text-sm text-muted">loading_terms()...</span>

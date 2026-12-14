@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { getTeam, getSettings } from '../api/client';
 import TeamCard from '../components/TeamCard';
-import SEO from '../components/SEO';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 const ADVANTAGE_ICONS = [MessageSquare, Cpu, GitBranch, Shield, Zap, Layers];
 const ADVANTAGE_COLORS = ['text-cyan', 'text-amber', 'text-green', 'text-cyan', 'text-amber'];
@@ -45,6 +45,22 @@ export default function TeamPage() {
 
   const advantages = settings?.advantages || [];
 
+  const teamSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: 'Founders & Engineering Team — Syntax Studio',
+    url: `${SITE_ORIGIN}/team`,
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: team.map((m, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${SITE_ORIGIN}/team/${m.slug}`,
+        name: m.name,
+      })),
+    },
+  };
+
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
@@ -52,6 +68,7 @@ export default function TeamPage() {
         description="Meet Akshat Gupta and Vasu Singhal, co-founders of Syntax Studio. Work directly with the senior engineers architecting and shipping your product."
         path="/team"
         imageAlt="Syntax Studio Founders — Akshat Gupta & Vasu Singhal"
+        structuredData={teamSchema}
       />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
@@ -74,6 +91,7 @@ export default function TeamPage() {
       </div>
 
       {/* Founders Cards */}
+      <h2 className="sr-only">Co-Founders &amp; Core Engineers</h2>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-20">
         {team.map((member) => (
           <TeamCard key={member.id} member={member} />
@@ -121,9 +139,9 @@ export default function TeamPage() {
       {/* CTA Section */}
       <div className="p-8 sm:p-12 rounded-2xl border border-border bg-surface text-center max-w-3xl mx-auto space-y-4 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 right-1/4 w-60 h-60 bg-amber/5 rounded-full blur-3xl pointer-events-none" />
-        <h3 className="font-display text-2xl sm:text-3xl font-bold text-text">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
           {settings?.teamCtaTitle || `Want to discuss a project with ${team.map(m => m.name.split(' ')[0]).join(' or ') || 'the founders'}?`}
-        </h3>
+        </h2>
         <p className="text-xs sm:text-sm text-muted max-w-xl mx-auto leading-relaxed font-sans">
           {settings?.teamCtaSubtitle || "Schedule an introductory technical discovery session to review your scope and get a guaranteed 24-hour turnaround plan."}
         </p>

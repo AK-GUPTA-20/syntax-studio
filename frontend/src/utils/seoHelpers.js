@@ -106,3 +106,15 @@ export function toOgImageUrl(
 
   return `${origin}${target.startsWith('/') ? target : `/${target}`}`;
 }
+
+/**
+ * Cleanly truncates meta descriptions on word boundaries without cutting mid-word.
+ */
+export function truncateMeta(text = '', maxLen = 158) {
+  const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned || cleaned.length <= maxLen) return cleaned;
+  const sliced = cleaned.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const base = lastSpace > Math.floor(maxLen * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  return `${base.replace(/[.,;:\s-]+$/, '')}…`;
+}

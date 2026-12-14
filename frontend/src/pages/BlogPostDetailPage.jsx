@@ -84,18 +84,35 @@ export default function BlogPostDetailPage() {
     );
   }
 
-  const articleSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: post.title,
-    description: post.excerpt || '',
-    author: { '@type': 'Person', name: post.author || 'Syntax Studio' },
-    publisher: { '@type': 'Organization', name: 'Syntax Studio', url: SITE_ORIGIN },
-    datePublished: post.createdAt || undefined,
-    dateModified: post.updatedAt || post.createdAt || undefined,
-    image: post.coverImage || `${SITE_ORIGIN}/images/og-preview.png`,
-    mainEntityOfPage: `${SITE_ORIGIN}/blog/${post.slug || slug}`,
-  };
+  const articleSlug = post.slug || slug;
+  const articleSchema = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description: post.excerpt || '',
+      author: { '@type': 'Person', name: post.author || 'Syntax Studio' },
+      publisher: {
+        '@type': 'Organization',
+        name: 'Syntax Studio',
+        url: SITE_ORIGIN,
+        logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/favicon-96x96.png` },
+      },
+      datePublished: post.createdAt || undefined,
+      dateModified: post.updatedAt || post.createdAt || undefined,
+      image: post.coverImage || `${SITE_ORIGIN}${BLOG_OG_IMAGES[articleSlug] || '/images/og-blog.png'}`,
+      mainEntityOfPage: `${SITE_ORIGIN}/blog/${articleSlug}`,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+        { '@type': 'ListItem', position: 2, name: 'Blog', item: `${SITE_ORIGIN}/blog` },
+        { '@type': 'ListItem', position: 3, name: post.title, item: `${SITE_ORIGIN}/blog/${articleSlug}` },
+      ],
+    },
+  ];
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
@@ -265,9 +282,9 @@ export default function BlogPostDetailPage() {
       {/* Related Articles */}
       {relatedPosts.length > 0 && (
         <section className="mt-16 pt-12 border-t border-border/70">
-          <h3 className="font-display text-xl font-bold text-text mb-6">
+          <h2 className="font-display text-xl font-bold text-text mb-6">
             More Engineering Dispatches
-          </h3>
+          </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {relatedPosts.map((related) => (
               <Link
@@ -276,9 +293,9 @@ export default function BlogPostDetailPage() {
                 className="group p-5 rounded-xl border border-border/70 bg-surface/80 hover:border-cyan/50 hover:bg-surface2/50 transition-all space-y-2 block"
               >
                 <div className="text-xs font-mono text-cyan">#{related.tags?.[0] || 'engineering'}</div>
-                <h4 className="font-display font-semibold text-base text-text group-hover:text-cyan transition-colors">
+                <h3 className="font-display font-semibold text-base text-text group-hover:text-cyan transition-colors">
                   {related.title}
-                </h4>
+                </h3>
                 <p className="text-xs text-muted line-clamp-2">
                   {related.excerpt}
                 </p>

@@ -41,7 +41,7 @@ import {
 } from '../api/client';
 import { sanitizeInput, sanitizePromoCode, SafeExternalLink } from '../utils/security';
 import { trackEvent } from '../utils/analytics';
-import SEO from '../components/SEO';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 import {
   auth,
   validateIndianPhone,
@@ -621,6 +621,25 @@ export default function ContactPage() {
     toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   };
 
+  const contactHighlight = (settings?.contactTitleHighlight || 'Exceptional').trim();
+  const rawContactTitle = (settings?.contactTitle || "Let's Build Something").trim();
+  const contactTitleBase = rawContactTitle.toLowerCase().endsWith(contactHighlight.toLowerCase())
+    ? rawContactTitle.slice(0, rawContactTitle.length - contactHighlight.length).trim()
+    : rawContactTitle;
+
+  const contactSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'ContactPage',
+    name: 'Start a Project & Contact — Syntax Studio',
+    url: `${SITE_ORIGIN}/contact`,
+    mainEntity: {
+      '@type': 'Organization',
+      name: settings?.companyName || 'Syntax Studio',
+      url: SITE_ORIGIN,
+      email: settings?.contactEmail || 'guptaakshat7795@gmail.com',
+    },
+  };
+
   // ─── JSX ─────────────────────────────────────────────────────────────────
   return (
     <div className="relative min-h-screen pt-[116px] sm:pt-28 pb-24 overflow-x-clip">
@@ -629,6 +648,7 @@ export default function ContactPage() {
         description="Start your web application, SaaS, or API project with Syntax Studio. Verified multi-step intake with 24-hour founder response."
         path="/contact"
         imageAlt="Start a Project with Syntax Studio — Direct Founder Contact"
+        structuredData={contactSchema}
       />
       {/* ── Toast Notification ────────────────────────────────────────────── */}
       {toast && (
@@ -676,8 +696,8 @@ export default function ContactPage() {
             <span>{settings?.contactBadge || '// Start a Conversation'}</span>
           </div>
           <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold text-text mb-5 tracking-tight leading-[1.1]">
-            {settings?.contactTitle || "Let's Build Something"}{' '}
-            <span className="text-amber">{settings?.contactTitleHighlight || 'Exceptional'}</span>
+            {contactTitleBase}{' '}
+            <span className="text-amber">{contactHighlight}</span>
           </h1>
           <p className="text-base sm:text-lg text-muted leading-relaxed max-w-2xl mx-auto">
             {settings?.contactSubtitle || 'Tell us about your project. We review inquiries directly and respond with technical insights and an estimated scope within 24 hours.'}

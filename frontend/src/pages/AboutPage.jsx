@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { getSettings, getTeam } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
-import SEO from '../components/SEO';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 const VALUE_ICONS = [Zap, Cpu, Users, ShieldCheck, Layers, GitBranch];
 
@@ -53,6 +53,22 @@ export default function AboutPage() {
     ? `${displayedStats.find(s => s.label?.toLowerCase().includes('dsa') || s.label?.toLowerCase().includes('problem')).value} Problems`
     : (displayedStats[0]?.value ? `${displayedStats[0].value} Solved` : "850+ Solutions");
 
+  const aboutSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: 'About Syntax Studio',
+    url: `${SITE_ORIGIN}/about`,
+    mainEntity: {
+      '@type': 'Organization',
+      name: settings?.companyName || 'Syntax Studio',
+      url: SITE_ORIGIN,
+      founders: [
+        { '@type': 'Person', name: 'Akshat Gupta', url: `${SITE_ORIGIN}/team/akshat-gupta` },
+        { '@type': 'Person', name: 'Vasu Singhal', url: `${SITE_ORIGIN}/team/vasu-singhal` },
+      ],
+    },
+  };
+
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
@@ -60,6 +76,7 @@ export default function AboutPage() {
         description="Learn how Akshat Gupta and Vasu Singhal built Syntax Studio — a founder-led full-stack engineering agency focused on clean architecture, velocity, and reliability."
         path="/about"
         imageAlt="About Syntax Studio — Founder-Led Full-Stack Engineering Studio"
+        structuredData={aboutSchema}
       />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">

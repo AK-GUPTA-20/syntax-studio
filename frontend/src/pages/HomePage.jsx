@@ -167,11 +167,15 @@ export default function HomePage() {
           '@context': 'https://schema.org',
           '@type': 'FAQPage',
           mainEntity: settings.faqs
-            .filter((f) => f?.question && f?.answer)
+            .map((f) => ({
+              q: (f?.question || f?.q || '').trim(),
+              a: (f?.answer || f?.a || '').trim(),
+            }))
+            .filter((f) => f.q && f.a)
             .map((f) => ({
               '@type': 'Question',
-              name: f.question,
-              acceptedAnswer: { '@type': 'Answer', text: f.answer },
+              name: f.q,
+              acceptedAnswer: { '@type': 'Answer', text: f.a },
             })),
         }]
       : []),

@@ -159,7 +159,7 @@ export default function ServiceDetailPage() {
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
-        title={`${service.title} — Custom Web Development Service`}
+        title={service.title}
         description={metaDescription}
         path={`/services/${canonicalSlug}`}
         image={service.coverImage || SERVICE_OG_IMAGES[canonicalSlug] || '/images/og-services.png'}

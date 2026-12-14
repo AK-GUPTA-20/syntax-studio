@@ -23,7 +23,7 @@ import { getProjects, getSettings } from '../api/client';
 import ProjectCard from '../components/ProjectCard';
 import { ProjectSkeleton } from '../components/SkeletonLoader';
 import { Link } from 'react-router-dom';
-import SEO from '../components/SEO';
+import SEO, { SITE_ORIGIN } from '../components/SEO';
 
 // ─── Sort options ─────────────────────────────────────────────────────────────
 const SORT_OPTIONS = [
@@ -252,6 +252,21 @@ export default function ProjectsPage() {
 
   const isFiltered = activeCategory !== 'All' || searchQuery.trim() !== '' || onlyLiveDemos;
   const activeSortLabel = SORT_OPTIONS.find(o => o.value === sortBy)?.label || 'Sort';
+  const projectsSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Projects & Case Studies — Syntax Studio',
+    url: `${SITE_ORIGIN}/projects`,
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: sortedProjects.slice(0, 12).map((proj, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${SITE_ORIGIN}/projects/${proj.slug}`,
+        name: proj.title,
+      })),
+    },
+  };
 
   return (
     <div className="relative min-h-screen pt-[116px] sm:pt-28 pb-24 overflow-x-clip">
@@ -261,6 +276,7 @@ export default function ProjectsPage() {
         path="/projects"
         image="/images/og-projects.png"
         imageAlt="Syntax Studio — Production Web Apps & Case Studies Portfolio"
+        structuredData={projectsSchema}
       />
       {/* Ambient glows */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
@@ -455,6 +471,7 @@ export default function ProjectsPage() {
 
         {/* ── Projects Grid ────────────────────────────────────────────────── */}
         <div ref={gridRef}>
+          <h2 className="sr-only">Published Engineering Case Studies</h2>
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: itemsPerPage }).map((_, n) => <ProjectSkeleton key={n} />)}
@@ -530,9 +547,9 @@ export default function ProjectsPage() {
                 <Sparkles size={13} />
                 <span>Ready for your own production deployment?</span>
               </div>
-              <h3 className="font-display text-2xl sm:text-3xl font-bold text-text">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
                 Need a high-performance system engineered for your company?
-              </h3>
+              </h2>
               <p className="text-xs sm:text-sm text-muted leading-relaxed">
                 Get an architectural blueprint, transparent scope breakdown, and upfront timeline directly from Akshat & Vasu within 24 hours.
               </p>
