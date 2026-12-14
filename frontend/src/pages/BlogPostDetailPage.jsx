@@ -16,6 +16,31 @@ import {
 import { getBlogPostBySlug, getBlogPosts } from '../api/client';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { BLOG_OG_IMAGES } from '../utils/seoHelpers';
+import { ReadingProgressBar, Reveal } from '../components/MotionPrimitives';
+
+function renderInlineMarkdown(text = '') {
+  const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-text">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded bg-surface2 border border-border/70 font-mono text-[0.85em] text-cyan"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
 
 export default function BlogPostDetailPage() {
   const { slug } = useParams();
@@ -85,13 +110,22 @@ export default function BlogPostDetailPage() {
   }
 
   const articleSlug = post.slug || slug;
+  const wordCount = String(post.content || '').trim().split(/\s+/).filter(Boolean).length;
   const articleSchema = [
     {
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
       headline: post.title,
       description: post.excerpt || '',
-      author: { '@type': 'Person', name: post.author || 'Syntax Studio' },
+      articleSection: 'Systems & Backend Engineering',
+      keywords: Array.isArray(post.tags) && post.tags.length > 0 ? post.tags.join(', ') : undefined,
+      wordCount: wordCount || undefined,
+      inLanguage: 'en-US',
+      author: {
+        '@type': 'Person',
+        name: post.author || 'Syntax Studio',
+        url: post.author === 'Vasu Singhal' ? `${SITE_ORIGIN}/team/vasu-singhal` : `${SITE_ORIGIN}/team/akshat-gupta`,
+      },
       publisher: {
         '@type': 'Organization',
         name: 'Syntax Studio',
@@ -101,7 +135,10 @@ export default function BlogPostDetailPage() {
       datePublished: post.createdAt || undefined,
       dateModified: post.updatedAt || post.createdAt || undefined,
       image: post.coverImage || `${SITE_ORIGIN}${BLOG_OG_IMAGES[articleSlug] || '/images/og-blog.png'}`,
-      mainEntityOfPage: `${SITE_ORIGIN}/blog/${articleSlug}`,
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': `${SITE_ORIGIN}/blog/${articleSlug}`,
+      },
     },
     {
       '@context': 'https://schema.org',
@@ -116,6 +153,7 @@ export default function BlogPostDetailPage() {
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <ReadingProgressBar />
       <SEO
         title={post.title}
         description={post.excerpt || `${post.title} — engineering article from Syntax Studio.`}
@@ -203,40 +241,54 @@ export default function BlogPostDetailPage() {
 
       {/* Article Body Content */}
       <article className="prose prose-invert max-w-none text-text/90 font-sans leading-relaxed space-y-6">
-        {post.content.split('\n\n').map((paragraph, idx) => {
-          // If paragraph starts with # or ## or ###, render as headings
-          if (paragraph.startsWith('### ')) {
+        {post.content.split('\n\n').map((block, idx) => {
+          const trimmed = block.trim();
+          if (!trimmed) return null;
+
+          if (trimmed.startsWith('### ')) {
             return (
               <h3 key={idx} className="font-display text-xl font-bold text-text pt-4 pb-1 border-b border-border/50">
-                {paragraph.replace('### ', '')}
+                {trimmed.replace('### ', '')}
               </h3>
             );
           }
-          if (paragraph.startsWith('## ')) {
+          if (trimmed.startsWith('## ')) {
             return (
               <h2 key={idx} className="font-display text-2xl font-bold text-cyan pt-6 pb-2">
-                {paragraph.replace('## ', '')}
+                {trimmed.replace('## ', '')}
               </h2>
             );
           }
-          if (paragraph.startsWith('# ')) {
+          if (trimmed.startsWith('# ')) {
             return (
               <h2 key={idx} className="font-display text-3xl font-bold text-amber pt-6 pb-2">
-                {paragraph.replace('# ', '')}
+                {trimmed.replace('# ', '')}
               </h2>
             );
           }
-          if (paragraph.startsWith('```')) {
-            const cleanCode = paragraph.replace(/```[a-z]*\n?/gi, '').trim();
+          if (trimmed.startsWith('```')) {
+            const cleanCode = trimmed.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/, '').trim();
             return (
               <div key={idx} className="my-6 rounded-xl bg-ink border border-border/80 p-4 font-mono text-xs overflow-x-auto text-green">
                 <pre>{cleanCode}</pre>
               </div>
             );
           }
+
+          const lines = trimmed.split('\n');
+          if (lines.every((line) => /^\s*[-*]\s+/.test(line))) {
+            return (
+              <ul key={idx} className="list-disc pl-6 space-y-2 text-sm sm:text-base text-muted/95 leading-relaxed">
+                {lines.map((line, liIdx) => (
+                  <li key={liIdx}>{renderInlineMarkdown(line.replace(/^\s*[-*]\s+/, ''))}</li>
+                ))}
+              </ul>
+            );
+          }
+
           return (
             <p key={idx} className="text-sm sm:text-base text-muted/90 leading-relaxed">
-              {paragraph}
+              {renderInlineMarkdown(trimmed)}
             </p>
           );
         })}
@@ -281,7 +333,7 @@ export default function BlogPostDetailPage() {
 
       {/* Related Articles */}
       {relatedPosts.length > 0 && (
-        <section className="mt-16 pt-12 border-t border-border/70">
+        <Reveal as="section" className="mt-16 pt-12 border-t border-border/70">
           <h2 className="font-display text-xl font-bold text-text mb-6">
             More Engineering Dispatches
           </h2>
@@ -290,7 +342,7 @@ export default function BlogPostDetailPage() {
               <Link
                 key={related.id || related.slug}
                 to={`/blog/${related.slug}`}
-                className="group p-5 rounded-xl border border-border/70 bg-surface/80 hover:border-cyan/50 hover:bg-surface2/50 transition-all space-y-2 block"
+                className="group p-5 rounded-xl studio-card hover:border-cyan/50 transition-all space-y-2 block hover-lift"
               >
                 <div className="text-xs font-mono text-cyan">#{related.tags?.[0] || 'engineering'}</div>
                 <h3 className="font-display font-semibold text-base text-text group-hover:text-cyan transition-colors">
@@ -302,7 +354,7 @@ export default function BlogPostDetailPage() {
               </Link>
             ))}
           </div>
-        </section>
+        </Reveal>
       )}
     </div>
   );

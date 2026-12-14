@@ -1,7 +1,14 @@
-import { sanitizeHeaderToken } from '../utils/security.js';
+import { sanitizeHeaderToken, getCookie } from '../utils/security.js';
 
 const API_BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) || '/api';
+
+const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+let inMemoryCsrfToken = '';
+
+function resolveCsrfToken() {
+  return getCookie('syntax_csrf_token') || inMemoryCsrfToken || '';
+}
 
 const parsedClientTtl =
   typeof import.meta !== 'undefined' && import.meta.env
@@ -17,14 +24,20 @@ export const authHeader = (token) => {
 };
 
 async function request(endpoint, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const csrfToken = STATE_CHANGING_METHODS.has(method) ? resolveCsrfToken() : '';
+
   const headers = {
     'Content-Type': 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
+    ...(csrfToken ? { 'X-CSRF-Token': sanitizeHeaderToken(csrfToken) } : {}),
     ...(options.headers || {}),
   };
 
   const config = {
+    credentials: 'include',
     ...options,
+    method,
     headers,
   };
 
@@ -222,12 +235,15 @@ export const submitContact = async (formData) => {
   return res;
 };
 
-// Admin authentication & management endpoints (NEVER cached)
+// Admin authentication & management endpoints (NEVER cached; HttpOnly cookie backed)
 export const loginAdmin = async (password) => {
   const res = await request('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ password }),
   });
+  if (res.data?.csrfToken) {
+    inMemoryCsrfToken = res.data.csrfToken;
+  }
   return res.data;
 };
 
@@ -235,7 +251,98 @@ export const verifyAdminToken = async (token) => {
   const res = await request('/auth/verify', {
     headers: { ...authHeader(token) },
   });
+  if (res.data?.csrfToken) {
+    inMemoryCsrfToken = res.data.csrfToken;
+  }
   return res.data;
+};
+
+export const getMfaStatusApi = async (token) => {
+  const res = await request('/auth/mfa/status', {
+    headers: { ...authHeader(token) },
+  });
+  return res.data;
+};
+
+export const startMfaEnrollmentApi = async (setupToken = '', token = '') => {
+  const res = await request('/auth/mfa/enroll/start', {
+    method: 'POST',
+    headers: { ...authHeader(token) },
+    body: JSON.stringify(setupToken ? { setupToken } : {}),
+  });
+  return res.data;
+};
+
+export const confirmMfaEnrollmentApi = async ({ setupToken = '', code }, token = '') => {
+  const res = await request('/auth/mfa/enroll/confirm', {
+    method: 'POST',
+    headers: { ...authHeader(token) },
+    body: JSON.stringify({ ...(setupToken ? { setupToken } : {}), code }),
+  });
+  if (res.data?.csrfToken) {
+    inMemoryCsrfToken = res.data.csrfToken;
+  }
+  return res.data;
+};
+
+export const verifyMfaChallengeApi = async ({ challengeToken, code, recoveryCode }) => {
+  const res = await request('/auth/mfa/verify', {
+    method: 'POST',
+    body: JSON.stringify({ challengeToken, ...(code ? { code } : {}), ...(recoveryCode ? { recoveryCode } : {}) }),
+  });
+  if (res.data?.csrfToken) {
+    inMemoryCsrfToken = res.data.csrfToken;
+  }
+  return res.data;
+};
+
+export const verifyStepUpApi = async ({ code, recoveryCode }, token = '') => {
+  const res = await request('/auth/mfa/step-up', {
+    method: 'POST',
+    headers: { ...authHeader(token) },
+    body: JSON.stringify({ ...(code ? { code } : {}), ...(recoveryCode ? { recoveryCode } : {}) }),
+  });
+  if (res.data?.csrfToken) {
+    inMemoryCsrfToken = res.data.csrfToken;
+  }
+  return res.data;
+};
+
+export const regenerateRecoveryCodesApi = async (stepUpCode = '', token = '') => {
+  const res = await request('/auth/mfa/recovery-codes/regenerate', {
+    method: 'POST',
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
+    body: JSON.stringify({}),
+  });
+  return res.data;
+};
+
+export const resetAdminMfaApi = async (stepUpCode = '', token = '') => {
+  const res = await request('/auth/mfa/reset', {
+    method: 'POST',
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
+    body: JSON.stringify({}),
+  });
+  inMemoryCsrfToken = '';
+  invalidateApiCache();
+  return res.data;
+};
+
+export const logoutAdmin = async () => {
+  try {
+    await request('/auth/logout', {
+      method: 'POST',
+    });
+  } finally {
+    inMemoryCsrfToken = '';
+    invalidateApiCache();
+  }
 };
 
 export const getInquiries = async (token) => {
@@ -254,18 +361,24 @@ export const updateInquiry = async (id, payload, token) => {
   return res.data;
 };
 
-export const deleteInquiry = async (id, token) => {
+export const deleteInquiry = async (id, token, stepUpCode = '') => {
   const res = await request(`/contact/${id}`, {
     method: 'DELETE',
-    headers: { ...authHeader(token) },
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
   });
   return res.data;
 };
 
-export const sendInquiryInvoiceApi = async (id, payload, token) => {
+export const sendInquiryInvoiceApi = async (id, payload, token, stepUpCode = '') => {
   const res = await request(`/contact/${id}/send-invoice`, {
     method: 'POST',
-    headers: { ...authHeader(token) },
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
     body: JSON.stringify(payload || {}),
   });
   return res;
@@ -299,10 +412,13 @@ export const updateProjectApi = async (id, payload, token) => {
   return res.data;
 };
 
-export const deleteProjectApi = async (id, token) => {
+export const deleteProjectApi = async (id, token, stepUpCode = '') => {
   const res = await request(`/projects/${id}`, {
     method: 'DELETE',
-    headers: { ...authHeader(token) },
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
   });
   invalidateProjectsCache();
   return res.data;
@@ -338,10 +454,13 @@ export const updateServiceApi = async (id, payload, token) => {
   return res.data;
 };
 
-export const deleteServiceApi = async (id, token) => {
+export const deleteServiceApi = async (id, token, stepUpCode = '') => {
   const res = await request(`/services/${id}`, {
     method: 'DELETE',
-    headers: { ...authHeader(token) },
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
   });
   invalidateApiCache('services:');
   return res.data;
@@ -362,10 +481,13 @@ export const getSettings = async (options = {}) => {
   return cachedGet('settings:general', '/settings', options);
 };
 
-export const updateSettingsApi = async (payload, token) => {
+export const updateSettingsApi = async (payload, token, stepUpCode = '') => {
   const res = await request('/settings', {
     method: 'PUT',
-    headers: { ...authHeader(token) },
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
     body: JSON.stringify(payload),
   });
   invalidateApiCache('settings:');
@@ -383,10 +505,13 @@ export const createTeamMemberApi = async (payload, token) => {
   return res.data;
 };
 
-export const deleteTeamMemberApi = async (id, token) => {
+export const deleteTeamMemberApi = async (id, token, stepUpCode = '') => {
   const res = await request(`/team/${id}`, {
     method: 'DELETE',
-    headers: { ...authHeader(token) },
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
   });
   invalidateApiCache('team:');
   return res.data;
@@ -413,10 +538,13 @@ export const updateTestimonialApi = async (id, payload, token) => {
   return res.data;
 };
 
-export const deleteTestimonialApi = async (id, token) => {
+export const deleteTestimonialApi = async (id, token, stepUpCode = '') => {
   const res = await request(`/testimonials/${id}`, {
     method: 'DELETE',
-    headers: { ...authHeader(token) },
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
   });
   invalidateApiCache('testimonials:');
   return res.data;
@@ -481,10 +609,13 @@ export const updateBlogPostApi = async (id, payload, token) => {
   return res.data;
 };
 
-export const deleteBlogPostApi = async (id, token) => {
+export const deleteBlogPostApi = async (id, token, stepUpCode = '') => {
   const res = await request(`/blog/${id}`, {
     method: 'DELETE',
-    headers: { ...authHeader(token) },
+    headers: {
+      ...authHeader(token),
+      ...(stepUpCode ? { 'X-MFA-Step-Up': stepUpCode } : {}),
+    },
   });
   invalidateApiCache('blog:');
   return res.data;

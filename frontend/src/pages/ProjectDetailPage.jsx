@@ -22,6 +22,8 @@ import { getProjectBySlug, getProjects, getSettings } from '../api/client';
 import { SafeExternalLink, safeWindowOpen } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { optimizeImageUrl } from '../utils/seoHelpers';
+import { CaseStudyDetailSkeleton } from '../components/SkeletonLoader';
+import { Reveal, SpotlightCard } from '../components/MotionPrimitives';
 
 export default function ProjectDetailPage() {
   const { slug } = useParams();
@@ -54,15 +56,14 @@ export default function ProjectDetailPage() {
       }
     }
     loadData();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }, [slug]);
 
   if (loading) {
-    return (
-      <div className="pt-[116px] sm:pt-32 pb-28 max-w-4xl mx-auto px-5 sm:px-8 text-center font-mono text-sm text-muted">
-        <span className="text-amber">⏳</span> loading_case_study({slug})...
-      </div>
-    );
+    return <CaseStudyDetailSkeleton />;
   }
 
   if (error || !project) {
@@ -193,7 +194,8 @@ export default function ProjectDetailPage() {
               </div>
 
               {/* Clickable Project Cover Banner */}
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   if (hasLiveDeploy) {
                     safeWindowOpen(project.liveUrl);
@@ -201,7 +203,8 @@ export default function ProjectDetailPage() {
                     navigate(unavailableUrl);
                   }
                 }}
-                className="relative h-64 sm:h-96 w-full rounded-2xl overflow-hidden border border-border bg-surface2 cursor-pointer group shadow-2xl"
+                aria-label={hasLiveDeploy ? `Launch ${project.title} live demo` : `${project.title} deployment details`}
+                className="relative h-64 sm:h-96 w-full rounded-2xl overflow-hidden border border-border bg-surface2 cursor-pointer group shadow-2xl block text-left"
                 title={hasLiveDeploy ? `Click to launch ${project.title} live demo` : `${project.title} — Deployment Unavailable (Click for 404 details)`}
               >
                 <img
@@ -210,11 +213,12 @@ export default function ProjectDetailPage() {
                   width={1200}
                   height={630}
                   decoding="async"
+                  {...{ fetchpriority: 'high' }}
                   onError={(e) => {
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80';
                   }}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-ink/40 group-hover:bg-ink/20 transition-all flex items-center justify-center">
                   <div className="px-5 py-2.5 rounded-xl bg-ink/90 border border-amber/70 text-amber font-mono text-xs font-semibold flex items-center gap-2 shadow-2xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity">
@@ -244,7 +248,7 @@ export default function ProjectDetailPage() {
                     </>
                   )}
                 </div>
-              </div>
+              </button>
             </div>
           );
         })()}
@@ -317,30 +321,34 @@ export default function ProjectDetailPage() {
           <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Problem */}
             {project.problem && (
-              <div className="p-6 sm:p-7 rounded-xl border border-red/30 bg-surface">
-                <div className="flex items-center gap-2 text-xs font-mono text-red mb-3">
-                  <AlertTriangle size={15} />
-                  <span>THE CHALLENGE</span>
-                </div>
-                <h3 className="font-display text-lg font-bold text-text mb-2">The Problem</h3>
-                <p className="text-sm text-muted leading-relaxed">
-                  {project.problem}
-                </p>
-              </div>
+              <Reveal>
+                <SpotlightCard accent="amber" className="p-6 sm:p-7 rounded-xl studio-card border-red/30 h-full">
+                  <div className="flex items-center gap-2 text-xs font-mono text-red mb-3">
+                    <AlertTriangle size={15} strokeWidth={1.75} aria-hidden="true" />
+                    <span>THE CHALLENGE</span>
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-text mb-2">The Problem</h3>
+                  <p className="text-sm text-muted leading-relaxed">
+                    {project.problem}
+                  </p>
+                </SpotlightCard>
+              </Reveal>
             )}
 
             {/* Solution */}
             {project.solution && (
-              <div className="p-6 sm:p-7 rounded-xl border border-green/30 bg-surface">
-                <div className="flex items-center gap-2 text-xs font-mono text-green mb-3">
-                  <Lightbulb size={15} />
-                  <span>OUR ARCHITECTURE</span>
-                </div>
-                <h3 className="font-display text-lg font-bold text-text mb-2">The Solution</h3>
-                <p className="text-sm text-muted leading-relaxed">
-                  {project.solution}
-                </p>
-              </div>
+              <Reveal delayMs={80}>
+                <SpotlightCard accent="cyan" className="p-6 sm:p-7 rounded-xl studio-card border-green/30 h-full">
+                  <div className="flex items-center gap-2 text-xs font-mono text-green mb-3">
+                    <Lightbulb size={15} strokeWidth={1.75} aria-hidden="true" />
+                    <span>OUR ARCHITECTURE</span>
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-text mb-2">The Solution</h3>
+                  <p className="text-sm text-muted leading-relaxed">
+                    {project.solution}
+                  </p>
+                </SpotlightCard>
+              </Reveal>
             )}
           </section>
         )}
@@ -563,12 +571,33 @@ export default function ProjectDetailPage() {
       {/* Lightbox Modal for Gallery */}
       {lightboxImage && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Project screenshot lightbox"
           onClick={() => setLightboxImage(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setLightboxImage(null);
+          }}
+          tabIndex={-1}
+          style={{ overscrollBehavior: 'contain' }}
           className="fixed inset-0 z-[100] bg-ink/90 backdrop-blur-sm flex items-center justify-center p-4"
         >
+          <button
+            type="button"
+            onClick={() => setLightboxImage(null)}
+            autoFocus
+            aria-label="Close screenshot preview"
+            className="absolute top-5 right-5 px-3 py-1.5 rounded-lg bg-surface2 border border-border text-xs font-mono text-text hover:border-amber transition-colors btn-micro"
+          >
+            close [esc]
+          </button>
           <img
-            src={lightboxImage}
+            src={optimizeImageUrl(lightboxImage, { width: 1400, quality: 88 })}
             alt="Project screenshot preview"
+            width={1200}
+            height={750}
+            decoding="async"
+            onClick={(e) => e.stopPropagation()}
             className="max-w-5xl max-h-[85vh] w-auto h-auto rounded-xl border border-border shadow-2xl object-contain"
           />
         </div>

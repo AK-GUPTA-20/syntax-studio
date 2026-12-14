@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { getBlogPosts } from '../api/client';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { Reveal, SpotlightCard } from '../components/MotionPrimitives';
 
 export default function BlogPage() {
   const [posts, setPosts] = useState([]);
@@ -97,17 +98,61 @@ export default function BlogPage() {
       </div>
 
       {/* Page Header */}
-      <div className="max-w-4xl mb-12">
+      <div className="max-w-4xl mb-10">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan/30 bg-cyan/5 text-xs font-mono mb-4 text-cyan backdrop-blur-sm">
-          <BookOpen size={13} className="text-cyan animate-pulse" />
-          <span>// Engineering Dispatches & Case Studies</span>
+          <BookOpen size={13} strokeWidth={1.75} aria-hidden="true" className="text-cyan motion-safe:animate-pulse" />
+          <span>// Engineering Dispatches &amp; Architecture Notes</span>
         </div>
         <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-text leading-[1.1]">
-          Architectural Insights & <span className="gradient-text-cyan">Technical Notes</span>
+          Architectural Insights &amp; <span className="gradient-text-cyan">Technical Notes</span>
         </h1>
-        <p className="mt-4 text-base sm:text-lg text-muted max-w-2xl leading-relaxed">
-          Deep-dives into scalable database schemas, high-throughput REST APIs, resilient state management, and modern digital engineering authored by Syntax Studio co-founders.
+        <p className="mt-4 text-base sm:text-lg text-muted max-w-3xl leading-relaxed">
+          Deep-dives into scalable database indexing, compound query planning, high-throughput Node.js REST APIs, and production security engineering authored directly by Syntax Studio founders{' '}
+          <Link to="/team/akshat-gupta" className="text-cyan hover:underline">Akshat Gupta</Link> and{' '}
+          <Link to="/team/vasu-singhal" className="text-amber hover:underline">Vasu Singhal</Link>.
         </p>
+        <p className="mt-3 text-sm text-muted/90 max-w-3xl leading-relaxed">
+          Each published dispatch documents architectural trade-offs and database patterns applied across our client engagements—spanning React and Next.js storefronts, Express microservices, Cloud Firestore optimization, and PostgreSQL schema design. Looking for live implementations? Explore our{' '}
+          <Link to="/projects" className="text-cyan hover:underline">production case studies</Link> or review our{' '}
+          <Link to="/services" className="text-cyan hover:underline">engineering services</Link>.
+        </p>
+      </div>
+
+      {/* Editorial Focus Pillars */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+        <Reveal delayMs={0}>
+          <SpotlightCard accent="cyan" className="p-4 rounded-xl studio-card h-full">
+            <div className="flex items-center gap-2 text-xs font-mono text-cyan mb-1.5">
+              <Code2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Database &amp; Indexing</span>
+            </div>
+            <p className="text-xs text-muted leading-relaxed">
+              B-Tree traversal, compound index key order (Equality–Sort–Range), cursor pagination, and query plan verification.
+            </p>
+          </SpotlightCard>
+        </Reveal>
+        <Reveal delayMs={70}>
+          <SpotlightCard accent="amber" className="p-4 rounded-xl studio-card h-full">
+            <div className="flex items-center gap-2 text-xs font-mono text-amber mb-1.5">
+              <Cpu size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>API Scalability &amp; Caching</span>
+            </div>
+            <p className="text-xs text-muted leading-relaxed">
+              Short-TTL read-through caching, conditional ETag responses, bounded queries, and route-aware rate limiting.
+            </p>
+          </SpotlightCard>
+        </Reveal>
+        <Reveal delayMs={140}>
+          <SpotlightCard accent="cyan" className="p-4 rounded-xl studio-card h-full">
+            <div className="flex items-center gap-2 text-xs font-mono text-green mb-1.5">
+              <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Defense-in-Depth Security</span>
+            </div>
+            <p className="text-xs text-muted leading-relaxed">
+              Strict CSP headers, HttpOnly SameSite session controls, CSRF verification, and Zod schema validation.
+            </p>
+          </SpotlightCard>
+        </Reveal>
       </div>
 
       {/* Filter and Search Bar */}
@@ -168,84 +213,93 @@ export default function BlogPage() {
         </div>
       ) : filteredPosts.length === 0 ? (
         <div className="text-center py-20 border border-border/60 rounded-2xl bg-surface/50">
-          <Terminal size={36} className="mx-auto text-muted mb-3 opacity-60" />
-          <h3 className="font-display text-lg font-semibold text-text">No articles found</h3>
+          <Terminal size={36} strokeWidth={1.75} aria-hidden="true" className="mx-auto text-muted mb-3 opacity-60" />
+          <h2 className="font-display text-lg font-semibold text-text">No articles found</h2>
           <p className="text-xs font-mono text-muted mt-1">
             Try adjusting your search query or clear the selected tag filter.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {filteredPosts.map((post) => (
-            <article
-              key={post.id || post.slug}
-              className="group rounded-2xl border border-border/80 bg-surface/80 hover:border-cyan/50 hover:bg-surface2/50 transition-all duration-300 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden shadow-lg hover:shadow-glow-cyan/15"
-            >
-              <div className="space-y-4">
-                {/* Meta details */}
-                <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted">
-                  {post.author && (
-                    <span className="flex items-center gap-1.5 text-cyan">
-                      <User size={13} />
-                      <span>{post.author}</span>
-                    </span>
-                  )}
-                  {post.readTime && (
-                    <span className="flex items-center gap-1">
-                      <Clock size={13} />
-                      <span>{post.readTime}</span>
-                    </span>
-                  )}
-                  {post.createdAt && (
-                    <span className="flex items-center gap-1">
-                      <Calendar size={13} />
-                      <span>{new Date(post.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                    </span>
+          {filteredPosts.map((post, idx) => {
+            const words = post.content ? String(post.content).trim().split(/\s+/).filter(Boolean).length : 0;
+            return (
+              <Reveal key={post.id || post.slug} delayMs={(idx % 2) * 80}>
+                <article
+                  className="group rounded-2xl studio-card hover:border-cyan/50 transition-colors duration-300 p-6 sm:p-8 flex flex-col justify-between relative shadow-lg hover-lift h-full"
+                >
+                <div className="space-y-4">
+                  {/* Meta details */}
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted">
+                    {post.author && (
+                      <span className="flex items-center gap-1.5 text-cyan">
+                        <User size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{post.author}</span>
+                      </span>
+                    )}
+                    {post.readTime && (
+                      <span className="flex items-center gap-1">
+                        <Clock size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{post.readTime}</span>
+                      </span>
+                    )}
+                    {post.createdAt && (
+                      <span className="flex items-center gap-1">
+                        <Calendar size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>{new Date(post.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                      </span>
+                    )}
+                    {words > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-surface2 border border-border/60 text-[10px]">
+                        {words} words
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Title */}
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-text group-hover:text-cyan transition-colors leading-tight">
+                    <Link
+                      to={`/blog/${post.slug}`}
+                      className="block w-full focus:outline-none focus:underline"
+                    >
+                      {post.title}
+                    </Link>
+                  </h2>
+
+                  {/* Excerpt */}
+                  <p className="text-sm text-muted leading-relaxed">
+                    {post.excerpt || (post.content ? post.content.slice(0, 220) : '')}
+                  </p>
+
+                  {/* Tags */}
+                  {Array.isArray(post.tags) && post.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-2">
+                      {post.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface3 border border-border/70 text-muted"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
 
-                {/* Title */}
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-text group-hover:text-cyan transition-colors leading-tight">
+                {/* Read Action CTA */}
+                <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-between">
                   <Link
                     to={`/blog/${post.slug}`}
-                    className="block w-full focus:outline-none focus:underline"
+                    className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-cyan hover:text-cyan/80 transition-colors"
                   >
-                    {post.title}
+                    <span>Read full article</span>
+                    <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
                   </Link>
-                </h2>
-
-                {/* Excerpt */}
-                <p className="text-sm text-muted line-clamp-3 leading-relaxed">
-                  {post.excerpt || (post.content ? post.content.slice(0, 180) + '...' : '')}
-                </p>
-
-                {/* Tags */}
-                {Array.isArray(post.tags) && post.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-2">
-                    {post.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface3 border border-border/70 text-muted"
-                      >
-                        #{tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Read Action CTA */}
-              <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-between">
-                <Link
-                  to={`/blog/${post.slug}`}
-                  className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-cyan hover:text-cyan/80 transition-colors"
-                >
-                  <span>read_article()</span>
-                  <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-                </Link>
-              </div>
-            </article>
-          ))}
+                </div>
+                </article>
+              </Reveal>
+            );
+          })}
         </div>
       )}
     </div>

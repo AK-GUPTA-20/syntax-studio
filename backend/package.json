@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "node --test tests/*.test.js",
+    "test:rules": "firebase emulators:exec --only firestore \"node --test tests/firestoreRules.test.js\"",
     "generate:sitemap": "node scripts/generateSitemap.js",
     "build": "echo 'Backend ready'"
   },
@@ -24,9 +25,15 @@
     "imagekit": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.10.0",
-    "resend": "^6.31.0"
+    "otpauth": "^9.6.0",
+    "qrcode": "^1.5.4",
+    "rate-limit-redis": "^4.3.1",
+    "redis": "^6.4.0",
+    "resend": "^6.31.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "nodemon": "^3.1.4"
   }
 }

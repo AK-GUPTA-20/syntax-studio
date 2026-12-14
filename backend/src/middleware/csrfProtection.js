@@ -1,16 +1,27 @@
+import crypto from 'crypto';
 import { isOriginAllowed } from '../config/corsOrigins.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
+import { getAdminTokenFromCookies, getCsrfTokenFromCookies } from '../utils/cookieSession.js';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function safeCompareTokens(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 /**
  * CSRF Protection Middleware
  * 
  * Protects state-changing API endpoints by:
  * 1. Validating request Origin and Referer against the trusted origins whitelist.
- * 2. Requiring an anti-CSRF custom request header (X-Requested-With, Authorization, or X-CSRF-Token)
- *    which cannot be sent via standard HTML form cross-site requests or <img/script/form> tags.
+ * 2. Requiring an anti-CSRF custom request header (X-CSRF-Token, X-Requested-With, Authorization, or JSON Content-Type).
+ * 3. Enforcing double-submit CSRF token equality (X-CSRF-Token header === syntax_csrf_token cookie)
+ *    for all cookie-authenticated admin mutations.
  */
 export function csrfProtection(req, res, next) {
   // Safe idempotent methods do not need CSRF verification
@@ -47,11 +58,29 @@ export function csrfProtection(req, res, next) {
         return ApiResponse.error(res, 'CSRF verification failed: Untrusted Referer.', null, 403);
       }
     } catch {
-      // Ignore invalid URL parsing on referer
+      return ApiResponse.error(res, 'CSRF verification failed: Malformed Referer.', null, 403);
     }
   }
 
-  // 2. Custom header requirement for API calls
+  // 3. Double-submit CSRF token enforcement for cookie-authenticated sessions
+  const hasSessionCookie = Boolean(getAdminTokenFromCookies(req));
+  if (hasSessionCookie && !req.headers.authorization) {
+    const csrfCookie = getCsrfTokenFromCookies(req);
+    const csrfHeader = req.headers['x-csrf-token'];
+    if (!safeCompareTokens(csrfCookie, typeof csrfHeader === 'string' ? csrfHeader.trim() : '')) {
+      logAuditEvent({
+        eventType: AuditEventType.CSRF_VIOLATION,
+        actor: req.ip,
+        ip: req.ip,
+        userAgent: req.headers['user-agent'],
+        status: 'BLOCKED',
+        details: { reason: 'Invalid or missing double-submit X-CSRF-Token', path: req.originalUrl }
+      });
+      return ApiResponse.error(res, 'CSRF verification failed: Invalid or missing CSRF token.', null, 403);
+    }
+  }
+
+  // 4. Custom header requirement for unauthenticated API calls
   // Browsers forbid standard cross-site form submissions from setting custom headers
   const hasCustomHeader = Boolean(
     req.headers['x-requested-with'] ||

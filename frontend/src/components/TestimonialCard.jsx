@@ -13,23 +13,23 @@ export default function TestimonialCard({ testimonial }) {
   } = testimonial;
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-6 sm:p-7 flex flex-col justify-between hover-lift relative overflow-hidden group shadow-lg">
+    <div className="rounded-2xl studio-card p-6 sm:p-7 flex flex-col justify-between hover-lift relative overflow-hidden group shadow-lg">
       {/* Decorative background watermark */}
       <div className="absolute -top-3 -right-3 text-surface2/50 group-hover:text-amber/10 transition-colors pointer-events-none">
-        <Quote size={80} />
+        <Quote size={80} strokeWidth={1.5} aria-hidden="true" />
       </div>
 
       <div className="relative z-10">
         {/* Rating and Verification Status */}
         <div className="flex items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-1 text-amber">
+          <div className="flex items-center gap-1 text-amber" aria-label={`${rating} out of 5 stars`}>
             {[...Array(rating)].map((_, i) => (
-              <Star key={i} size={13} fill="#E8A33D" stroke="#E8A33D" />
+              <Star key={i} size={13} strokeWidth={1.75} fill="#E8A33D" stroke="#E8A33D" aria-hidden="true" />
             ))}
           </div>
           {verified && (
             <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-green/10 border border-green/30 text-green flex items-center gap-1 shadow-sm">
-              <ShieldCheck size={11} />
+              <ShieldCheck size={11} strokeWidth={1.75} aria-hidden="true" />
               <span>Verified Client</span>
             </span>
           )}

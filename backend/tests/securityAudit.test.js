@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { requireAdmin, resolveAdminUser } from '../src/middleware/authMiddleware.js';
+import { requireAdmin, requireRole, resolveAdminUser } from '../src/middleware/authMiddleware.js';
+import { csrfProtection } from '../src/middleware/csrfProtection.js';
+import {
+  setAdminSessionCookies,
+  clearAdminSessionCookies,
+  ADMIN_HOST_SESSION_COOKIE,
+  CSRF_COOKIE_NAME,
+} from '../src/utils/cookieSession.js';
+import { validateZod, zodVerificationOtpSchema, zodIdParamSchema } from '../src/validators/zodMiddleware.js';
+import { generateVerificationProof, checkEmailVerification } from '../src/services/verificationService.js';
+import { generateConfirmationEmailHtml, generateInvoiceEmailHtml } from '../src/services/emailService.js';
 import { generateAdminJwt } from '../src/utils/jwtSecurity.js';
 import {
   createBlogPost,
@@ -160,4 +170,186 @@ test('Blog endpoints hide unpublished drafts from public callers but allow authe
       () => {}
     );
   }
+});
+
+test('HttpOnly SameSite=Strict cookie sessions and RBAC requireRole work together', async () => {
+  const adminToken = generateAdminJwt({ uid: 'admin_cookie_test', email: 'admin@syntaxstudio.dev' });
+  const recordedCookies = [];
+  const recordedHeaders = {};
+  const res = {
+    cookie(name, val, opts) {
+      recordedCookies.push({ name, val, opts });
+    },
+    setHeader(k, v) {
+      recordedHeaders[k.toLowerCase()] = v;
+    },
+  };
+
+  const csrfToken = setAdminSessionCookies({ headers: { 'x-forwarded-proto': 'https' } }, res, adminToken);
+  assert.match(csrfToken, /^[a-f0-9]{64}$/);
+  const sessionCookie = recordedCookies.find((c) => c.name === ADMIN_HOST_SESSION_COOKIE);
+  assert.ok(sessionCookie);
+  assert.equal(sessionCookie.opts.httpOnly, true);
+  assert.equal(sessionCookie.opts.secure, true);
+  assert.equal(sessionCookie.opts.sameSite, 'strict');
+  assert.equal(sessionCookie.opts.path, '/');
+
+  // Verify requireAdmin + requireRole accept cookie auth without Bearer header
+  const req = {
+    headers: {
+      cookie: `${ADMIN_HOST_SESSION_COOKIE}=${adminToken}; ${CSRF_COOKIE_NAME}=${csrfToken}`,
+    },
+    ip: '127.0.0.1',
+    originalUrl: '/api/contact',
+  };
+  const authRes = mockRes();
+  let authNext = false;
+  await requireAdmin(req, authRes, () => {
+    authNext = true;
+  });
+  assert.equal(authNext, true);
+  assert.equal(req.adminUser.role, 'admin');
+
+  let rbacAllowed = false;
+  requireRole('admin')(req, mockRes(), () => {
+    rbacAllowed = true;
+  });
+  assert.equal(rbacAllowed, true);
+
+  // Wrong RBAC role must fail with 403
+  const deniedRes = mockRes();
+  let rbacDeniedNext = false;
+  requireRole('superadmin')(req, deniedRes, () => {
+    rbacDeniedNext = true;
+  });
+  assert.equal(rbacDeniedNext, false);
+  assert.equal(deniedRes.statusCode, 403);
+
+  // Logout clears cookies and issues Clear-Site-Data header
+  const logoutCookies = [];
+  const logoutHeaders = {};
+  clearAdminSessionCookies(
+    { headers: { 'x-forwarded-proto': 'https' } },
+    {
+      cookie(name, val, opts) {
+        logoutCookies.push({ name, val, opts });
+      },
+      setHeader(k, v) {
+        logoutHeaders[k.toLowerCase()] = v;
+      },
+    }
+  );
+  assert.equal(logoutHeaders['clear-site-data'], '"cookies", "storage"');
+  assert.ok(logoutCookies.some((c) => c.name === ADMIN_HOST_SESSION_COOKIE && c.opts.maxAge === 0));
+});
+
+test('CSRF double-submit enforces matching X-CSRF-Token header for cookie-authenticated mutations', () => {
+  const adminToken = generateAdminJwt({ uid: 'csrf_test', email: 'admin@syntaxstudio.dev' });
+  const csrfToken = 'a'.repeat(64);
+
+  // Mismatched CSRF header on cookie session -> 403 BLOCKED
+  const badReq = {
+    method: 'POST',
+    originalUrl: '/api/projects',
+    ip: '127.0.0.1',
+    headers: {
+      origin: 'https://syntax-studio-sigma.vercel.app',
+      cookie: `${ADMIN_HOST_SESSION_COOKIE}=${adminToken}; ${CSRF_COOKIE_NAME}=${csrfToken}`,
+      'content-type': 'application/json',
+      'x-csrf-token': 'b'.repeat(64),
+    },
+  };
+  const badRes = mockRes();
+  let badNext = false;
+  csrfProtection(badReq, badRes, () => {
+    badNext = true;
+  });
+  assert.equal(badNext, false);
+  assert.equal(badRes.statusCode, 403);
+
+  // Matching X-CSRF-Token header -> allowed
+  const goodReq = {
+    ...badReq,
+    headers: {
+      ...badReq.headers,
+      'x-csrf-token': csrfToken,
+    },
+  };
+  let goodNext = false;
+  csrfProtection(goodReq, mockRes(), () => {
+    goodNext = true;
+  });
+  assert.equal(goodNext, true);
+});
+
+test('Zod validation middleware rejects malformed verification OTPs and invalid resource IDs', () => {
+  const middleware = validateZod({ params: zodIdParamSchema, body: zodVerificationOtpSchema });
+  const invalidRes = mockRes();
+  let called = false;
+  middleware(
+    {
+      params: { id: '../etc/passwd' },
+      body: { email: 'not-an-email', otp: '12ab' },
+    },
+    invalidRes,
+    () => {
+      called = true;
+    }
+  );
+  assert.equal(called, false);
+  assert.equal(invalidRes.statusCode, 400);
+
+  let validCalled = false;
+  const validReq = {
+    params: { id: 'inquiry_12345' },
+    body: { email: 'client@example.com', otp: '123456' },
+  };
+  middleware(validReq, mockRes(), () => {
+    validCalled = true;
+  });
+  assert.equal(validCalled, true);
+});
+
+test('checkEmailVerification prevents unauthenticated email enumeration without valid HMAC proof', async () => {
+  const victimEmail = 'founder@enterprise.io';
+  const proof = generateVerificationProof(victimEmail);
+
+  // Without proof -> strictly rejected even if record was previously verified
+  const noProof = await checkEmailVerification(victimEmail, '');
+  assert.equal(noProof, false);
+
+  // Malformed length / tampered proof -> safely returns false (no timingSafeEqual throw)
+  const badProof = await checkEmailVerification(victimEmail, 'invalid.short');
+  assert.equal(badProof, false);
+
+  // Wrong email bound to proof -> rejected
+  const crossEmail = await checkEmailVerification('attacker@evil.io', proof);
+  assert.equal(crossEmail, false);
+
+  // Valid matching email + HMAC proof -> accepted
+  const validProof = await checkEmailVerification(victimEmail, proof);
+  assert.equal(validProof, true);
+});
+
+test('Email HTML templates escape user-controlled fields and block dangerous href schemes', () => {
+  const confirmHtml = generateConfirmationEmailHtml({
+    name: '<script>alert(1)</script>',
+    projectType: '<img src=x onerror=alert(2)>',
+    budget: '₹10,000',
+    timeline: '2 Weeks',
+    inquiryId: 'inq_1',
+  });
+  assert.equal(confirmHtml.includes('<script>alert(1)</script>'), false);
+  assert.equal(confirmHtml.includes('&lt;script&gt;alert(1)&lt;&#x2F;script&gt;'), true);
+
+  const invoiceHtml = generateInvoiceEmailHtml({
+    name: '<b>Client</b>',
+    projectType: 'Web App',
+    quotedAmount: 50000,
+    advanceAmount: 20000,
+    paymentLink: 'javascript:alert(1)',
+    invoiceNotes: '<svg onload=alert(3)>',
+  });
+  assert.equal(invoiceHtml.includes('javascript:alert(1)'), false);
+  assert.equal(invoiceHtml.includes('<svg onload=alert(3)>'), false);
 });

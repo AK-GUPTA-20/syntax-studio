@@ -17,7 +17,8 @@ import {
   Copy,
   ChevronRight,
   MapPin,
-  Sparkles
+  Sparkles,
+  Clock
 } from 'lucide-react';
 import { getTeamMemberBySlug, getProjects } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
@@ -64,7 +65,10 @@ export default function MemberPortfolioPage() {
       }
     }
     loadMember();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }, [slug]);
 
   // Typewriter ticker
@@ -105,8 +109,9 @@ export default function MemberPortfolioPage() {
 
   if (loading) {
     return (
-      <div className="pt-[116px] sm:pt-32 pb-28 max-w-4xl mx-auto px-5 sm:px-8 text-center font-mono text-sm text-muted">
-        <span className="text-amber">⏳</span> loading_portfolio({slug})...
+      <div className="pt-[116px] sm:pt-32 pb-28 max-w-4xl mx-auto px-5 sm:px-8 flex items-center justify-center gap-2 font-mono text-sm text-muted">
+        <Clock size={15} strokeWidth={1.75} aria-hidden="true" className="text-amber motion-safe:animate-spin" />
+        <span>loading_portfolio({slug})...</span>
       </div>
     );
   }
@@ -183,6 +188,7 @@ export default function MemberPortfolioPage() {
                   width={160}
                   height={160}
                   decoding="async"
+                  {...{ fetchpriority: 'high' }}
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.target.src = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80";

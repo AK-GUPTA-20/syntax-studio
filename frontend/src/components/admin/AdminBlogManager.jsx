@@ -106,16 +106,38 @@ export default function AdminBlogManager({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!currentPost.title || !currentPost.slug || !currentPost.content) {
+    const title = currentPost.title?.trim() || '';
+    const slug = currentPost.slug?.trim() || '';
+    const content = currentPost.content?.trim() || '';
+    const excerpt = currentPost.excerpt?.trim() || '';
+
+    if (!title || !slug || !content) {
       showToast('Please fill in title, slug, and content.');
       return;
+    }
+    if (currentPost.published !== false) {
+      if (content.length < 200 || (content.length < 350 && content.endsWith('...'))) {
+        showToast('Published articles require complete technical content (at least 200 characters).');
+        return;
+      }
+      if (excerpt.length < 20) {
+        showToast('Please provide a descriptive excerpt (at least 20 characters) before publishing.');
+        return;
+      }
     }
     onSavePost(currentPost);
     setIsEditing(false);
   };
 
   const handleTogglePublished = (post) => {
-    const updated = { ...post, published: !post.published };
+    const nextPublished = !post.published;
+    const content = post.content?.trim() || '';
+    const excerpt = post.excerpt?.trim() || '';
+    if (nextPublished && (content.length < 200 || excerpt.length < 20)) {
+      showToast('Cannot publish an incomplete article: add excerpt and full content first.');
+      return;
+    }
+    const updated = { ...post, published: nextPublished };
     onSavePost(updated);
   };
 

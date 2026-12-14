@@ -48,6 +48,23 @@ export const validateBlogPostInput = [
     .trim()
     .notEmpty().withMessage('Content is required')
     .isLength({ min: 20, max: 50000 }).withMessage('Content must be between 20 and 50,000 characters'),
+  body().custom((reqBody) => {
+    const isPublished = reqBody.published !== false;
+    if (isPublished) {
+      const content = String(reqBody.content || '').trim();
+      const excerpt = String(reqBody.excerpt || '').trim();
+      if (content.length < 200) {
+        throw new Error('Published blog articles require at least 200 characters of complete content');
+      }
+      if (content.length < 350 && content.endsWith('...')) {
+        throw new Error('Published blog articles cannot end with an incomplete trailing ellipsis');
+      }
+      if (!excerpt || excerpt.length < 20) {
+        throw new Error('Published blog articles require a descriptive excerpt (at least 20 characters)');
+      }
+    }
+    return true;
+  }),
   body('author')
     .optional()
     .trim()

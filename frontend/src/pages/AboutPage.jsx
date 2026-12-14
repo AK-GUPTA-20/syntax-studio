@@ -21,6 +21,7 @@ import {
 import { getSettings, getTeam } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { Reveal, AnimatedMetric, SpotlightCard } from '../components/MotionPrimitives';
 
 const VALUE_ICONS = [Zap, Cpu, Users, ShieldCheck, Layers, GitBranch];
 
@@ -105,11 +106,13 @@ export default function AboutPage() {
             const colors = ['text-amber', 'text-cyan', 'text-green', 'text-amber'];
             const color = colors[i % colors.length];
             return (
-              <div key={i} className="p-5 rounded-2xl border border-border bg-surface/80 backdrop-blur-sm space-y-1">
-                <div className={`font-mono text-2xl sm:text-3xl font-bold ${color}`}>{st.value}</div>
-                <div className="font-display font-semibold text-text text-sm">{st.label}</div>
-                <p className="text-[11px] text-muted">Studio engineering benchmark & performance standard</p>
-              </div>
+              <Reveal key={i} delayMs={i * 70}>
+                <SpotlightCard accent={i % 2 === 0 ? 'amber' : 'cyan'} className="p-5 rounded-2xl studio-card hover-lift space-y-1 h-full">
+                  <AnimatedMetric value={st.value} className={`font-mono text-2xl sm:text-3xl font-bold block ${color}`} />
+                  <div className="font-display font-semibold text-text text-sm">{st.label}</div>
+                  <p className="text-[11px] text-muted">Studio engineering benchmark &amp; performance standard</p>
+                </SpotlightCard>
+              </Reveal>
             );
           })}
         </div>

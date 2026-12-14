@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Terminal, Github, Linkedin, Mail, Phone, ArrowUpRight, Heart, Code2 } from 'lucide-react';
+import { Terminal, Github, Linkedin, Mail, Phone, ArrowUpRight, Heart, Code2, Zap } from 'lucide-react';
 import { getSettings, getTeam } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
 
@@ -34,7 +34,7 @@ export default function Footer() {
           <div className="lg:col-span-2 space-y-4">
             <Link to="/" className="flex items-center gap-2.5 font-mono text-base">
               <div className="w-8 h-8 rounded-lg bg-surface2 border border-border flex items-center justify-center text-amber">
-                <Terminal size={17} />
+                <Terminal size={17} strokeWidth={1.75} aria-hidden="true" />
               </div>
               <span className="font-display font-bold text-xl text-text">
                 {settings?.companyName || (
@@ -46,7 +46,7 @@ export default function Footer() {
               {settings?.subtagline || 'A 2-person digital studio engineering modern, fast, full-stack websites, scalable REST APIs, and high-conversion digital experiences.'}
             </p>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-green/30 bg-green/10 text-green font-mono text-xs">
-              <span className="w-2 h-2 rounded-full bg-green animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-green motion-safe:animate-pulse" aria-hidden="true"></span>
               {settings?.heroAnnouncement || 'Available for new projects & retainers'}
             </div>
           </div>
@@ -57,7 +57,7 @@ export default function Footer() {
             <ul className="space-y-1 text-muted">
               <li><Link to="/projects" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Work &amp; Case Studies</Link></li>
               <li><Link to="/services" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Services Offered</Link></li>
-              <li><Link to="/services#estimator" className="inline-flex items-center gap-1 min-h-[26px] py-0.5 hover:text-amber transition-colors font-semibold text-text"><span>Scope Estimator</span> <span className="text-[10px] text-amber">⚡</span></Link></li>
+              <li><Link to="/services#estimator" className="inline-flex items-center gap-1.5 min-h-[26px] py-0.5 hover:text-amber transition-colors font-semibold text-text"><span>Scope Estimator</span> <Zap size={12} strokeWidth={1.75} aria-hidden="true" className="text-amber" /></Link></li>
               <li><Link to="/blog" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Tech Dispatches &amp; Blog</Link></li>
               <li><Link to="/about" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">About Our Studio</Link></li>
               <li><Link to="/team" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">The Founders</Link></li>
@@ -86,14 +86,14 @@ export default function Footer() {
                     className={`flex items-center gap-1 min-h-[26px] py-0.5 ${accentColor} hover:underline`}
                   >
                     <span>View Portfolio</span>
-                    <ArrowUpRight size={13} />
+                    <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                   {founder.contact?.github && (
                     <SafeExternalLink
                       href={founder.contact.github}
                       className="flex items-center gap-1.5 min-h-[26px] py-0.5 text-muted hover:text-text transition-colors"
                     >
-                      <Github size={13} />
+                      <Github size={13} strokeWidth={1.75} aria-hidden="true" />
                       <span className="truncate max-w-[170px]">{founder.contact.github.replace('https://', '')}</span>
                     </SafeExternalLink>
                   )}
@@ -102,7 +102,7 @@ export default function Footer() {
                       href={founder.contact.linkedin}
                       className="flex items-center gap-1.5 min-h-[26px] py-0.5 text-muted hover:text-text transition-colors"
                     >
-                      <Linkedin size={13} />
+                      <Linkedin size={13} strokeWidth={1.75} aria-hidden="true" />
                       <span>LinkedIn Profile</span>
                     </SafeExternalLink>
                   )}
@@ -111,7 +111,7 @@ export default function Footer() {
                       href={`mailto:${founder.contact.email}`}
                       className="flex items-center gap-1.5 min-h-[26px] py-0.5 text-muted hover:text-text transition-colors"
                     >
-                      <Mail size={13} />
+                      <Mail size={13} strokeWidth={1.75} aria-hidden="true" />
                       <span className="truncate max-w-[170px]">{founder.contact.email}</span>
                     </a>
                   )}
@@ -127,7 +127,7 @@ export default function Footer() {
             <span>© {currentYear} {settings?.companyName || 'Syntax Studio'}. Founded by {foundersName}.</span>
             <span className="hidden sm:inline text-border">•</span>
             <span className="inline-flex items-center gap-1.5 text-green">
-              <span className="w-1.5 h-1.5 rounded-full bg-green animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-green motion-safe:animate-pulse" aria-hidden="true" />
               <span>Systems Online</span>
             </span>
             <span className="hidden sm:inline text-border">•</span>

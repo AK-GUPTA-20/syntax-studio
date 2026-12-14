@@ -39,6 +39,7 @@ import {
 import SEO from '../components/SEO';
 import {
   loginAdmin,
+  logoutAdmin,
   verifyAdminToken,
   getInquiries,
   updateInquiry,
@@ -67,7 +68,13 @@ import {
   updateBlogPostApi,
   deleteBlogPostApi,
   getAuditLogsApi,
-  getSystemHealthApi
+  getSystemHealthApi,
+  getMfaStatusApi,
+  startMfaEnrollmentApi,
+  confirmMfaEnrollmentApi,
+  verifyMfaChallengeApi,
+  regenerateRecoveryCodesApi,
+  resetAdminMfaApi
 } from '../api/client';
 import ImageUploader from '../components/ImageUploader';
 import StudioSettingsManager from '../components/StudioSettingsManager';
@@ -78,15 +85,32 @@ import AdminAuditLogs from '../components/admin/AdminAuditLogs';
 import { sanitizeUrl, SafeExternalLink, sanitizeInput } from '../utils/security';
 
 export default function AdminDashboardPage() {
-  const [token, setToken] = useState(() => {
-    // Security: Purge persistent localStorage tokens to prevent token harvesting
-    try { localStorage.removeItem('syntax_admin_token'); } catch (e) {}
-    return sessionStorage.getItem('syntax_admin_session_token') || '';
-  });
+  // Admin JWT lives exclusively in an HttpOnly cookie (never in localStorage or sessionStorage)
+  const token = '';
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+
+  // Admin Multi-Factor Authentication (TOTP) & Step-Up state
+  const [authStep, setAuthStep] = useState('password'); // 'password' | 'mfa_challenge' | 'mfa_setup' | 'mfa_recovery_backup'
+  const [mfaChallengeToken, setMfaChallengeToken] = useState('');
+  const [mfaSetupToken, setMfaSetupToken] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [useRecoveryMode, setUseRecoveryMode] = useState(false);
+  const [recoveryCodeInput, setRecoveryCodeInput] = useState('');
+  const [mfaEnrollPayload, setMfaEnrollPayload] = useState(null);
+  const [generatedRecoveryCodes, setGeneratedRecoveryCodes] = useState([]);
+  const [mfaStatus, setMfaStatus] = useState(null);
+  const [stepUpModal, setStepUpModal] = useState({
+    isOpen: false,
+    title: 'Step-Up Verification Required',
+    description: 'Enter a fresh 6-digit authenticator code to authorize this sensitive action.',
+    code: '',
+    error: '',
+    loading: false,
+    onSubmitCode: null,
+  });
 
   // Security: Brute-force protection lockout timer
   const [lockoutTimer, setLockoutTimer] = useState(() => {
@@ -203,24 +227,29 @@ export default function AdminDashboardPage() {
     };
   }, [isAuthenticated]);
 
-  // Verify stored token on mount
+  // Verify HttpOnly cookie session on mount & clean up any legacy web storage tokens
   useEffect(() => {
+    try {
+      sessionStorage.removeItem('syntax_admin_session_token');
+      localStorage.removeItem('syntax_admin_token');
+    } catch (e) {}
+
+    let cancelled = false;
     async function verify() {
-      if (!token) return;
       try {
-        await verifyAdminToken(token);
-        setIsAuthenticated(true);
-      } catch (err) {
-        try {
-          sessionStorage.removeItem('syntax_admin_session_token');
-          localStorage.removeItem('syntax_admin_token');
-        } catch (e) {}
-        setToken('');
-        setIsAuthenticated(false);
+        const res = await verifyAdminToken();
+        if (!cancelled && res?.authenticated) {
+          setIsAuthenticated(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setIsAuthenticated(false);
+        }
       }
     }
     verify();
-  }, [token]);
+    return () => { cancelled = true; };
+  }, []);
 
   // Load dashboard data when authenticated
   useEffect(() => {
@@ -231,7 +260,7 @@ export default function AdminDashboardPage() {
   async function loadAllData() {
     setLoadingData(true);
     try {
-      const [inqData, projData, servData, teamData, testData, settData, blogData, auditData, healthRes] = await Promise.allSettled([
+      const [inqData, projData, servData, teamData, testData, settData, blogData, auditData, healthRes, mfaRes] = await Promise.allSettled([
         getInquiries(token),
         getProjects({}, { forceRefresh: true }),
         getServices(),
@@ -240,7 +269,8 @@ export default function AdminDashboardPage() {
         getSettings(),
         getBlogPosts({ includeDrafts: true }),
         getAuditLogsApi(token, 100),
-        getSystemHealthApi()
+        getSystemHealthApi(),
+        getMfaStatusApi(token)
       ]);
 
       setInquiries(inqData.status === 'fulfilled' ? inqData.value || [] : []);
@@ -252,6 +282,7 @@ export default function AdminDashboardPage() {
       setBlogPosts(blogData.status === 'fulfilled' ? blogData.value || [] : []);
       setAuditLogs(auditData.status === 'fulfilled' ? auditData.value || [] : []);
       setHealthData(healthRes.status === 'fulfilled' ? healthRes.value || null : null);
+      setMfaStatus(mfaRes.status === 'fulfilled' ? mfaRes.value || null : null);
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
       showToast('Error refreshing data');
@@ -259,6 +290,26 @@ export default function AdminDashboardPage() {
       setLoadingData(false);
     }
   }
+
+  const clearLoginFailureCounters = () => {
+    try {
+      sessionStorage.removeItem('syntax_admin_session_token');
+      localStorage.removeItem('syntax_admin_token');
+      sessionStorage.removeItem('syntax_admin_failures');
+      sessionStorage.removeItem('syntax_admin_lockout_until');
+    } catch (e) {}
+  };
+
+  const resetMfaAuthFlow = () => {
+    setAuthStep('password');
+    setMfaChallengeToken('');
+    setMfaSetupToken('');
+    setMfaCode('');
+    setRecoveryCodeInput('');
+    setUseRecoveryMode(false);
+    setMfaEnrollPayload(null);
+    setAuthError('');
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -269,17 +320,35 @@ export default function AdminDashboardPage() {
 
     try {
       const res = await loginAdmin(password);
-      const userToken = res.token || '';
-      sessionStorage.setItem('syntax_admin_session_token', userToken);
-      try { localStorage.removeItem('syntax_admin_token'); } catch (e) {}
-      try {
-        sessionStorage.removeItem('syntax_admin_failures');
-        sessionStorage.removeItem('syntax_admin_lockout_until');
-      } catch (e) {}
-      setToken(userToken);
-      setIsAuthenticated(true);
-      setPassword('');
-      showToast('Welcome back, Admin!');
+
+      if (res?.mfaSetupRequired && res?.setupToken) {
+        const enrollData = await startMfaEnrollmentApi(res.setupToken);
+        setMfaSetupToken(res.setupToken);
+        setMfaEnrollPayload(enrollData);
+        setMfaCode('');
+        setAuthStep('mfa_setup');
+        setPassword('');
+        return;
+      }
+
+      if (res?.mfaRequired && res?.challengeToken) {
+        setMfaChallengeToken(res.challengeToken);
+        setMfaCode('');
+        setRecoveryCodeInput('');
+        setUseRecoveryMode(false);
+        setAuthStep('mfa_challenge');
+        setPassword('');
+        return;
+      }
+
+      if (res?.authenticated) {
+        clearLoginFailureCounters();
+        setIsAuthenticated(true);
+        setPassword('');
+        showToast('Welcome back, Admin!');
+      } else {
+        setAuthError('MFA verification is required to sign in.');
+      }
     } catch (err) {
       let failures = 1;
       try {
@@ -288,7 +357,7 @@ export default function AdminDashboardPage() {
       } catch (e) {}
 
       if (failures >= 5) {
-        const lockoutPeriod = 30; // 30 seconds cooldown
+        const lockoutPeriod = 30;
         const until = Date.now() + lockoutPeriod * 1000;
         try {
           sessionStorage.setItem('syntax_admin_lockout_until', until.toString());
@@ -303,13 +372,129 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleLogout = (reason = 'Logged out successfully') => {
+  const handleVerifyMfaChallenge = async (e) => {
+    e.preventDefault();
+    setAuthLoading(true);
+    setAuthError('');
+    try {
+      const payload = useRecoveryMode
+        ? { challengeToken: mfaChallengeToken, recoveryCode: recoveryCodeInput.trim() }
+        : { challengeToken: mfaChallengeToken, code: mfaCode.trim() };
+      const res = await verifyMfaChallengeApi(payload);
+      clearLoginFailureCounters();
+      resetMfaAuthFlow();
+      setIsAuthenticated(true);
+      if (useRecoveryMode && res?.remainingRecoveryCodes !== undefined) {
+        showToast(`Signed in with recovery code (${res.remainingRecoveryCodes} remaining)`);
+      } else {
+        showToast('MFA verified. Welcome back, Admin!');
+      }
+    } catch (err) {
+      setAuthError(err.message || 'Invalid MFA verification code.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleConfirmMfaSetup = async (e) => {
+    e.preventDefault();
+    setAuthLoading(true);
+    setAuthError('');
+    try {
+      const res = await confirmMfaEnrollmentApi({
+        setupToken: mfaSetupToken,
+        code: mfaCode.trim(),
+      });
+      clearLoginFailureCounters();
+      setGeneratedRecoveryCodes(res?.recoveryCodes || []);
+      setMfaSetupToken('');
+      setMfaEnrollPayload(null);
+      setMfaCode('');
+      setAuthStep('mfa_recovery_backup');
+    } catch (err) {
+      setAuthError(err.message || 'Unable to confirm authenticator code.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const promptStepUpVerification = (title, description, actionFn) => {
+    setStepUpModal({
+      isOpen: true,
+      title,
+      description,
+      code: '',
+      error: '',
+      loading: false,
+      onSubmitCode: actionFn,
+    });
+  };
+
+  const handleStepUpSubmit = async (e) => {
+    e.preventDefault();
+    if (!stepUpModal.onSubmitCode) return;
+    setStepUpModal((prev) => ({ ...prev, loading: true, error: '' }));
+    try {
+      await stepUpModal.onSubmitCode(stepUpModal.code.trim());
+      setStepUpModal({
+        isOpen: false,
+        title: 'Step-Up Verification Required',
+        description: '',
+        code: '',
+        error: '',
+        loading: false,
+        onSubmitCode: null,
+      });
+    } catch (err) {
+      setStepUpModal((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.message || 'Step-up verification failed.',
+      }));
+    }
+  };
+
+  const handleRegenerateRecoveryCodes = () => {
+    promptStepUpVerification(
+      'Rotate One-Time Recovery Codes',
+      'Enter a fresh 6-digit authenticator code. Previous recovery codes will be invalidated immediately.',
+      async (stepUpCode) => {
+        const res = await regenerateRecoveryCodesApi(stepUpCode, token);
+        setGeneratedRecoveryCodes(res?.recoveryCodes || []);
+        setMfaStatus((prev) => (prev ? { ...prev, remainingRecoveryCodes: res?.remainingRecoveryCodes ?? 8 } : prev));
+        showToast('Fresh recovery codes generated — store them securely!');
+      }
+    );
+  };
+
+  const handleResetMfa = () => {
+    promptStepUpVerification(
+      'Reset Admin MFA Device',
+      'Enter a fresh 6-digit authenticator code. This clears your current authenticator and logs you out so a new device can be enrolled.',
+      async (stepUpCode) => {
+        await resetAdminMfaApi(stepUpCode, token);
+        resetMfaAuthFlow();
+        setIsAuthenticated(false);
+        setInquiries([]);
+        showToast('MFA reset complete. Sign in to enroll a new authenticator.');
+      }
+    );
+  };
+
+  const handleLogout = async (reason = 'Logged out successfully') => {
+    try {
+      await logoutAdmin();
+    } catch {
+      // Clear local UI state even if logout endpoint fails (e.g., already expired)
+    }
     try {
       sessionStorage.removeItem('syntax_admin_session_token');
       localStorage.removeItem('syntax_admin_token');
     } catch (e) {}
-    setToken('');
     setIsAuthenticated(false);
+    resetMfaAuthFlow();
+    setGeneratedRecoveryCodes([]);
+    setMfaStatus(null);
     setInquiries([]);
     showToast(reason);
   };
@@ -347,6 +532,19 @@ export default function AdminDashboardPage() {
         setInquiries((prev) => prev.filter((inq) => inq.id !== id));
         showToast('Inquiry removed');
       } catch (err) {
+        if (err?.status === 428 || err?.data?.code === 'STEP_UP_REQUIRED') {
+          setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+          promptStepUpVerification(
+            'Verify MFA to Delete Inquiry',
+            'Deleting an inquiry requires fresh 6-digit MFA step-up verification.',
+            async (stepUpCode) => {
+              await deleteInquiry(id, token, stepUpCode);
+              setInquiries((prev) => prev.filter((inq) => inq.id !== id));
+              showToast('Inquiry removed with step-up verification');
+            }
+          );
+          return;
+        }
         showToast(err.message || 'Failed to delete inquiry');
       }
       setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
@@ -376,6 +574,22 @@ export default function AdminDashboardPage() {
       }
       showToast(res?.message || 'Milestone invoice email sent');
     } catch (err) {
+      if (err?.status === 428 || err?.data?.code === 'STEP_UP_REQUIRED') {
+        promptStepUpVerification(
+          'Verify MFA to Send Invoice',
+          'Dispatching billing invoices requires fresh 6-digit MFA step-up verification.',
+          async (stepUpCode) => {
+            const retried = await sendInquiryInvoiceApi(id, data, token, stepUpCode);
+            if (retried?.data?.inquiry) {
+              setInquiries((prev) =>
+                prev.map((inq) => (inq.id === id ? { ...inq, ...retried.data.inquiry } : inq))
+              );
+            }
+            showToast(retried?.message || 'Milestone invoice email sent');
+          }
+        );
+        return;
+      }
       showToast(err.message || 'Failed to send invoice email');
       throw err;
     }
@@ -406,6 +620,15 @@ export default function AdminDashboardPage() {
         setBlogPosts((prev) => prev.filter((p) => p.id !== id));
         showToast('Article deleted');
       } catch (err) {
+        if (err?.status === 428 || err?.data?.code === 'STEP_UP_REQUIRED') {
+          setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+          promptStepUpVerification('Verify MFA to Delete Article', 'Deleting a blog article requires fresh 6-digit MFA step-up verification.', async (stepUpCode) => {
+            await deleteBlogPostApi(id, token, stepUpCode);
+            setBlogPosts((prev) => prev.filter((p) => p.id !== id));
+            showToast('Article deleted');
+          });
+          return;
+        }
         showToast(err.message || 'Failed to delete article');
       }
       setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
@@ -571,6 +794,15 @@ export default function AdminDashboardPage() {
         setProjects((prev) => prev.filter((p) => p.id !== id));
         showToast('Project deleted');
       } catch (err) {
+        if (err?.status === 428 || err?.data?.code === 'STEP_UP_REQUIRED') {
+          setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+          promptStepUpVerification('Verify MFA to Delete Project', 'Deleting a project requires fresh 6-digit MFA step-up verification.', async (stepUpCode) => {
+            await deleteProjectApi(id, token, stepUpCode);
+            setProjects((prev) => prev.filter((p) => p.id !== id));
+            showToast('Project deleted');
+          });
+          return;
+        }
         showToast(err.message || 'Failed to delete project');
       }
       setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
@@ -602,6 +834,15 @@ export default function AdminDashboardPage() {
         setTeam((prev) => prev.filter((m) => m.id !== id));
         showToast('Team member removed');
       } catch (err) {
+        if (err?.status === 428 || err?.data?.code === 'STEP_UP_REQUIRED') {
+          setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+          promptStepUpVerification('Verify MFA to Remove Team Member', 'Removing a founder or team profile requires fresh 6-digit MFA step-up verification.', async (stepUpCode) => {
+            await deleteTeamMemberApi(id, token, stepUpCode);
+            setTeam((prev) => prev.filter((m) => m.id !== id));
+            showToast('Team member removed');
+          });
+          return;
+        }
         showToast(err.message || 'Failed to delete team member');
       }
       setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
@@ -633,6 +874,15 @@ export default function AdminDashboardPage() {
         setServices((prev) => prev.filter((s) => s.id !== id));
         showToast('Service deleted');
       } catch (err) {
+        if (err?.status === 428 || err?.data?.code === 'STEP_UP_REQUIRED') {
+          setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+          promptStepUpVerification('Verify MFA to Delete Service', 'Deleting a service module requires fresh 6-digit MFA step-up verification.', async (stepUpCode) => {
+            await deleteServiceApi(id, token, stepUpCode);
+            setServices((prev) => prev.filter((s) => s.id !== id));
+            showToast('Service deleted');
+          });
+          return;
+        }
         showToast(err.message || 'Failed to delete service');
       }
       setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
@@ -664,6 +914,15 @@ export default function AdminDashboardPage() {
         setTestimonials((prev) => prev.filter((t) => t.id !== id));
         showToast('Testimonial deleted');
       } catch (err) {
+        if (err?.status === 428 || err?.data?.code === 'STEP_UP_REQUIRED') {
+          setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+          promptStepUpVerification('Verify MFA to Delete Testimonial', 'Deleting a client testimonial requires fresh 6-digit MFA step-up verification.', async (stepUpCode) => {
+            await deleteTestimonialApi(id, token, stepUpCode);
+            setTestimonials((prev) => prev.filter((t) => t.id !== id));
+            showToast('Testimonial deleted');
+          });
+          return;
+        }
         showToast(err.message || 'Failed to delete testimonial');
       }
       setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
@@ -679,6 +938,18 @@ export default function AdminDashboardPage() {
       if (updated) setSettings(updated);
       showToast('Studio settings saved & published to database');
     } catch (err) {
+      if (err?.status === 428 || err?.data?.code === 'STEP_UP_REQUIRED') {
+        promptStepUpVerification(
+          'Verify MFA to Update Studio Settings',
+          'Modifying global studio configuration requires fresh 6-digit MFA verification.',
+          async (stepUpCode) => {
+            const updated = await updateSettingsApi(settings, token, stepUpCode);
+            if (updated) setSettings(updated);
+            showToast('Studio settings saved & published to database');
+          }
+        );
+        return;
+      }
       showToast(err.message || 'Failed to save studio settings');
     } finally {
       setSavingSettings(false);
@@ -713,55 +984,214 @@ export default function AdminDashboardPage() {
               <ShieldCheck size={26} />
             </div>
             <h1 className="font-display text-2xl font-bold text-text">
-              Admin Authentication
+              {authStep === 'password' && 'Admin Authentication'}
+              {authStep === 'mfa_challenge' && 'MFA Verification'}
+              {authStep === 'mfa_setup' && 'Enroll Authenticator (MFA)'}
+              {authStep === 'mfa_recovery_backup' && 'Save Recovery Codes'}
             </h1>
             <p className="text-xs font-mono text-muted mt-1">
               Protected Studio Console • /admin
             </p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-mono text-cyan mb-1.5">
-                ENTER ADMIN PASSWORD
-              </label>
-              <input
-                type="password"
-                required
-                disabled={lockoutTimer > 0}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={lockoutTimer > 0 ? `Locked out (${lockoutTimer}s)` : '••••••••'}
-                className="w-full px-3.5 py-2.5 rounded-lg bg-surface2 border border-border text-sm text-text focus:border-amber transition-colors font-mono disabled:opacity-50"
-              />
-            </div>
-
-            {lockoutTimer > 0 && (
-              <div className="p-2.5 rounded-lg bg-red/10 border border-red/30 text-red text-xs font-mono flex items-center gap-2">
-                <AlertCircle size={14} />
-                <span>Security lockout active: Retry in {lockoutTimer}s</span>
+          {authStep === 'password' && (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-mono text-cyan mb-1.5">
+                  ENTER ADMIN PASSWORD
+                </label>
+                <input
+                  type="password"
+                  required
+                  disabled={lockoutTimer > 0}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={lockoutTimer > 0 ? `Locked out (${lockoutTimer}s)` : '••••••••'}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-surface2 border border-border text-sm text-text focus:border-amber transition-colors font-mono disabled:opacity-50"
+                />
               </div>
-            )}
 
-            {authError && (
-              <p className="text-xs font-mono text-red">{authError}</p>
-            )}
+              {lockoutTimer > 0 && (
+                <div className="p-2.5 rounded-lg bg-red/10 border border-red/30 text-red text-xs font-mono flex items-center gap-2">
+                  <AlertCircle size={14} />
+                  <span>Security lockout active: Retry in {lockoutTimer}s</span>
+                </div>
+              )}
 
-            <button
-              type="submit"
-              disabled={authLoading || lockoutTimer > 0}
-              className="w-full py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-2"
-            >
-              <Lock size={14} />
-              <span>
-                {authLoading
-                  ? 'verifying()...'
-                  : lockoutTimer > 0
-                  ? `locked_out(${lockoutTimer}s)`
-                  : 'login_admin()'}
-              </span>
-            </button>
-          </form>
+              {authError && (
+                <p className="text-xs font-mono text-red">{authError}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={authLoading || lockoutTimer > 0}
+                className="w-full py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-2"
+              >
+                <Lock size={14} />
+                <span>
+                  {authLoading
+                    ? 'verifying()...'
+                    : lockoutTimer > 0
+                    ? `locked_out(${lockoutTimer}s)`
+                    : 'continue_to_mfa()'}
+                </span>
+              </button>
+            </form>
+          )}
+
+          {authStep === 'mfa_challenge' && (
+            <form onSubmit={handleVerifyMfaChallenge} className="space-y-4">
+              {!useRecoveryMode ? (
+                <div>
+                  <label className="block text-xs font-mono text-cyan mb-1.5">
+                    6-DIGIT AUTHENTICATOR CODE
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    required
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="123456"
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-surface2 border border-border text-center tracking-[0.4em] text-base text-text focus:border-amber transition-colors font-mono"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-mono text-cyan mb-1.5">
+                    ONE-TIME RECOVERY CODE
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={recoveryCodeInput}
+                    onChange={(e) => setRecoveryCodeInput(e.target.value.toUpperCase())}
+                    placeholder="XXXXX-XXXXX"
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-surface2 border border-border text-center tracking-widest text-sm text-text focus:border-amber transition-colors font-mono"
+                  />
+                </div>
+              )}
+
+              {authError && <p className="text-xs font-mono text-red">{authError}</p>}
+
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 disabled:opacity-50 active:scale-95 transition-all flex items-center justify-center gap-2"
+              >
+                <ShieldCheck size={14} />
+                <span>{authLoading ? 'verifying_mfa()...' : 'verify_mfa_and_enter()'}</span>
+              </button>
+
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseRecoveryMode((v) => !v);
+                    setAuthError('');
+                  }}
+                  className="text-cyan hover:underline"
+                >
+                  {useRecoveryMode ? 'Use authenticator app instead' : 'Use a recovery code'}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetMfaAuthFlow}
+                  className="text-muted hover:text-text"
+                >
+                  back_to_login()
+                </button>
+              </div>
+            </form>
+          )}
+
+          {authStep === 'mfa_setup' && mfaEnrollPayload && (
+            <form onSubmit={handleConfirmMfaSetup} className="space-y-4">
+              <div className="p-3 rounded-xl bg-surface2 border border-border text-center space-y-2.5">
+                <p className="text-xs font-mono text-muted">
+                  Scan this QR code in Google Authenticator, 1Password, or Bitwarden:
+                </p>
+                <div className="inline-block p-2 rounded-lg bg-white">
+                  <img
+                    src={mfaEnrollPayload.qrDataUrl}
+                    alt="Syntax Studio TOTP MFA QR Code"
+                    width={180}
+                    height={180}
+                    className="w-[180px] h-[180px]"
+                  />
+                </div>
+                <div className="text-[11px] font-mono text-muted break-all">
+                  <span className="text-cyan block">Manual setup key:</span>
+                  <code className="select-all text-text">{mfaEnrollPayload.manualEntryKey}</code>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono text-cyan mb-1.5">
+                  CONFIRM WITH FIRST 6-DIGIT CODE
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="123456"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-surface2 border border-border text-center tracking-[0.4em] text-base text-text focus:border-amber transition-colors font-mono"
+                />
+              </div>
+
+              {authError && <p className="text-xs font-mono text-red">{authError}</p>}
+
+              <button
+                type="submit"
+                disabled={authLoading || mfaCode.length !== 6}
+                className="w-full py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 disabled:opacity-50 active:scale-95 transition-all"
+              >
+                {authLoading ? 'activating_mfa()...' : 'activate_mfa()'}
+              </button>
+            </form>
+          )}
+
+          {authStep === 'mfa_recovery_backup' && (
+            <div className="space-y-4">
+              <div className="p-3 rounded-xl bg-amber/10 border border-amber/30 text-xs font-mono text-amber">
+                Save these one-time recovery codes now. They will NOT be shown again.
+              </div>
+              <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-surface2 border border-border font-mono text-xs text-text">
+                {generatedRecoveryCodes.map((rc) => (
+                  <code key={rc} className="px-2 py-1 rounded bg-surface border border-border text-center">
+                    {rc}
+                  </code>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(generatedRecoveryCodes.join('\n'));
+                  showToast('Recovery codes copied to clipboard');
+                }}
+                className="w-full py-2 rounded-lg text-xs font-mono border border-border text-cyan hover:bg-surface2 transition-colors"
+              >
+                copy_recovery_codes()
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGeneratedRecoveryCodes([]);
+                  resetMfaAuthFlow();
+                  setIsAuthenticated(true);
+                  showToast('MFA enrolled! Welcome to Studio Console.');
+                }}
+                className="w-full py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all"
+              >
+                enter_studio_console()
+              </button>
+            </div>
+          )}
           <div className="mt-4 pt-4 border-t border-border/60 text-center">
             <p className="text-[11px] font-mono text-muted flex items-center justify-center gap-1">
               <ShieldCheck size={12} className="text-cyan" /> Secure studio console • End-to-end token authenticated
@@ -808,6 +1238,52 @@ export default function AdminDashboardPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Step-Up MFA Verification Modal */}
+      {stepUpModal.isOpen && (
+        <div className="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
+          <form onSubmit={handleStepUpSubmit} className="bg-surface border border-amber/40 p-6 rounded-2xl max-w-sm w-full shadow-2xl space-y-4">
+            <div className="flex items-center gap-2.5 text-amber">
+              <ShieldCheck size={20} />
+              <h3 className="font-display font-bold text-base text-text">{stepUpModal.title}</h3>
+            </div>
+            <p className="text-xs text-muted leading-relaxed">{stepUpModal.description}</p>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              required
+              autoFocus
+              value={stepUpModal.code}
+              onChange={(e) =>
+                setStepUpModal((prev) => ({
+                  ...prev,
+                  code: e.target.value.replace(/\D/g, '').slice(0, 6),
+                }))
+              }
+              placeholder="123456"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-surface2 border border-border text-center tracking-[0.4em] text-base text-text font-mono focus:border-amber"
+            />
+            {stepUpModal.error && <p className="text-xs font-mono text-red">{stepUpModal.error}</p>}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setStepUpModal((prev) => ({ ...prev, isOpen: false, onSubmitCode: null }))}
+                className="px-4 py-2 rounded-lg text-xs font-mono bg-surface2 text-muted hover:text-text"
+              >
+                cancel()
+              </button>
+              <button
+                type="submit"
+                disabled={stepUpModal.loading || stepUpModal.code.length !== 6}
+                className="px-4 py-2 rounded-lg text-xs font-mono bg-amber text-ink font-semibold disabled:opacity-50"
+              >
+                {stepUpModal.loading ? 'verifying()...' : 'authorize()'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -925,14 +1401,74 @@ export default function AdminDashboardPage() {
             />
           )}
 
-          {/* 3. SECURITY AUDIT LOGS TAB */}
+          {/* 3. SECURITY AUDIT LOGS & MFA CONTROLS TAB */}
           {activeTab === 'audit' && (
-            <AdminAuditLogs
-              auditLogs={auditLogs}
-              healthData={healthData}
-              onRefresh={handleRefreshAuditLogs}
-              loading={loadingAuditLogs}
-            />
+            <div className="space-y-6">
+              <div className="p-5 rounded-xl bg-surface border border-border space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck size={18} className="text-emerald" />
+                      <h3 className="font-display font-bold text-base text-text">
+                        Admin Multi-Factor Authentication (TOTP)
+                      </h3>
+                    </div>
+                    <p className="text-xs font-mono text-muted mt-1">
+                      {mfaStatus?.enrolled
+                        ? `Status: ACTIVE • Recovery Codes Remaining: ${mfaStatus.remainingRecoveryCodes}`
+                        : 'Status: MFA Status Loading or Pending'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleRegenerateRecoveryCodes}
+                      className="px-3 py-1.5 rounded-lg text-xs font-mono bg-surface2 border border-border text-cyan hover:border-cyan/50 transition-colors"
+                    >
+                      rotate_recovery_codes()
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetMfa}
+                      className="px-3 py-1.5 rounded-lg text-xs font-mono bg-red/10 border border-red/30 text-red hover:bg-red/20 transition-colors"
+                    >
+                      reset_mfa_device()
+                    </button>
+                  </div>
+                </div>
+
+                {generatedRecoveryCodes.length > 0 && (
+                  <div className="p-4 rounded-xl bg-amber/10 border border-amber/30 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-mono text-amber font-semibold">
+                        New One-Time Recovery Codes (Shown Once)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setGeneratedRecoveryCodes([])}
+                        className="text-xs font-mono text-muted hover:text-text"
+                      >
+                        dismiss()
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs text-text">
+                      {generatedRecoveryCodes.map((rc) => (
+                        <code key={rc} className="px-2 py-1 rounded bg-surface border border-border text-center">
+                          {rc}
+                        </code>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <AdminAuditLogs
+                auditLogs={auditLogs}
+                healthData={healthData}
+                onRefresh={handleRefreshAuditLogs}
+                loading={loadingAuditLogs}
+              />
+            </div>
           )}
 
           {/* 2. PROJECTS TAB */}
@@ -982,12 +1518,18 @@ export default function AdminDashboardPage() {
                           <div className="flex justify-between items-center mb-1 text-xs font-mono text-muted">
                             <span className="text-cyan">{proj.category}</span>
                             <div className="flex items-center gap-1.5">
-                              <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
                                 (Number(proj.priority) || 99) <= 4
                                   ? 'bg-amber/20 border border-amber/50 text-amber'
                                   : 'bg-surface2 text-muted border border-border'
                               }`}>
-                                P{proj.priority || '—'}{(Number(proj.priority) || 99) <= 4 ? ' ★ Home' : ''}
+                                <span>P{proj.priority || '—'}</span>
+                                {(Number(proj.priority) || 99) <= 4 && (
+                                  <>
+                                    <Star size={10} strokeWidth={1.75} className="fill-amber text-amber" aria-hidden="true" />
+                                    <span>Home</span>
+                                  </>
+                                )}
                               </span>
                               {proj.featured === false && (
                                 <span className="px-1.5 py-0.5 rounded text-[10px] bg-surface2 text-muted border border-border">

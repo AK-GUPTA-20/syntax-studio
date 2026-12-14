@@ -60,7 +60,13 @@ export const validateProjectInput = [
     .isArray({ max: 30 }).withMessage('Key features must be an array of at most 30 items'),
   body('keyFeatures.*')
     .optional()
-    .isString().trim().isLength({ max: 300 }).withMessage('Each key feature cannot exceed 300 characters'),
+    .isString().trim().isLength({ max: 300 }).withMessage('Each key feature cannot exceed 300 characters')
+    .custom((val) => {
+      if (/^(feature\s*\d+|placeholder.*|tbd|todo)$/i.test(String(val).trim())) {
+        throw new Error(`Placeholder feature "${val}" is not allowed`);
+      }
+      return true;
+    }),
   body('author')
     .optional({ values: 'falsy' })
     .trim()

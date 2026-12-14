@@ -24,6 +24,7 @@ import ProjectCard from '../components/ProjectCard';
 import { ProjectSkeleton } from '../components/SkeletonLoader';
 import { Link } from 'react-router-dom';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { Reveal, SpotlightCard } from '../components/MotionPrimitives';
 
 // ─── Sort options ─────────────────────────────────────────────────────────────
 const SORT_OPTIONS = [
@@ -479,8 +480,10 @@ export default function ProjectsPage() {
           ) : pageProjects.length > 0 ? (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {pageProjects.map(project => (
-                  <ProjectCard key={project.id} project={project} />
+                {pageProjects.map((project, idx) => (
+                  <Reveal key={project.id} delayMs={(idx % 3) * 70}>
+                    <ProjectCard project={project} />
+                  </Reveal>
                 ))}
               </div>
 
@@ -562,9 +565,9 @@ export default function ProjectsPage() {
                     icon: Star,
                     label: (() => {
                       const rated = projects.filter((p) => Number(p.customerRating) > 0);
-                      if (!rated.length) return '5.0★ rated';
+                      if (!rated.length) return '5.0 client rating';
                       const avg = rated.reduce((s, p) => s + Number(p.customerRating), 0) / rated.length;
-                      return `${avg.toFixed(1)}★ rating`;
+                      return `${avg.toFixed(1)} avg rating`;
                     })()
                   },
                   { icon: Eye, label: '<24h response' },

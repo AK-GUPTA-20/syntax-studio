@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -20,13 +20,15 @@ import {
   Wallet
 } from 'lucide-react';
 import { getServices, getSettings } from '../api/client';
-import { ServiceSkeleton, TierSkeleton } from '../components/SkeletonLoader';
-import FaqAccordion from '../components/FaqAccordion';
-import ProjectEstimator from '../components/ProjectEstimator';
+import { ServiceSkeleton, TierSkeleton, FaqSkeleton } from '../components/SkeletonLoader';
 import { SafeExternalLink } from '../utils/security';
 import { buildUpiUri } from '../utils/paymentHelpers';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { toSlug } from '../utils/seoHelpers';
+import { Reveal, SpotlightCard } from '../components/MotionPrimitives';
+
+const FaqAccordion = lazy(() => import('../components/FaqAccordion'));
+const ProjectEstimator = lazy(() => import('../components/ProjectEstimator'));
 
 export default function ServicesPage() {
   const [services, setServices] = useState([]);
@@ -116,19 +118,21 @@ export default function ServicesPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {engagementTiers.map((tier, idx) => (
-                <div
-                  key={idx}
-                  className={`rounded-2xl border p-5 sm:p-8 flex flex-col justify-between transition-all relative ${
-                    tier.popular
-                      ? 'bg-surface2/80 border-amber shadow-glow-amber/20 ring-1 ring-amber/50'
-                      : 'bg-surface border-border hover:border-border/80'
-                  }`}
-                >
-                  {tier.popular && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-amber text-ink text-[11px] font-mono font-bold uppercase tracking-wider">
-                      ★ Most Popular
-                    </div>
-                  )}
+                <Reveal key={idx} delayMs={idx * 80}>
+                  <SpotlightCard
+                    accent={tier.popular ? 'amber' : 'cyan'}
+                    className={`rounded-2xl p-5 sm:p-8 flex flex-col justify-between transition-all relative h-full studio-card ${
+                      tier.popular
+                        ? 'border-amber shadow-glow-amber/20 ring-1 ring-amber/50'
+                        : 'hover:border-cyan/40'
+                    }`}
+                  >
+                    {tier.popular && (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-amber text-ink text-[11px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1 shadow-md">
+                        <Sparkles size={11} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Most Popular</span>
+                      </div>
+                    )}
 
                   <div>
                     <div className="flex items-center justify-between mb-3">
@@ -172,16 +176,17 @@ export default function ServicesPage() {
 
                   <Link
                     to={`/contact?service=${encodeURIComponent(tier.name)}&budget=${encodeURIComponent(tier.price || '')}`}
-                    className={`w-full py-3 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all ${
+                    className={`group w-full py-3 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all btn-micro ${
                       tier.popular
                         ? 'bg-amber text-ink hover:bg-amber/90 shadow-md'
                         : 'bg-surface2 border border-border text-text hover:border-cyan/50 hover:text-cyan'
                     }`}
                   >
                     <span>{tier.ctaText || 'Inquire for Sprint'}</span>
-                    <ArrowRight size={14} />
+                    <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
                   </Link>
-                </div>
+                  </SpotlightCard>
+                </Reveal>
               ))}
             </div>
           )}
@@ -212,10 +217,11 @@ export default function ServicesPage() {
         ) : (
           <div className="space-y-12">
             {services.filter(s => s.enabled !== false).map((service, index) => (
-              <div
-                key={service.id || index}
-                className="rounded-2xl border border-border bg-surface p-5 sm:p-8 lg:p-10 hover-lift relative overflow-hidden"
-              >
+              <Reveal key={service.id || index} delayMs={60}>
+                <SpotlightCard
+                  accent="cyan"
+                  className="rounded-2xl studio-card p-5 sm:p-8 lg:p-10 hover-lift relative"
+                >
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                   {/* Left Overview Column */}
                   <div className="lg:col-span-6 space-y-4">
@@ -318,7 +324,8 @@ export default function ServicesPage() {
                     </div>
                   </div>
                 </div>
-              </div>
+                </SpotlightCard>
+              </Reveal>
             ))}
           </div>
         )}
@@ -326,7 +333,9 @@ export default function ServicesPage() {
 
       {/* Interactive Project Cost & Timeline Estimator */}
       <section id="estimator" className="mb-24 scroll-mt-28">
-        <ProjectEstimator settings={settings} promoDiscount={settings?.discountPercentage ?? 10} />
+        <Suspense fallback={<div className="h-96 rounded-2xl border border-border bg-surface/60" />}>
+          <ProjectEstimator settings={settings} promoDiscount={settings?.discountPercentage ?? 10} />
+        </Suspense>
       </section>
 
       {/* Admin-Managed Payment Details & Milestone Billing */}
@@ -483,6 +492,8 @@ export default function ServicesPage() {
                         <img
                           src={settings.paymentDetails.qrCodeImage}
                           alt="Studio Payment QR"
+                          width={96}
+                          height={96}
                           loading="lazy"
                           decoding="async"
                           className="w-full h-full object-contain"
@@ -589,7 +600,9 @@ export default function ServicesPage() {
           </p>
         </div>
 
-        <FaqAccordion customFaqs={settings?.faqs} loading={loading} />
+        <Suspense fallback={<FaqSkeleton />}>
+          <FaqAccordion customFaqs={settings?.faqs} loading={loading} />
+        </Suspense>
       </section>
 
       {/* Final Call to Action */}

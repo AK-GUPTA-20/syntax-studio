@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -25,76 +25,21 @@ import ProjectCard from '../components/ProjectCard';
 import TeamCard from '../components/TeamCard';
 import TestimonialCard from '../components/TestimonialCard';
 import TerminalBox from '../components/TerminalBox';
-import AgencyComparison from '../components/AgencyComparison';
-import ProcessRoadmap from '../components/ProcessRoadmap';
-import FaqAccordion from '../components/FaqAccordion';
-import TechStackTicker from '../components/TechStackTicker';
-import UnlockableCaseStudy from '../components/cro/UnlockableCaseStudy';
-import { ProjectSkeleton, TestimonialSkeleton } from '../components/SkeletonLoader';
+import {
+  ProjectSkeleton,
+  TestimonialSkeleton,
+  ComparisonSkeleton,
+  RoadmapSkeleton,
+  FaqSkeleton
+} from '../components/SkeletonLoader';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { Reveal, AnimatedMetric, SpotlightCard } from '../components/MotionPrimitives';
 
-function MobileScrollFadeIn({ children, className = '', delayMs = 0, offsetClass = 'translate-y-6', triggerAt = 0.86 }) {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (visible) return;
-    const el = ref.current;
-    if (!el) return;
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-
-    if (prefersReducedMotion || typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-
-    const checkInView = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.height > 0 && rect.top <= window.innerHeight * triggerAt && rect.bottom >= 0) {
-        setVisible(true);
-        return true;
-      }
-      return false;
-    };
-
-    if (checkInView()) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -12% 0px' }
-    );
-
-    observer.observe(el);
-    window.addEventListener('scroll', checkInView, { passive: true });
-    window.addEventListener('resize', checkInView, { passive: true });
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('scroll', checkInView);
-      window.removeEventListener('resize', checkInView);
-    };
-  }, [visible, triggerAt]);
-
-  return (
-    <div
-      ref={ref}
-      style={{ transitionDelay: `${delayMs}ms` }}
-      className={`transition-all duration-700 ease-out motion-reduce:transition-none motion-reduce:opacity-100 motion-reduce:translate-y-0 ${
-        visible ? 'opacity-100 translate-y-0' : `opacity-0 ${offsetClass} lg:opacity-100 lg:translate-y-0`
-      } ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
+const AgencyComparison = lazy(() => import('../components/AgencyComparison'));
+const ProcessRoadmap = lazy(() => import('../components/ProcessRoadmap'));
+const FaqAccordion = lazy(() => import('../components/FaqAccordion'));
+const TechStackTicker = lazy(() => import('../components/TechStackTicker'));
+const UnlockableCaseStudy = lazy(() => import('../components/cro/UnlockableCaseStudy'));
 
 export default function HomePage() {
   const [projects, setProjects] = useState([]);
@@ -191,28 +136,49 @@ export default function HomePage() {
         imageAlt="Syntax Studio — Full-Stack Web Apps, APIs & Cloud Architecture"
         structuredData={homeSchema}
       />
-      {/* 1. HERO SECTION WITH AMBIENT GLOW */}
+      {/* 1. HERO SECTION WITH ARCHITECTURAL GRID & FOCUSED SPOTLIGHT */}
       <section className="relative pt-[116px] pb-16 sm:pt-28 md:pt-28 md:pb-24 overflow-hidden">
-        {/* Ambient Neon Glow Orbs (fixed offset prevents percentage-based CLS shifts) */}
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 w-[320px] sm:w-[560px] h-[240px] sm:h-[320px] bg-gradient-to-tr from-amber/15 via-cyan/10 to-transparent blur-3xl rounded-full pointer-events-none"></div>
+        <div
+          aria-hidden="true"
+          className="tech-grid absolute inset-x-0 top-0 h-[560px] opacity-35 pointer-events-none"
+          style={{
+            maskImage: 'radial-gradient(ellipse 80% 70% at 50% 20%, black, transparent)',
+            WebkitMaskImage: 'radial-gradient(ellipse 80% 70% at 50% 20%, black, transparent)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute top-12 left-1/2 -translate-x-1/2 w-[320px] sm:w-[560px] h-[220px] sm:h-[300px] bg-gradient-to-tr from-amber/12 via-cyan/8 to-transparent blur-3xl rounded-full pointer-events-none"
+        />
 
         <div className="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
           {/* Top Announcement Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-surface/80 backdrop-blur-md text-xs font-mono mb-6 text-cyan shadow-sm min-h-[30px] max-w-full overflow-hidden">
-            <span className="w-2 h-2 rounded-full bg-cyan animate-pulse shrink-0"></span>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-surface/85 backdrop-blur-md text-xs font-mono mb-6 text-cyan shadow-sm min-h-[30px] max-w-full overflow-hidden">
+            <span className="w-2 h-2 rounded-full bg-cyan motion-safe:animate-pulse shrink-0" aria-hidden="true"></span>
             <span className="truncate">// {settings?.heroAnnouncement || '2-person engineering studio • Galgotias & ABES co-founders'}</span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
             {/* Left Headline & CTA */}
             <div className="lg:col-span-7 space-y-6">
               <div className="space-y-6 min-h-[245px] sm:min-h-[290px] lg:min-h-[310px]">
                 <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-text leading-[1.08]">
                   {settings?.tagline ? (
-                    settings.tagline
+                    String(settings.tagline)
+                      .split(' ')
+                      .map((word, idx) => (
+                        <React.Fragment key={idx}>
+                          <span className="hero-word" style={{ animationDelay: `${Math.min(idx * 30, 360)}ms` }}>
+                            {word}
+                          </span>{' '}
+                        </React.Fragment>
+                      ))
                   ) : (
                     <>
-                      We build websites & APIs that <span className="gradient-text-amber">move businesses</span> forward.
+                      <span className="hero-word" style={{ animationDelay: '0ms' }}>We build</span>{' '}
+                      <span className="hero-word" style={{ animationDelay: '60ms' }}>websites &amp; APIs that</span>{' '}
+                      <span className="hero-word gradient-text-amber" style={{ animationDelay: '120ms' }}>move businesses</span>{' '}
+                      <span className="hero-word" style={{ animationDelay: '180ms' }}>forward.</span>
                     </>
                   )}
                 </h1>
@@ -222,29 +188,29 @@ export default function HomePage() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+              <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <Link
                   to="/contact"
-                  className="flex items-center gap-2 px-6 py-3.5 rounded-lg text-sm font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-md active:scale-95"
+                  className="group flex items-center gap-2 px-6 py-3.5 rounded-lg text-sm font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-md btn-micro"
                 >
-                  Start a Project
-                  <ArrowRight size={16} />
+                  <span>Start a Project</span>
+                  <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
                 </Link>
 
                 <Link
                   to="/projects"
-                  className="flex items-center gap-2 px-6 py-3.5 rounded-lg text-sm font-mono font-semibold bg-surface border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all"
+                  className="group flex items-center gap-2 px-6 py-3.5 rounded-lg text-sm font-mono font-semibold bg-surface border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all btn-micro"
                 >
-                  Explore Case Studies
-                  <ArrowUpRight size={16} />
+                  <span>Explore Case Studies</span>
+                  <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
                 </Link>
 
                 <Link
                   to="/services#estimator"
-                  className="flex items-center gap-2 px-5 py-3.5 rounded-lg text-sm font-mono font-semibold bg-surface2/90 border border-amber/40 text-amber hover:border-amber hover:bg-amber/10 transition-all active:scale-95 shadow-sm"
+                  className="flex items-center gap-2 px-5 py-3.5 rounded-lg text-sm font-mono font-semibold bg-surface2/90 border border-amber/40 text-amber hover:border-amber hover:bg-amber/10 transition-all btn-micro shadow-sm"
                 >
-                  <Calculator size={15} />
-                  <span>Estimate Cost & Scope</span>
+                  <Calculator size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Estimate Cost &amp; Scope</span>
                 </Link>
               </div>
 
@@ -252,17 +218,17 @@ export default function HomePage() {
               {loading ? (
                 <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-border/60">
                   {[1, 2, 3, 4].map((n) => (
-                    <div key={n} className="p-2.5 h-[72px] rounded-lg bg-surface/50 border border-border/40 animate-pulse" />
+                    <div key={n} className="p-2.5 h-[72px] rounded-lg bg-surface/50 border border-border/40 motion-safe:animate-pulse" />
                   ))}
                 </div>
               ) : (
                 displayedStats.length > 0 && (
                   <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-border/60 font-mono text-xs text-muted">
                     {displayedStats.map((stat, i) => (
-                      <div key={i} className="p-2.5 rounded-lg bg-surface/50 border border-border/40">
-                        <span className="font-display text-xl sm:text-2xl font-bold text-amber block">{stat.value}</span>
+                      <SpotlightCard key={i} accent="amber" className="p-3 rounded-xl studio-card hover-lift">
+                        <AnimatedMetric value={stat.value} className="font-display text-xl sm:text-2xl font-bold text-amber block" />
                         <span className="text-[11px] text-muted">{stat.label}</span>
-                      </div>
+                      </SpotlightCard>
                     ))}
                   </div>
                 )
@@ -304,29 +270,28 @@ export default function HomePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {displayedCapabilities.map((cap, i) => (
-                <div
-                  key={cap.id || i}
-                  className="p-5 rounded-xl border border-border bg-surface hover-lift flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="w-8 h-8 rounded-lg bg-surface2 border border-border flex items-center justify-center text-cyan font-mono text-xs font-bold">
-                        0{i + 1}
+                <Reveal key={cap.id || i} delayMs={(i % 4) * 70}>
+                  <SpotlightCard accent="cyan" className="p-5 rounded-xl studio-card hover-lift flex flex-col justify-between h-full">
+                    <div>
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="w-8 h-8 rounded-lg bg-surface2 border border-border flex items-center justify-center text-cyan font-mono text-xs font-bold">
+                          0{i + 1}
+                        </div>
+                        {cap.priority && (
+                          <span className="font-mono text-[10px] text-muted px-1.5 py-0.5 rounded bg-surface2 border border-border/70">
+                            P{cap.priority}
+                          </span>
+                        )}
                       </div>
-                      {cap.priority && (
-                        <span className="font-mono text-[10px] text-muted px-1.5 py-0.5 rounded bg-surface2 border border-border/70">
-                          P{cap.priority}
-                        </span>
-                      )}
+                      <h3 className="font-display font-semibold text-text text-base mb-2">
+                        {cap.title}
+                      </h3>
+                      <p className="text-xs text-muted leading-relaxed font-sans">
+                        {cap.desc}
+                      </p>
                     </div>
-                    <h3 className="font-display font-semibold text-text text-base mb-2">
-                      {cap.title}
-                    </h3>
-                    <p className="text-xs text-muted leading-relaxed font-sans">
-                      {cap.desc}
-                    </p>
-                  </div>
-                </div>
+                  </SpotlightCard>
+                </Reveal>
               ))}
             </div>
           </div>
@@ -336,11 +301,7 @@ export default function HomePage() {
       {/* FEATURED PROJECTS SECTION (Top 4 Priority Projects) */}
       <section className="py-16 sm:py-24">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <MobileScrollFadeIn
-            offsetClass="translate-y-6"
-            triggerAt={0.85}
-            className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 sm:mb-14"
-          >
+          <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 sm:mb-14">
             <div>
               <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-2">
                 {settings?.featuredProjectsBadge || "// Featured Projects"}
@@ -351,12 +312,12 @@ export default function HomePage() {
             </div>
             <Link
               to="/projects"
-              className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-amber hover:text-cyan transition-colors"
+              className="group inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-amber hover:text-cyan transition-colors"
             >
               <span>view_all_projects({projects.length})</span>
-              <ArrowRight size={14} />
+              <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
             </Link>
-          </MobileScrollFadeIn>
+          </Reveal>
 
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -365,39 +326,40 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
               {top4PriorityProjects.map((project, idx) => (
-                <MobileScrollFadeIn
-                  key={project.id}
-                  delayMs={(idx % 2) * 100}
-                  offsetClass="translate-y-7"
-                  triggerAt={0.88}
-                >
+                <Reveal key={project.id} delayMs={(idx % 2) * 90}>
                   <ProjectCard project={project} />
-                </MobileScrollFadeIn>
+                </Reveal>
               ))}
             </div>
           )}
 
           {/* CRO: Unlockable Premium Case Study */}
-          <UnlockableCaseStudy settings={settings} />
+          <Suspense fallback={<div className="h-64 rounded-2xl border border-border bg-surface/60" />}>
+            <UnlockableCaseStudy settings={settings} />
+          </Suspense>
         </div>
       </section>
 
       {/* 5. WHY FOUNDERS CHOOSE US (Agency Comparison Matrix) */}
-      <section className="py-24 border-t border-border bg-surface/20">
+      <section className="py-24 border-t border-border bg-surface/20 below-fold-section">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <AgencyComparison comparisons={settings?.comparisonData} loading={loading} />
+          <Suspense fallback={<ComparisonSkeleton />}>
+            <AgencyComparison comparisons={settings?.comparisonData} loading={loading} />
+          </Suspense>
         </div>
       </section>
 
       {/* 6. 6-STAGE PROCESS ROADMAP */}
-      <section className="py-24 border-t border-border">
+      <section className="py-24 border-t border-border below-fold-section">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <ProcessRoadmap steps={settings?.processSteps} loading={loading} />
+          <Suspense fallback={<RoadmapSkeleton />}>
+            <ProcessRoadmap steps={settings?.processSteps} loading={loading} />
+          </Suspense>
         </div>
       </section>
 
       {/* TEAM PREVIEW SECTION */}
-      <section className="py-24 border-t border-border bg-surface/30">
+      <section className="py-24 border-t border-border bg-surface/30 below-fold-section">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-14">
             <div>
@@ -451,7 +413,7 @@ export default function HomePage() {
       )}
 
       {/* 11. FAQ ACCORDION */}
-      <section className="py-24 border-t border-border">
+      <section className="py-24 border-t border-border below-fold-section">
         <div className="max-w-4xl mx-auto px-5 sm:px-8">
           <div className="text-center mb-14">
             <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-2">
@@ -465,19 +427,18 @@ export default function HomePage() {
             </p>
           </div>
 
-          <FaqAccordion customFaqs={settings?.faqs} loading={loading} />
+          <Suspense fallback={<FaqSkeleton />}>
+            <FaqAccordion customFaqs={settings?.faqs} loading={loading} />
+          </Suspense>
         </div>
       </section>
 
       {/* 12. STRONG FINAL CTA WITH GUARANTEE */}
       <section className="py-24 border-t border-border">
-        <div className="max-w-5xl mx-auto px-5 sm:px-8 text-center">
-          <div className="p-8 sm:p-14 rounded-2xl border border-border bg-surface relative overflow-hidden shadow-2xl">
-            <div className="absolute top-0 right-0 w-80 h-80 bg-amber/10 rounded-full blur-3xl pointer-events-none"></div>
-            <div className="absolute bottom-0 left-0 w-80 h-80 bg-cyan/10 rounded-full blur-3xl pointer-events-none"></div>
-
+        <Reveal variant="fade-scale" className="max-w-5xl mx-auto px-5 sm:px-8 text-center">
+          <SpotlightCard accent="amber" className="p-8 sm:p-14 rounded-2xl studio-card shadow-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-green/30 bg-green/10 text-green font-mono text-xs mb-4">
-              <span className="w-1.5 h-1.5 rounded-full bg-green animate-pulse"></span>
+              <span className="w-1.5 h-1.5 rounded-full bg-green motion-safe:animate-pulse" aria-hidden="true"></span>
               <span>Accepting New Client Sprints for Q4</span>
             </div>
 
@@ -496,14 +457,14 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center justify-center gap-4">
               <Link
                 to="/contact"
-                className="px-8 py-4 rounded-lg text-sm font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-md active:scale-95 flex items-center gap-2"
+                className="group px-8 py-4 rounded-lg text-sm font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-md btn-micro flex items-center gap-2"
               >
                 <span>Start a Project with Us</span>
-                <ArrowRight size={16} />
+                <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
               </Link>
               <Link
                 to="/services"
-                className="px-6 py-4 rounded-lg text-sm font-mono font-semibold bg-surface2 border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all"
+                className="px-6 py-4 rounded-lg text-sm font-mono font-semibold bg-surface2 border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all btn-micro"
               >
                 Explore Engineering Services
               </Link>
@@ -511,17 +472,17 @@ export default function HomePage() {
 
             <div className="mt-8 pt-6 border-t border-border/60 flex flex-wrap items-center justify-center gap-6 text-xs font-mono text-muted">
               <span className="flex items-center gap-1.5 text-green">
-                <CheckCircle2 size={13} /> Direct Founder Communication
+                <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden="true" /> Direct Founder Communication
               </span>
               <span className="flex items-center gap-1.5 text-cyan">
-                <CheckCircle2 size={13} /> 100% IP & Repo Ownership
+                <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden="true" /> 100% IP &amp; Repo Ownership
               </span>
               <span className="flex items-center gap-1.5 text-amber">
-                <CheckCircle2 size={13} /> 14-Day Free Bug Warranty
+                <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden="true" /> 14-Day Free Bug Warranty
               </span>
             </div>
-          </div>
-        </div>
+          </SpotlightCard>
+        </Reveal>
       </section>
     </div>
   );

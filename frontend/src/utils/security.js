@@ -11,6 +11,7 @@
  */
 
 import React from 'react';
+import DOMPurify from 'dompurify';
 
 // Whitelist of allowed protocols for external navigation
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:']);
@@ -89,8 +90,8 @@ export function sanitizeInput(input, maxLength = 3000) {
   // Strip null bytes and non-printable control characters (except newline, tab, carriage return)
   let sanitized = input.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
 
-  // Strip HTML tags using regex
-  sanitized = sanitized.replace(/<[^>]*>?/gm, '');
+  // Strip HTML/XML/comment tags without corrupting legitimate '<' math/code comparisons
+  sanitized = sanitized.replace(/<\/?[a-zA-Z!?][^>]*>?/gm, '');
 
   // Truncate to maximum length
   if (sanitized.length > maxLength) {
@@ -296,4 +297,88 @@ export function safeWindowOpen(url) {
     return null;
   }
   return window.open(safe, '_blank', 'noopener,noreferrer');
+}
+
+/**
+ * Reads a named cookie from document.cookie in browser contexts safely.
+ * Returns null in non-browser/SSR contexts or if absent.
+ */
+export function getCookie(name) {
+  if (typeof document === 'undefined' || !name) return null;
+  const target = `${encodeURIComponent(name)}=`;
+  const parts = document.cookie ? document.cookie.split(';') : [];
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(target)) {
+      try {
+        return decodeURIComponent(trimmed.slice(target.length));
+      } catch {
+        return trimmed.slice(target.length);
+      }
+    }
+  }
+  return null;
+}
+
+const RICH_TEXT_ALLOWED_TAGS = [
+  'b', 'i', 'em', 'strong', 'a', 'p', 'br', 'ul', 'ol', 'li', 'code', 'pre', 'blockquote', 'h2', 'h3', 'h4'
+];
+const RICH_TEXT_ALLOWED_ATTR = ['href', 'target', 'rel'];
+
+let domPurifyHookAttached = false;
+function ensureDomPurifyConfigured() {
+  if (typeof window === 'undefined' || !DOMPurify || typeof DOMPurify.sanitize !== 'function') {
+    return null;
+  }
+  if (!domPurifyHookAttached && typeof DOMPurify.addHook === 'function') {
+    DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+      if (node.tagName === 'A') {
+        const href = node.getAttribute('href');
+        node.setAttribute('href', sanitizeUrl(href));
+        node.setAttribute('rel', 'noopener noreferrer');
+        node.setAttribute('target', '_blank');
+      }
+    });
+    domPurifyHookAttached = true;
+  }
+  return DOMPurify;
+}
+
+/**
+ * Sanitizes rich HTML strictly via DOMPurify (or escapes HTML tags in Node/SSR fallbacks).
+ * Also passes output through a Trusted Types policy when supported by the browser.
+ */
+export function sanitizeRichText(dirtyHtml) {
+  if (!dirtyHtml || typeof dirtyHtml !== 'string') return '';
+  const purifier = ensureDomPurifyConfigured();
+  if (!purifier) {
+    return sanitizeInput(dirtyHtml, 50000);
+  }
+  return purifier.sanitize(dirtyHtml, {
+    ALLOWED_TAGS: RICH_TEXT_ALLOWED_TAGS,
+    ALLOWED_ATTR: RICH_TEXT_ALLOWED_ATTR,
+    ALLOW_DATA_ATTR: false,
+    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form'],
+    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'style'],
+  });
+}
+
+let cachedTrustedPolicy = null;
+export function toTrustedHtml(dirtyHtml) {
+  const clean = sanitizeRichText(dirtyHtml);
+  if (typeof window !== 'undefined' && window.trustedTypes?.createPolicy) {
+    if (!cachedTrustedPolicy) {
+      try {
+        cachedTrustedPolicy = window.trustedTypes.createPolicy('syntax-studio-dompurify', {
+          createHTML: (input) => sanitizeRichText(input),
+        });
+      } catch {
+        cachedTrustedPolicy = null;
+      }
+    }
+    if (cachedTrustedPolicy) {
+      return cachedTrustedPolicy.createHTML(clean);
+    }
+  }
+  return clean;
 }

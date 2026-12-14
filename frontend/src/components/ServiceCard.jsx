@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ArrowRight, Clock, Sparkles, Tag } from 'lucide-react';
+import { CheckCircle2, ArrowRight, Clock, Tag } from 'lucide-react';
+import { SpotlightCard } from './MotionPrimitives';
 
 export default function ServiceCard({ service, currencySymbol = '₹' }) {
   const {
@@ -23,9 +24,7 @@ export default function ServiceCard({ service, currencySymbol = '₹' }) {
     : null;
 
   return (
-    <div className="rounded-2xl border border-border bg-surface hover:border-cyan/40 p-6 sm:p-8 hover-lift flex flex-col justify-between transition-all duration-300 relative group overflow-hidden shadow-lg">
-      {/* Ambient hover glow */}
-      <div className="absolute top-0 right-0 w-48 h-48 bg-cyan/5 rounded-full blur-3xl pointer-events-none group-hover:bg-cyan/10 transition-colors" />
+    <SpotlightCard accent="cyan" className="rounded-2xl studio-card hover:border-cyan/45 p-6 sm:p-8 hover-lift flex flex-col justify-between transition-all duration-300 relative group shadow-lg">
 
       <div>
         {/* Header with service index and timeline */}
@@ -119,20 +118,20 @@ export default function ServiceCard({ service, currencySymbol = '₹' }) {
         <div className="flex items-center justify-between gap-3">
           <Link
             to={`/contact?projectType=${encodeURIComponent(title)}`}
-            className="flex-1 py-2.5 px-4 rounded-xl text-xs font-mono font-bold bg-amber text-ink hover:bg-amber/90 transition-all text-center active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
+            className="flex-1 py-2.5 px-4 rounded-xl text-xs font-mono font-bold bg-amber text-ink hover:bg-amber/90 transition-all text-center btn-micro flex items-center justify-center gap-1.5 shadow-sm"
           >
             <span>Book Scope ({title.split(' ')[0]})</span>
-            <ArrowRight size={13} />
+            <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
           </Link>
           <Link
             to="/services#estimator"
-            className="py-2.5 px-3 rounded-xl text-xs font-mono bg-surface2 border border-border text-muted hover:text-text hover:border-amber/50 transition-colors"
+            className="py-2.5 px-3 rounded-xl text-xs font-mono bg-surface2 border border-border text-muted hover:text-text hover:border-amber/50 transition-colors btn-micro"
             title="Calculate scope in estimator"
           >
             calc()
           </Link>
         </div>
       </div>
-    </div>
+    </SpotlightCard>
   );
 }

@@ -1,0 +1,227 @@
+import { createClient } from 'redis';
+import { RedisStore } from 'rate-limit-redis';
+import { safeLogger } from '../utils/logSanitizer.js';
+
+let redisClient = null;
+let redisConnecting = false;
+let redisReady = false;
+let lastRedisError = '';
+
+const KEY_PREFIX = 'syntax_studio:';
+
+const ATOMIC_INCR_EXPIRE_LUA = `
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+end
+return current
+`;
+
+export function isRedisConfigured() {
+  return Boolean(process.env.REDIS_URL && process.env.REDIS_URL.trim().length > 0);
+}
+
+/**
+ * In production, Redis is mandatory unless ALLOW_SINGLE_INSTANCE_MEMORY_STORE=true
+ * (or legacy ALLOW_MEMORY_STORE_IN_PRODUCTION=true) is explicitly opted into.
+ * Zero silent fallback to MemoryStore in production.
+ */
+export function isRedisMandatory() {
+  if (process.env.REQUIRE_REDIS === 'true') {
+    return true;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    const explicitSingleInstanceOptIn =
+      process.env.ALLOW_SINGLE_INSTANCE_MEMORY_STORE === 'true' ||
+      process.env.ALLOW_MEMORY_STORE_IN_PRODUCTION === 'true';
+    return !explicitSingleInstanceOptIn;
+  }
+  return false;
+}
+
+export function isRedisReady() {
+  if (!redisClient) return false;
+  return Boolean(redisReady && redisClient.isOpen && redisClient.isReady);
+}
+
+export function getRedisStatus() {
+  return {
+    configured: isRedisConfigured(),
+    mandatory: isRedisMandatory(),
+    ready: isRedisReady(),
+    tlsEnabled: isRedisConfigured() ? process.env.REDIS_URL.trim().startsWith('rediss://') : false,
+    lastError: lastRedisError || null,
+  };
+}
+
+/**
+ * Lazily initializes an optional Redis client from REDIS_URL (supports TLS `rediss://` and password auth).
+ * Returns null cleanly when REDIS_URL is not configured (explicit local development mode).
+ */
+export function getOrInitRedisClient() {
+  if (!isRedisConfigured()) {
+    if (isRedisMandatory()) {
+      safeLogger.error(
+        '[SECURITY CRITICAL] Distributed Redis is mandatory in production (REDIS_URL missing). Sensitive auth/MFA/rate-limit endpoints will fail closed (HTTP 503).'
+      );
+    }
+    return null;
+  }
+  if (redisClient) return redisClient;
+
+  const url = process.env.REDIS_URL.trim();
+  const isTls = url.startsWith('rediss://');
+
+  redisClient = createClient({
+    url,
+    socket: {
+      ...(isTls
+        ? {
+            tls: true,
+            rejectUnauthorized: process.env.REDIS_TLS_REJECT_UNAUTHORIZED !== 'false',
+          }
+        : {}),
+      connectTimeout: 5000,
+      reconnectStrategy: (retries) => {
+        if (retries > 10) return false;
+        return Math.min(retries * 200, 3000);
+      },
+    },
+  });
+
+  redisClient.on('ready', () => {
+    redisReady = true;
+    lastRedisError = '';
+    safeLogger.info('[Redis] Connected for distributed security state and rate limiting.');
+  });
+
+  redisClient.on('end', () => {
+    redisReady = false;
+  });
+
+  redisClient.on('error', (err) => {
+    redisReady = false;
+    lastRedisError = err?.message || 'Redis connection error';
+    safeLogger.warn('[Redis] Distributed store error:', lastRedisError);
+  });
+
+  if (!redisConnecting) {
+    redisConnecting = true;
+    redisClient.connect().catch((err) => {
+      redisReady = false;
+      redisConnecting = false;
+      lastRedisError = err?.message || 'Initial Redis connection failed';
+      safeLogger.warn('[Redis] Initial connect failed:', lastRedisError);
+    });
+  }
+
+  return redisClient;
+}
+
+/**
+ * Atomically sets a key with TTL (seconds) in shared Redis.
+ */
+export async function redisSetEx(key, ttlSeconds, value = '1') {
+  const client = getOrInitRedisClient();
+  if (!client || !isRedisReady()) {
+    if (isRedisMandatory() || isRedisConfigured()) {
+      throw new Error('Redis store unavailable for write operation');
+    }
+    return false;
+  }
+  const safeTtl = Math.max(1, Math.ceil(Number(ttlSeconds) || 60));
+  await client.set(`${KEY_PREFIX}${key}`, String(value), { EX: safeTtl });
+  return true;
+}
+
+/**
+ * Checks whether a key exists in shared Redis.
+ */
+export async function redisExists(key) {
+  const client = getOrInitRedisClient();
+  if (!client || !isRedisReady()) {
+    if (isRedisMandatory() || isRedisConfigured()) {
+      throw new Error('Redis store unavailable for read check');
+    }
+    return false;
+  }
+  const count = await client.exists(`${KEY_PREFIX}${key}`);
+  return Number(count) > 0;
+}
+
+/**
+ * Atomically increments a counter and applies an expiration window on first creation via Lua script.
+ */
+export async function redisIncrWithExpiry(key, ttlSeconds) {
+  const client = getOrInitRedisClient();
+  if (!client || !isRedisReady()) {
+    if (isRedisMandatory() || isRedisConfigured()) {
+      throw new Error('Redis store unavailable for atomic counter increment');
+    }
+    return null;
+  }
+  const safeTtl = Math.max(1, Math.ceil(Number(ttlSeconds) || 60));
+  const fullKey = `${KEY_PREFIX}${key}`;
+  const result = await client.eval(ATOMIC_INCR_EXPIRE_LUA, {
+    keys: [fullKey],
+    arguments: [String(safeTtl)],
+  });
+  return Number(result);
+}
+
+/**
+ * Reads an integer counter from Redis (returns 0 if absent).
+ */
+export async function redisGetInt(key) {
+  const client = getOrInitRedisClient();
+  if (!client || !isRedisReady()) {
+    if (isRedisMandatory() || isRedisConfigured()) {
+      throw new Error('Redis store unavailable for counter read');
+    }
+    return null;
+  }
+  const val = await client.get(`${KEY_PREFIX}${key}`);
+  return val ? parseInt(val, 10) || 0 : 0;
+}
+
+/**
+ * Deletes a key from shared Redis.
+ */
+export async function redisDel(key) {
+  const client = getOrInitRedisClient();
+  if (!client || !isRedisReady()) {
+    if (isRedisMandatory() || isRedisConfigured()) {
+      throw new Error('Redis store unavailable for delete');
+    }
+    return false;
+  }
+  await client.del(`${KEY_PREFIX}${key}`);
+  return true;
+}
+
+/**
+ * Creates a `rate-limit-redis` atomic store for express-rate-limit v7+.
+ * Returns undefined ONLY when Redis is not configured in explicit dev/single-instance mode.
+ */
+export function createRedisRateLimitStore(prefix = 'rl:') {
+  const client = getOrInitRedisClient();
+  if (!client) return undefined;
+
+  return new RedisStore({
+    prefix: `${KEY_PREFIX}${prefix}:`,
+    sendCommand: (...args) => client.sendCommand(args),
+  });
+}
+
+export async function closeRedisClient() {
+  if (redisClient && redisClient.isOpen) {
+    try {
+      await redisClient.quit();
+    } catch {
+      await redisClient.disconnect().catch(() => {});
+    }
+  }
+  redisReady = false;
+  redisConnecting = false;
+  redisClient = null;
+}

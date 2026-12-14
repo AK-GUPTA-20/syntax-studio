@@ -50,12 +50,12 @@ export const handleSendVerification = async (req, res, next) => {
         429
       );
     }
-    return ApiResponse.error(
-      res,
-      error.message || 'Failed to dispatch verification email. Please try again.',
-      null,
-      error.status || 500
-    );
+    const status = error.status || 500;
+    const safeMsg =
+      status >= 500 && config.nodeEnv === 'production'
+        ? 'Failed to dispatch verification email. Please try again later.'
+        : error.message || 'Failed to dispatch verification email. Please try again.';
+    return ApiResponse.error(res, safeMsg, null, status);
   }
 };
 
@@ -140,6 +140,10 @@ export const handleCheckVerificationStatus = async (req, res) => {
       isVerified
     });
   } catch (error) {
-    return ApiResponse.error(res, error.message, null, 500);
+    const safeMsg =
+      config.nodeEnv === 'production'
+        ? 'Unable to verify email status right now.'
+        : error.message;
+    return ApiResponse.error(res, safeMsg, null, 500);
   }
 };

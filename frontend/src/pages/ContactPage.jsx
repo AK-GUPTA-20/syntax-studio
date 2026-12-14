@@ -40,6 +40,7 @@ import {
   verifyEmailOtpApi
 } from '../api/client';
 import { sanitizeInput, sanitizePromoCode, SafeExternalLink } from '../utils/security';
+import { contactInquirySchema } from '../utils/validationSchemas';
 import { trackEvent } from '../utils/analytics';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import {
@@ -389,7 +390,7 @@ export default function ContactPage() {
       const isPromoActive = settings?.promoActive !== false;
       if (isPromoActive && preselectedCode.toLowerCase() === activeCode.toLowerCase()) {
         setAppliedDiscount({ code: activeCode, percent: discountPercent, label: settings?.discountLabel || `${discountPercent}% Special Studio Discount` });
-        setCodeFeedback(`✓ Promo code "${activeCode}" automatically applied! ${discountPercent}% discount activated.`);
+        setCodeFeedback(`Promo code "${activeCode}" automatically applied. ${discountPercent}% discount activated.`);
       }
     }
   }, [preselectedCode, settings]);
@@ -425,7 +426,7 @@ export default function ContactPage() {
     if (!isPromoActive) { setCodeFeedback('This promo code is currently inactive.'); setAppliedDiscount(null); return; }
     if (input.toLowerCase() === activeCode.toLowerCase()) {
       setAppliedDiscount({ code: activeCode, percent: discountPercent, label: settings?.discountLabel || `${discountPercent}% Special Studio Discount` });
-      setCodeFeedback(`✓ Promo code "${activeCode}" applied! ${discountPercent}% discount activated.`);
+      setCodeFeedback(`Promo code "${activeCode}" applied. ${discountPercent}% discount activated.`);
     } else {
       setAppliedDiscount(null); setCodeFeedback('Invalid promo code. Please check the spelling and try again.');
     }
@@ -516,7 +517,7 @@ export default function ContactPage() {
       setEmailOtpSent(true);
       setEmailTimer(res.data?.cooldownSeconds || 60);
       if (res.data?.devFallback && res.data?.devOtp) {
-        setEmailSuccess(`Dev Mode: Your OTP is [ ${res.data.devOtp} ] (Resend key suspended — update RESEND_API_KEY)`);
+        setEmailSuccess(`Dev Mode: Your OTP is [ ${res.data.devOtp} ]`);
       } else {
         setEmailSuccess(res.data?.devNotice
           ? 'Code generated! Check backend terminal for OTP (dev mode).'
@@ -524,7 +525,7 @@ export default function ContactPage() {
         );
         // Spam folder reminder toast — fires after short delay so success msg appears first
         setTimeout(() => {
-          showToast("📬 Email sent! Can't find it? Check your spam or promotions folder.", 'info');
+          showToast("Email sent. Can't find it? Check your spam or promotions folder.", 'info');
         }, 1800);
       }
     } catch (err) {
@@ -555,10 +556,18 @@ export default function ContactPage() {
     setSuccessMessage(null); setErrorMessage(null);
 
     if (!termsAccepted) { setErrorMessage('Please accept the Terms & Conditions before submitting.'); return; }
-    if (!formData.name.trim() || formData.name.trim().length < 2) { setErrorMessage('Please enter your full name (at least 2 characters).'); return; }
+    const schemaCheck = contactInquirySchema.safeParse({
+      name: formData.name,
+      email: formData.email,
+      phone: formData.phone,
+      message: formData.message,
+    });
+    if (!schemaCheck.success) {
+      setErrorMessage(schemaCheck.error.issues[0]?.message || 'Please review the highlighted fields.');
+      return;
+    }
     if (!emailValidation.isValid) { setErrorMessage(emailValidation.error); return; }
     if (formData.phone.trim() && !phoneValidation.isValid) { setErrorMessage(phoneValidation.error); return; }
-    if (!formData.message.trim() || formData.message.trim().length < 10) { setErrorMessage('Please provide project details (at least 10 characters).'); return; }
     if (!isEmailVerified && !isPhoneVerified) { setErrorMessage('Verification required: Please verify your Work Email or Indian Mobile Number before submitting.'); return; }
 
     setSubmitting(true);
@@ -810,7 +819,7 @@ export default function ContactPage() {
                       {/* Email */}
                       <Field
                         label="Work Email Address" required
-                        badge={<StatusBadge verified={isEmailVerified} label="Verified ✓" />}
+                        badge={<StatusBadge verified={isEmailVerified} label="Verified" />}
                         error={touched.email && !emailValidation.isValid ? emailValidation.error : null}
                       >
                         <div className="flex flex-col sm:flex-row gap-2">
@@ -1238,10 +1247,14 @@ export default function ContactPage() {
                       {/* Verification status row */}
                       <div className="flex flex-wrap gap-3 font-mono text-xs">
                         <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border ${isEmailVerified ? 'border-green/40 bg-green/10 text-green' : 'border-border bg-surface2 text-muted'}`}>
-                          <Mail size={12} /> Email {isEmailVerified ? '✓' : '—'}
+                          <Mail size={12} strokeWidth={1.75} aria-hidden="true" />
+                          <span>Email</span>
+                          {isEmailVerified ? <CheckCheck size={12} strokeWidth={2} aria-hidden="true" /> : <span>—</span>}
                         </span>
                         <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border ${isPhoneVerified ? 'border-green/40 bg-green/10 text-green' : 'border-border bg-surface2 text-muted'}`}>
-                          <Phone size={12} /> Phone {isPhoneVerified ? '✓' : '—'}
+                          <Phone size={12} strokeWidth={1.75} aria-hidden="true" />
+                          <span>Phone</span>
+                          {isPhoneVerified ? <CheckCheck size={12} strokeWidth={2} aria-hidden="true" /> : <span>—</span>}
                         </span>
                       </div>
 

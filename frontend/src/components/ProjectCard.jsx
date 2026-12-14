@@ -38,7 +38,7 @@ export default function ProjectCard({ project }) {
   );
 
   return (
-    <article className="group rounded-xl border border-border bg-surface overflow-hidden hover-lift flex flex-col justify-between transition-all duration-300">
+    <article className="group rounded-xl studio-card overflow-hidden hover-lift flex flex-col justify-between transition-all duration-300">
       {/* Top Header Bar */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-surface2/60 text-xs font-mono">
         <div className="flex items-center gap-2">
@@ -74,10 +74,12 @@ export default function ProjectCard({ project }) {
         </div>
       </div>
 
-      {/* Clickable Image Banner (Opens live website or 404 not available page) */}
-      <div
+      {/* Clickable Image Banner (Semantic button for keyboard & screen reader accessibility) */}
+      <button
+        type="button"
         onClick={handleImageClick}
-        className="relative h-48 w-full overflow-hidden bg-surface2 cursor-pointer group/img border-b border-border/60"
+        aria-label={hasLiveDeploy ? `Launch ${title} live website` : `View ${title} deployment details`}
+        className="relative h-48 w-full overflow-hidden bg-surface2 cursor-pointer group/img border-b border-border/60 text-left block"
         title={hasLiveDeploy ? `Click to launch ${title} live website` : `${title} — Deployment Unavailable (Click for details)`}
       >
         <img
@@ -91,20 +93,20 @@ export default function ProjectCard({ project }) {
             e.currentTarget.onerror = null;
             e.currentTarget.src = 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80';
           }}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-105"
+          className="w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover/img:scale-105"
         />
 
         {/* Overlay with Launch or 404 Badge */}
-        <div className="absolute inset-0 bg-ink/50 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center p-4">
+        <div className="absolute inset-0 bg-ink/50 opacity-0 group-hover/img:opacity-100 group-focus-visible/img:opacity-100 transition-opacity flex items-center justify-center p-4">
           <div className="px-4 py-2 rounded-lg bg-ink/90 border border-amber/60 text-amber font-mono text-xs font-semibold flex items-center gap-2 shadow-2xl backdrop-blur-sm">
             {hasLiveDeploy ? (
               <>
-                <ExternalLink size={14} />
+                <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
                 <span>Launch Live Website ↗</span>
               </>
             ) : (
               <>
-                <AlertTriangle size={14} className="text-red" />
+                <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" className="text-red" />
                 <span className="text-red">Deployment Not Available (404) ↗</span>
               </>
             )}
@@ -115,7 +117,7 @@ export default function ProjectCard({ project }) {
         <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-md bg-ink/80 border border-border text-[10px] font-mono text-cyan flex items-center gap-1.5 backdrop-blur-sm shadow-md">
           {hasLiveDeploy ? (
             <>
-              <span className="w-1.5 h-1.5 rounded-full bg-green animate-pulse"></span>
+              <span className="w-1.5 h-1.5 rounded-full bg-green motion-safe:animate-pulse"></span>
               <span>click to open site</span>
             </>
           ) : (
@@ -125,7 +127,7 @@ export default function ProjectCard({ project }) {
             </>
           )}
         </div>
-      </div>
+      </button>
 
       {/* Main Body */}
       <div className="p-6 flex-1 flex flex-col justify-between">
@@ -149,8 +151,9 @@ export default function ProjectCard({ project }) {
                   {project.customerName || 'Verified Client'}
                 </span>
               </div>
-              <span className="text-[10px] text-green font-semibold">
-                {project.customerRating}★
+              <span className="text-[10px] text-green font-semibold inline-flex items-center gap-1">
+                <span>{project.customerRating}</span>
+                <Star size={10} strokeWidth={1.75} className="text-amber fill-amber" aria-hidden="true" />
               </span>
             </div>
           )}
@@ -184,7 +187,7 @@ export default function ProjectCard({ project }) {
               className="flex items-center gap-1 text-cyan hover:text-amber transition-colors font-semibold ml-auto"
             >
               <span>case_study()</span>
-              <ArrowUpRight size={13} />
+              <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
             </Link>
           </div>
         </div>

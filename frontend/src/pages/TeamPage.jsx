@@ -19,6 +19,7 @@ import {
 import { getTeam, getSettings } from '../api/client';
 import TeamCard from '../components/TeamCard';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
+import { Reveal } from '../components/MotionPrimitives';
 
 const ADVANTAGE_ICONS = [MessageSquare, Cpu, GitBranch, Shield, Zap, Layers];
 const ADVANTAGE_COLORS = ['text-cyan', 'text-amber', 'text-green', 'text-cyan', 'text-amber'];
@@ -93,8 +94,10 @@ export default function TeamPage() {
       {/* Founders Cards */}
       <h2 className="sr-only">Co-Founders &amp; Core Engineers</h2>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-20">
-        {team.map((member) => (
-          <TeamCard key={member.id} member={member} />
+        {team.map((member, idx) => (
+          <Reveal key={member.id} delayMs={idx * 90}>
+            <TeamCard member={member} />
+          </Reveal>
         ))}
       </div>
 

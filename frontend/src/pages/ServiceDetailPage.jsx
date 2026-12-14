@@ -16,6 +16,8 @@ import ProjectCard from '../components/ProjectCard';
 import FaqAccordion from '../components/FaqAccordion';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { toSlug, SERVICE_OG_IMAGES } from '../utils/seoHelpers';
+import { ServiceDetailSkeleton } from '../components/SkeletonLoader';
+import { Reveal } from '../components/MotionPrimitives';
 
 export default function ServiceDetailPage() {
   const { slug } = useParams();
@@ -87,11 +89,7 @@ export default function ServiceDetailPage() {
   }, [service, projects]);
 
   if (loading) {
-    return (
-      <div className="pt-[116px] sm:pt-32 pb-28 max-w-5xl mx-auto px-5 sm:px-8 text-center font-mono text-sm text-muted">
-        <span className="text-amber">⏳</span> loading_service_module({slug})...
-      </div>
-    );
+    return <ServiceDetailSkeleton />;
   }
 
   if (!service) {

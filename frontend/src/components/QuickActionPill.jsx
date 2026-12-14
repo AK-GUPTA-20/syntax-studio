@@ -121,16 +121,16 @@ export default function QuickActionPill() {
       ) : (
         /* Collapsed Floating Pill */
         <button
+          type="button"
           onClick={() => setIsOpen(true)}
-          className="group flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-surface/90 border border-border hover:border-amber/60 text-text hover:text-amber shadow-2xl backdrop-blur-md transition-all hover:scale-105 active:scale-95"
+          className="group flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-surface/90 border border-border hover:border-amber/60 text-text hover:text-amber shadow-2xl backdrop-blur-md transition-colors btn-micro"
           aria-label="Open reachout widget"
         >
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green opacity-75"></span>
+          <span className="relative flex h-2 w-2" aria-hidden="true">
             <span className="relative inline-flex rounded-full h-2 w-2 bg-green"></span>
           </span>
           <span className="text-xs font-bold text-text group-hover:text-amber transition-colors flex items-center gap-1.5">
-            <Sparkles size={13} className="text-amber" />
+            <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" className="text-amber" />
             <span>Estimate Scope</span>
           </span>
         </button>

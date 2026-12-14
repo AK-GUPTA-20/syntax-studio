@@ -4,12 +4,17 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   build: {
+    sourcemap: false,
+    cssCodeSplit: true,
+    minify: 'esbuild',
     rollupOptions: {
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-icons': ['lucide-react'],
-          'vendor-firebase': ['firebase/app', 'firebase/auth']
+          'vendor-firebase': ['firebase/app', 'firebase/auth'],
+          'vendor-dompurify': ['dompurify'],
+          'vendor-zod': ['zod']
         }
       }
     }

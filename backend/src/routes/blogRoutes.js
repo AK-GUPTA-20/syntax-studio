@@ -6,7 +6,7 @@ import {
   updateBlogPost,
   deleteBlogPost
 } from '../controllers/blogController.js';
-import { requireAdmin } from '../middleware/authMiddleware.js';
+import { requireAdmin, requireRole, requireStepUp } from '../middleware/authMiddleware.js';
 import {
   validateBlogPostInput,
   validateBlogIdParam,
@@ -18,8 +18,8 @@ const router = Router();
 router.get('/', getAllBlogPosts);
 router.get('/:slug', validateBlogSlugParam, getBlogPostBySlug);
 
-router.post('/', requireAdmin, validateBlogPostInput, createBlogPost);
-router.put('/:id', requireAdmin, validateBlogIdParam, validateBlogPostInput, updateBlogPost);
-router.delete('/:id', requireAdmin, validateBlogIdParam, deleteBlogPost);
+router.post('/', requireAdmin, requireRole('admin'), validateBlogPostInput, createBlogPost);
+router.put('/:id', requireAdmin, requireRole('admin'), validateBlogIdParam, validateBlogPostInput, updateBlogPost);
+router.delete('/:id', requireAdmin, requireRole('admin'), requireStepUp({ maxAgeSeconds: 15 * 60 }), validateBlogIdParam, deleteBlogPost);
 
 export default router;

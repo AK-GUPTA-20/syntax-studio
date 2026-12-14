@@ -164,16 +164,24 @@ service cloud.firestore {
     // Document ID: normalized email address
     // Access: Server-side only via Firebase Admin SDK
     //
+    // Collection: adminMfaConfig
+    // Document ID: 'primary' (or admin MFA config identifier)
+    // Access: Server-side only via Firebase Admin SDK (encrypted TOTP secrets
+    //         and hashed recovery codes; must never be exposed to clients)
+    //
     // ===============================================================
 
     // ===============================================================
     // Helper Functions
     // ===============================================================
 
-    // Check whether a blog post is explicitly marked as published.
-    // Prevents direct Firestore client SDK queries from reading drafts.
+    // Check whether a blog post exists and is explicitly marked as published.
+    // Prevents direct Firestore client SDK queries from reading drafts and
+    // safely guards against null resources or non-boolean `published` values.
     function isPublishedPost() {
-      return resource.data.published == true;
+      return resource != null &&
+             resource.data.published is bool &&
+             resource.data.published == true;
     }
 
     // ===============================================================
@@ -253,6 +261,11 @@ service cloud.firestore {
 
     // Email OTP hashes & verification tokens
     match /emailVerifications/{verificationId} {
+      allow read, write: if false;
+    }
+
+    // Admin TOTP MFA configuration (encrypted secrets & recovery code hashes)
+    match /adminMfaConfig/{docId} {
       allow read, write: if false;
     }
 

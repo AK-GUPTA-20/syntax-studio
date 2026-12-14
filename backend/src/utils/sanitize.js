@@ -41,8 +41,8 @@ export function sanitizeInput(input, maxLength = 5000) {
   // 1. Remove null bytes and non-printable control characters (keep \r, \n, \t)
   let cleaned = input.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
 
-  // 2. Strip HTML tags and script/style tags
-  cleaned = cleaned.replace(/<[^>]*>?/gm, '');
+  // 2. Strip HTML/XML/comment tags without corrupting legitimate comparison operators (e.g. "< 50ms")
+  cleaned = cleaned.replace(/<\/?[a-zA-Z!?][^>]*>?/gm, '');
 
   // 3. Remove inline javascript/data URI protocol strings
   cleaned = cleaned.replace(/javascript\s*:/gi, '');

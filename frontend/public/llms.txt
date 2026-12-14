@@ -18,11 +18,11 @@ Syntax Studio builds custom, hand-coded web software without template bloat or m
 ## Projects and Case Studies
 
 - [All Projects & Case Studies](https://syntax-studio-sigma.vercel.app/projects): Filterable portfolio of Syntax Studio production web applications, e-commerce systems, and backend architectures.
-- [Stitch — Clothing E-Commerce Web App](https://syntax-studio-sigma.vercel.app/projects/project-stitch-clothing): Interactive clothing e-commerce web application with 3D clothing visualization, product customization, OTP-based verification, and checkout built with React, Node.js, Tailwind CSS, and MongoDB.
+- [Stitch Clothing — Multi-Seller Fashion E-Commerce Platform](https://syntax-studio-sigma.vercel.app/projects/project-stitch-clothing): Full-stack multi-seller clothing e-commerce platform with interactive garment decal customization, OTP verification, seller KYC/payout portals, and admin controls built with Next.js, TypeScript, Express, and MongoDB.
 - [Lakshya Corporate Hub](https://syntax-studio-sigma.vercel.app/projects/lakshya-corporate-hub): Centralized career management system with dynamic job domains, real-time opening counts, online candidate applications, and an administrative recruitment dashboard.
 - [GreenCart — Direct Vendor E-Commerce Platform](https://syntax-studio-sigma.vercel.app/projects/greencart): Multi-tenant e-commerce marketplace enabling local produce and dairy vendors to sell directly online with custom storefronts, vendor dashboards, JWT/RBAC auth, and optimized database indexing.
 - [Agora — Debate & Community Hub](https://syntax-studio-sigma.vercel.app/projects/agora-debate): Full-stack collegiate debate tournament portal featuring synchronized real-time Socket.io parliamentary timers, automated team pairings, and adjudicator scorecards.
-- [Grow-Easy — AI CSV Importer](https://syntax-studio-sigma.vercel.app/projects/groweasy-ai-csv-importer): Next.js web application powered by the Gemini API automating CSV parsing, semantic header mapping, and schema validation.
+- [GrowEasy — AI CSV Importer & CRM Schema Mapper](https://syntax-studio-sigma.vercel.app/projects/groweasy-ai-csv-importer): Next.js web application powered by the Gemini API automating CSV parsing, semantic header mapping, and schema validation for lead spreadsheets up to 5MB.
 - [Atomic Banking Ledger & Transaction Engine](https://syntax-studio-sigma.vercel.app/projects/banking-ledger): High-concurrency financial ledger engine enforcing double-entry bookkeeping, pessimistic concurrency control, RBAC, and immutable transaction audit trails with Node.js, PostgreSQL, and Docker.
 
 ## Team
@@ -34,7 +34,7 @@ Syntax Studio builds custom, hand-coded web software without template bloat or m
 ## Blog and Resources
 
 - [Engineering Blog](https://syntax-studio-sigma.vercel.app/blog): Technical dispatches on database indexing, API scalability, React architecture, and security.
-- [Database Indexing & Schema Design for High-Throughput REST APIs](https://syntax-studio-sigma.vercel.app/blog/rest-api-indexing-strategies-for-scale): Technical article on B-Tree indexing, query planning, covered queries, and Redis caching strategies.
+- [Database Indexing & Schema Design for High-Throughput REST APIs](https://syntax-studio-sigma.vercel.app/blog/rest-api-indexing-strategies-for-scale): Technical article covering B-Tree indexing, Equality-Sort-Range compound index design, query plan inspection, cursor pagination, and write-amplification trade-offs.
 
 ## Contact
 

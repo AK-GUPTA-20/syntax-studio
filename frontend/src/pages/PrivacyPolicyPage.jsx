@@ -83,10 +83,10 @@ export default function PrivacyPolicyPage() {
           return (
             <section
               key={section.title}
-              className="rounded-xl border border-border bg-surface p-6 sm:p-8 space-y-2.5"
+              className="rounded-xl studio-card p-6 sm:p-8 space-y-2.5"
             >
               <div className="flex items-center gap-2.5">
-                <Icon size={18} className="text-amber shrink-0" />
+                <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="text-amber shrink-0" />
                 <h2 className="font-display text-lg sm:text-xl font-bold text-text">
                   {section.title}
                 </h2>

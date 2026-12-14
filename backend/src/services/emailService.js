@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import { config } from '../config/env.js';
+import { escapeHtml, sanitizeInput } from '../utils/sanitize.js';
 
 let resendInstance = null;
 
@@ -13,9 +14,17 @@ const getResend = () => {
 };
 
 const FROM_SENDER  = () => (config.resend.fromEmail || 'Syntax Studio <noreply@support-studio.work.gd>').trim();
-const TEAM_URL     = 'https://syntax-studio.vercel.app/team';
-const WEBSITE_URL  = 'https://syntax-studio.vercel.app';
+const WEBSITE_URL  = () => (config.clientUrl && !config.clientUrl.includes('localhost') ? config.clientUrl : 'https://syntax-studio-sigma.vercel.app').replace(/\/+$/, '');
+const TEAM_URL     = () => `${WEBSITE_URL()}/team`;
 const CURRENT_YEAR = () => new Date().getFullYear();
+
+function safeEmailHref(url = '') {
+  const raw = String(url || '').trim();
+  if (/^(https?:\/\/|upi:\/\/)/i.test(raw)) {
+    return escapeHtml(raw);
+  }
+  return '#';
+}
 
 // ─── Shared CSS ───────────────────────────────────────────────────────────────
 const BASE_STYLES = `
@@ -98,13 +107,13 @@ export const generateVerificationEmailHtml = ({ otp, verificationUrl, email, exp
           <td class="content" style="padding:30px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
             <h2 class="h2" style="font-size:20px;font-weight:700;color:#f8fafc;margin:0 0 14px;">Verify Your Email Address</h2>
             <p class="p" style="font-size:14px;line-height:1.65;color:#94a3b8;margin:0 0 18px;">
-              We received a request to verify <strong>${email}</strong> for a project inquiry at Syntax Studio.<br>
+              We received a request to verify <strong>${escapeHtml(email)}</strong> for a project inquiry at Syntax Studio.<br>
               Use the button below or enter the 6-digit code directly in the contact form.
             </p>
 
             <!-- Action Button -->
             <div class="btn-wrap" style="text-align:center;margin:24px 0;">
-              <a href="${verificationUrl}" class="btn" target="_blank" style="background:#e8a33d;color:#0b0f19 !important;font-size:14px;font-weight:700;text-decoration:none;padding:13px 28px;border-radius:10px;display:inline-block;box-shadow:0 6px 20px rgba(232,163,61,.3);box-sizing:border-box;">Verify My Email &rarr;</a>
+              <a href="${safeEmailHref(verificationUrl)}" class="btn" target="_blank" rel="noopener noreferrer" style="background:#e8a33d;color:#0b0f19 !important;font-size:14px;font-weight:700;text-decoration:none;padding:13px 28px;border-radius:10px;display:inline-block;box-shadow:0 6px 20px rgba(232,163,61,.3);box-sizing:border-box;">Verify My Email &rarr;</a>
             </div>
 
             <hr class="divider" style="border:0;border-top:1px solid #1f293d;margin:22px 0;">
@@ -112,14 +121,14 @@ export const generateVerificationEmailHtml = ({ otp, verificationUrl, email, exp
             <!-- OTP Box — Fully responsive with inline fallback -->
             <div class="otp-box" style="background:#070b14;border:1px solid #1e293b;border-radius:14px;padding:18px 12px;text-align:center;margin:18px 0;box-sizing:border-box;max-width:100%;">
               <div class="otp-label" style="font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#5fc8c8;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Or enter this one-time code</div>
-              <div class="otp-code" style="font-family:'SFMono-Regular',Consolas,monospace;font-size:26px;font-weight:800;color:#e8a33d;letter-spacing:5px;margin:6px auto;padding:8px 14px;background:rgba(232,163,61,.08);border:1px dashed rgba(232,163,61,.4);border-radius:8px;display:inline-block;max-width:96%;box-sizing:border-box;word-break:keep-all;">${otp}</div>
-              <div class="otp-sub" style="font-size:11px;color:#475569;margin-top:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Expires in <strong>${expiresInMinutes} minutes</strong> &bull; Single use only</div>
+              <div class="otp-code" style="font-family:'SFMono-Regular',Consolas,monospace;font-size:26px;font-weight:800;color:#e8a33d;letter-spacing:5px;margin:6px auto;padding:8px 14px;background:rgba(232,163,61,.08);border:1px dashed rgba(232,163,61,.4);border-radius:8px;display:inline-block;max-width:96%;box-sizing:border-box;word-break:keep-all;">${escapeHtml(otp)}</div>
+              <div class="otp-sub" style="font-size:11px;color:#475569;margin-top:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Expires in <strong>${Number(expiresInMinutes) || 15} minutes</strong> &bull; Single use only</div>
             </div>
 
             <!-- Fallback URL -->
             <p class="fallback" style="font-size:12px;color:#475569;line-height:1.5;word-break:break-all;overflow-wrap:anywhere;margin-top:16px;">
               Button not working? Paste this link into your browser:<br>
-              <a href="${verificationUrl}" target="_blank" style="color:#5fc8c8;text-decoration:underline;word-break:break-all;overflow-wrap:anywhere;">${verificationUrl}</a>
+              <a href="${safeEmailHref(verificationUrl)}" target="_blank" rel="noopener noreferrer" style="color:#5fc8c8;text-decoration:underline;word-break:break-all;overflow-wrap:anywhere;">${escapeHtml(verificationUrl)}</a>
             </p>
 
             <!-- Security Note -->
@@ -134,8 +143,8 @@ export const generateVerificationEmailHtml = ({ otp, verificationUrl, email, exp
         <!-- Footer -->
         <tr>
           <td class="footer" style="background:#070b14;border-top:1px solid #1f293d;padding:18px 20px;text-align:center;font-size:11px;color:#334155;line-height:1.8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-            &copy; ${CURRENT_YEAR()} Syntax Studio &bull; <a href="${WEBSITE_URL}" style="color:#475569;text-decoration:none;">${WEBSITE_URL.replace('https://', '')}</a><br>
-            Questions? Visit <a href="${TEAM_URL}" style="color:#5fc8c8;text-decoration:none;">our team page</a> to contact us directly.
+            &copy; ${CURRENT_YEAR()} Syntax Studio &bull; <a href="${WEBSITE_URL()}" style="color:#475569;text-decoration:none;">${WEBSITE_URL().replace('https://', '')}</a><br>
+            Questions? Visit <a href="${TEAM_URL()}" style="color:#5fc8c8;text-decoration:none;">our team page</a> to contact us directly.
             <div class="do-not-reply" style="font-size:10.5px;color:#334155;text-align:center;margin-top:8px;font-family:'SFMono-Regular',Consolas,monospace;">&bull; This is an automated message &mdash; please do not reply to this email &bull;</div>
           </td>
         </tr>
@@ -203,8 +212,8 @@ export const generateConfirmationEmailHtml = ({ name, projectType, budget, timel
         <!-- Hero -->
         <tr>
           <td class="hero" align="center" style="background:linear-gradient(135deg,#0d1a2e 0%,#0a1020 100%);padding:28px 20px;text-align:center;border-bottom:1px solid #1f293d;">
-            <div class="hero-icon" style="font-size:36px;margin-bottom:8px;">✅</div>
-            <h2 class="hero-title" style="font-size:22px;font-weight:800;color:#fff;margin:0 0 6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Thank You, ${name}!</h2>
+            <div class="brand-badge" style="display:inline-block;font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;font-weight:600;color:#6fcf97;background:rgba(111,207,151,.1);border:1px solid rgba(111,207,151,.3);padding:4px 12px;border-radius:9999px;margin-bottom:8px;">// STATUS: CONFIRMED</div>
+            <h2 class="hero-title" style="font-size:22px;font-weight:800;color:#fff;margin:0 0 6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Thank You, ${escapeHtml(name)}!</h2>
             <p class="hero-sub" style="font-size:13px;color:#64748b;margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">Your project inquiry has been successfully received.</p>
           </td>
         </tr>
@@ -220,19 +229,19 @@ export const generateConfirmationEmailHtml = ({ name, projectType, budget, timel
             <table class="card" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0a0f1d;border:1px solid #1e293b;border-radius:12px;padding:14px 16px;margin:18px 0;width:100%;box-sizing:border-box;">
               <tr>
                 <td style="padding:6px 0;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#475569;text-transform:uppercase;letter-spacing:.8px;">Project Type</td>
-                <td align="right" style="padding:6px 0;font-size:12.5px;color:#cbd5e1;font-weight:600;">${projectType || '—'}</td>
+                <td align="right" style="padding:6px 0;font-size:12.5px;color:#cbd5e1;font-weight:600;">${escapeHtml(projectType || '—')}</td>
               </tr>
               <tr>
                 <td style="padding:6px 0;border-top:1px solid #131d2e;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#475569;text-transform:uppercase;letter-spacing:.8px;">Budget Range</td>
-                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:12.5px;color:#cbd5e1;font-weight:600;">${budget || '—'}</td>
+                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:12.5px;color:#cbd5e1;font-weight:600;">${escapeHtml(budget || '—')}</td>
               </tr>
               <tr>
                 <td style="padding:6px 0;border-top:1px solid #131d2e;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#475569;text-transform:uppercase;letter-spacing:.8px;">Timeline</td>
-                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:12.5px;color:#cbd5e1;font-weight:600;">${timeline || '—'}</td>
+                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:12.5px;color:#cbd5e1;font-weight:600;">${escapeHtml(timeline || '—')}</td>
               </tr>
               <tr>
                 <td style="padding:6px 0;border-top:1px solid #131d2e;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#475569;text-transform:uppercase;letter-spacing:.8px;">Inquiry ID</td>
-                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:11px;color:#64748b;font-family:'SFMono-Regular',Consolas,monospace;">${inquiryId || '—'}</td>
+                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:11px;color:#64748b;font-family:'SFMono-Regular',Consolas,monospace;">${escapeHtml(inquiryId || '—')}</td>
               </tr>
             </table>
 
@@ -247,15 +256,15 @@ export const generateConfirmationEmailHtml = ({ name, projectType, budget, timel
             </p>
 
             <div style="text-align:center;margin:22px 0;">
-              <a href="${TEAM_URL}" class="team-btn" target="_blank" style="display:inline-block;padding:12px 24px;background:rgba(232,163,61,.12);border:1px solid rgba(232,163,61,.4);border-radius:10px;color:#e8a33d !important;font-size:13px;font-weight:700;text-decoration:none;letter-spacing:.2px;box-sizing:border-box;">Meet Our Team &rarr;</a>
+              <a href="${TEAM_URL()}" class="team-btn" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;background:rgba(232,163,61,.12);border:1px solid rgba(232,163,61,.4);border-radius:10px;color:#e8a33d !important;font-size:13px;font-weight:700;text-decoration:none;letter-spacing:.2px;box-sizing:border-box;">Meet Our Team &rarr;</a>
             </div>
 
             <!-- Tip Box -->
             <div class="tip-box" style="background:rgba(232,163,61,.05);border:1px solid rgba(232,163,61,.2);border-radius:10px;padding:14px 16px;margin-top:18px;font-size:11.5px;color:#94a3b8;line-height:1.65;box-sizing:border-box;">
-              <strong>💡 Haven't received a reply in 24 hours?</strong><br>
+              <strong>Haven't received a reply in 24 hours?</strong><br>
               Check your spam or promotions folder first &mdash; sometimes agency replies land there.
               If you still haven't heard back, visit our 
-              <a href="${TEAM_URL}" style="color:#5fc8c8;text-decoration:underline;">team page</a> to reach Akshat or Vasu directly via phone or personal email.
+              <a href="${TEAM_URL()}" style="color:#5fc8c8;text-decoration:underline;">team page</a> to reach Akshat or Vasu directly via phone or personal email.
             </div>
 
             <div class="security" style="background:rgba(100,116,139,.07);border-left:3px solid #334155;padding:12px 14px;font-size:11px;color:#64748b;margin-top:18px;border-radius:0 8px 8px 0;line-height:1.6;">
@@ -267,8 +276,8 @@ export const generateConfirmationEmailHtml = ({ name, projectType, budget, timel
         <!-- Footer -->
         <tr>
           <td class="footer" style="background:#070b14;border-top:1px solid #1f293d;padding:18px 20px;text-align:center;font-size:11px;color:#334155;line-height:1.8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-            &copy; ${CURRENT_YEAR()} Syntax Studio &bull; <a href="${WEBSITE_URL}" style="color:#475569;text-decoration:none;">${WEBSITE_URL.replace('https://', '')}</a><br>
-            <a href="${TEAM_URL}" style="color:#5fc8c8;text-decoration:none;">Meet the Team</a> &bull; <a href="${WEBSITE_URL}/projects" style="color:#475569;text-decoration:none;">Our Work</a> &bull; <a href="${WEBSITE_URL}/services" style="color:#475569;text-decoration:none;">Services</a>
+            &copy; ${CURRENT_YEAR()} Syntax Studio &bull; <a href="${WEBSITE_URL()}" style="color:#475569;text-decoration:none;">${WEBSITE_URL().replace('https://', '')}</a><br>
+            <a href="${TEAM_URL()}" style="color:#5fc8c8;text-decoration:none;">Meet the Team</a> &bull; <a href="${WEBSITE_URL()}/projects" style="color:#475569;text-decoration:none;">Our Work</a> &bull; <a href="${WEBSITE_URL()}/services" style="color:#475569;text-decoration:none;">Services</a>
             <div class="do-not-reply" style="font-size:10.5px;color:#334155;text-align:center;margin-top:8px;font-family:'SFMono-Regular',Consolas,monospace;">&bull; This is an automated confirmation &mdash; please do not reply to this email &bull;</div>
           </td>
         </tr>
@@ -323,14 +332,15 @@ export const sendConfirmationEmail = async ({ to, name, projectType, budget, tim
   const from   = FROM_SENDER();
   const html   = generateConfirmationEmailHtml({ name, projectType, budget, timeline, inquiryId });
 
+  const safeName = sanitizeInput(String(name || ''), 120);
   try {
     const response = await resend.emails.send({
       from,
       to,
       reply_to: 'noreply@support-studio.work.gd',
-      subject: `We received your inquiry, ${name} — Syntax Studio`,
+      subject: `We received your inquiry, ${safeName} — Syntax Studio`,
       html,
-      text: `Hi ${name},\n\nThank you for reaching out to Syntax Studio! We've received your project inquiry and our founders will review it and respond within 24 hours.\n\nProject: ${projectType || '—'}\nBudget: ${budget || '—'}\nTimeline: ${timeline || '—'}\nInquiry ID: ${inquiryId || '—'}\n\nIf you don't hear back within 24 hours, please check your spam folder or visit our team page: ${TEAM_URL}\n\nDo not reply to this email. To contact us directly, visit: ${TEAM_URL}\n\n— Syntax Studio Team`,
+      text: `Hi ${safeName},\n\nThank you for reaching out to Syntax Studio! We've received your project inquiry and our founders will review it and respond within 24 hours.\n\nProject: ${projectType || '—'}\nBudget: ${budget || '—'}\nTimeline: ${timeline || '—'}\nInquiry ID: ${inquiryId || '—'}\n\nIf you don't hear back within 24 hours, please check your spam folder or visit our team page: ${TEAM_URL()}\n\nDo not reply to this email. To contact us directly, visit: ${TEAM_URL()}\n\n— Syntax Studio Team`,
       headers: {
         'X-Entity-Ref-ID': `confirm-${Date.now()}`,
         'List-Unsubscribe': `<mailto:noreply@support-studio.work.gd>`,
@@ -380,7 +390,7 @@ export const generateInvoiceEmailHtml = ({
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>Project Proposal &amp; Milestone Invoice — ${studioName}</title>
+  <title>Project Proposal &amp; Milestone Invoice — ${escapeHtml(studioName)}</title>
   <style>${BASE_STYLES}</style>
 </head>
 <body style="margin:0;padding:0;background:#0b0f19;">
@@ -391,30 +401,30 @@ export const generateInvoiceEmailHtml = ({
         <tr>
           <td class="header" align="center" style="background:linear-gradient(135deg,#0e1526 0%,#0a1020 100%);border-bottom:1px solid #1f293d;padding:26px 20px;">
             <div class="brand-badge" style="display:inline-block;font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;font-weight:600;color:#e8a33d;background:rgba(232,163,61,.1);border:1px solid rgba(232,163,61,.3);padding:4px 12px;border-radius:9999px;margin-bottom:8px;">// PROJECT QUOTE &amp; MILESTONE INVOICE</div>
-            <h1 class="brand-title" style="font-size:22px;font-weight:800;color:#fff;margin:0;">${studioName}</h1>
-            <p class="brand-sub" style="font-size:12px;color:#64748b;margin:4px 0 0;font-family:'SFMono-Regular',Consolas,monospace;">Ref: ${inquiryId || '—'}</p>
+            <h1 class="brand-title" style="font-size:22px;font-weight:800;color:#fff;margin:0;">${escapeHtml(studioName)}</h1>
+            <p class="brand-sub" style="font-size:12px;color:#64748b;margin:4px 0 0;font-family:'SFMono-Regular',Consolas,monospace;">Ref: ${escapeHtml(inquiryId || '—')}</p>
           </td>
         </tr>
         <tr>
           <td class="content" style="padding:28px 22px;">
-            <h2 class="h2" style="font-size:20px;font-weight:700;color:#f8fafc;margin:0 0 12px;">Hi ${name},</h2>
+            <h2 class="h2" style="font-size:20px;font-weight:700;color:#f8fafc;margin:0 0 12px;">Hi ${escapeHtml(name)},</h2>
             <p class="p" style="font-size:14px;line-height:1.65;color:#94a3b8;margin:0 0 18px;">
-              Here is your finalized milestone quote and payment details for <strong>${projectType || 'Custom Engineering'}</strong>.
+              Here is your finalized milestone quote and payment details for <strong>${escapeHtml(projectType || 'Custom Engineering')}</strong>.
             </p>
 
             <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0a0f1d;border:1px solid #1e293b;border-radius:12px;padding:16px;margin:16px 0;">
               <tr>
                 <td style="padding:6px 0;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#64748b;text-transform:uppercase;">Total Project Quote</td>
-                <td align="right" style="padding:6px 0;font-size:18px;color:#f8fafc;font-weight:800;">${formattedTotal}</td>
+                <td align="right" style="padding:6px 0;font-size:18px;color:#f8fafc;font-weight:800;">${escapeHtml(formattedTotal)}</td>
               </tr>
               <tr>
-                <td style="padding:8px 0;border-top:1px solid #131d2e;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#5fc8c8;text-transform:uppercase;">Kickoff Advance (${advancePercentage}%)</td>
-                <td align="right" style="padding:8px 0;border-top:1px solid #131d2e;font-size:18px;color:#e8a33d;font-weight:800;">${formattedAdvance}</td>
+                <td style="padding:8px 0;border-top:1px solid #131d2e;font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#5fc8c8;text-transform:uppercase;">Kickoff Advance (${Number(advancePercentage) || 40}%)</td>
+                <td align="right" style="padding:8px 0;border-top:1px solid #131d2e;font-size:18px;color:#e8a33d;font-weight:800;">${escapeHtml(formattedAdvance)}</td>
               </tr>
               ${gstEnabled ? `
               <tr>
                 <td style="padding:6px 0;border-top:1px solid #131d2e;font-size:11px;color:#64748b;">Tax / GST</td>
-                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:12px;color:#cbd5e1;">${gstPercentage}%${gstNumber ? ` (${gstNumber})` : ''}</td>
+                <td align="right" style="padding:6px 0;border-top:1px solid #131d2e;font-size:12px;color:#cbd5e1;">${Number(gstPercentage) || 18}%${gstNumber ? ` (${escapeHtml(gstNumber)})` : ''}</td>
               </tr>` : ''}
             </table>
 
@@ -423,33 +433,33 @@ export const generateInvoiceEmailHtml = ({
               <div style="font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#5fc8c8;text-transform:uppercase;margin-bottom:8px;">Milestone Schedule</div>
               ${milestoneBreakdown.map((m) => `
                 <div style="padding:5px 0;font-size:12px;color:#cbd5e1;border-bottom:1px solid #111827;">
-                  <strong style="color:#e8a33d;">${m.percentage}%</strong> &mdash; ${m.label}${m.note ? ` <span style="color:#64748b;">(${m.note})</span>` : ''}
+                  <strong style="color:#e8a33d;">${Number(m.percentage) || 0}%</strong> &mdash; ${escapeHtml(m.label || '')}${m.note ? ` <span style="color:#64748b;">(${escapeHtml(m.note)})</span>` : ''}
                 </div>
               `).join('')}
             </div>` : ''}
 
             ${(paymentLink || upiLink) ? `
             <div style="text-align:center;margin:22px 0;">
-              ${paymentLink ? `<a href="${paymentLink}" class="btn" target="_blank" style="background:#e8a33d;color:#0b0f19 !important;font-size:14px;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;display:inline-block;margin:4px;">Pay Online &rarr;</a>` : ''}
-              ${upiLink ? `<a href="${upiLink}" class="btn" style="background:#5fc8c8;color:#0b0f19 !important;font-size:14px;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;display:inline-block;margin:4px;">Pay via UPI App &rarr;</a>` : ''}
+              ${paymentLink ? `<a href="${safeEmailHref(paymentLink)}" class="btn" target="_blank" rel="noopener noreferrer" style="background:#e8a33d;color:#0b0f19 !important;font-size:14px;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;display:inline-block;margin:4px;">Pay Online &rarr;</a>` : ''}
+              ${upiLink ? `<a href="${safeEmailHref(upiLink)}" class="btn" style="background:#5fc8c8;color:#0b0f19 !important;font-size:14px;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;display:inline-block;margin:4px;">Pay via UPI App &rarr;</a>` : ''}
             </div>` : ''}
 
             ${(upiId || hasBank) ? `
             <div style="background:#0a0f1d;border:1px solid #1e293b;border-radius:12px;padding:14px 16px;margin:16px 0;font-size:12px;color:#94a3b8;line-height:1.7;">
               <div style="font-size:11px;font-family:'SFMono-Regular',Consolas,monospace;color:#e8a33d;margin-bottom:6px;">DIRECT PAYMENT CHANNELS</div>
-              ${upiId ? `<div><strong>UPI ID:</strong> <span style="color:#f8fafc;">${upiId}</span></div>` : ''}
-              ${bankDetails?.accountHolderName ? `<div><strong>Account Holder:</strong> <span style="color:#f8fafc;">${bankDetails.accountHolderName}</span></div>` : ''}
-              ${bankDetails?.bankName ? `<div><strong>Bank:</strong> <span style="color:#f8fafc;">${bankDetails.bankName}</span></div>` : ''}
-              ${bankDetails?.accountNumber ? `<div><strong>Account No.:</strong> <span style="color:#f8fafc;">${bankDetails.accountNumber}</span></div>` : ''}
-              ${bankDetails?.ifscCode ? `<div><strong>IFSC:</strong> <span style="color:#5fc8c8;">${bankDetails.ifscCode}</span></div>` : ''}
+              ${upiId ? `<div><strong>UPI ID:</strong> <span style="color:#f8fafc;">${escapeHtml(upiId)}</span></div>` : ''}
+              ${bankDetails?.accountHolderName ? `<div><strong>Account Holder:</strong> <span style="color:#f8fafc;">${escapeHtml(bankDetails.accountHolderName)}</span></div>` : ''}
+              ${bankDetails?.bankName ? `<div><strong>Bank:</strong> <span style="color:#f8fafc;">${escapeHtml(bankDetails.bankName)}</span></div>` : ''}
+              ${bankDetails?.accountNumber ? `<div><strong>Account No.:</strong> <span style="color:#f8fafc;">${escapeHtml(bankDetails.accountNumber)}</span></div>` : ''}
+              ${bankDetails?.ifscCode ? `<div><strong>IFSC:</strong> <span style="color:#5fc8c8;">${escapeHtml(bankDetails.ifscCode)}</span></div>` : ''}
             </div>` : ''}
 
-            ${invoiceNotes ? `<p class="p" style="font-size:12.5px;color:#cbd5e1;background:rgba(95,200,200,.06);border-left:3px solid #5fc8c8;padding:10px 14px;border-radius:0 8px 8px 0;">${invoiceNotes}</p>` : ''}
+            ${invoiceNotes ? `<p class="p" style="font-size:12.5px;color:#cbd5e1;background:rgba(95,200,200,.06);border-left:3px solid #5fc8c8;padding:10px 14px;border-radius:0 8px 8px 0;">${escapeHtml(invoiceNotes)}</p>` : ''}
           </td>
         </tr>
         <tr>
           <td class="footer" style="background:#070b14;border-top:1px solid #1f293d;padding:18px 20px;text-align:center;font-size:11px;color:#334155;">
-            &copy; ${CURRENT_YEAR()} ${studioName} &bull; <a href="${WEBSITE_URL}/services#payment-details" style="color:#5fc8c8;">View Billing Details</a>
+            &copy; ${CURRENT_YEAR()} ${escapeHtml(studioName)} &bull; <a href="${WEBSITE_URL()}/services#payment-details" style="color:#5fc8c8;">View Billing Details</a>
           </td>
         </tr>
       </table>

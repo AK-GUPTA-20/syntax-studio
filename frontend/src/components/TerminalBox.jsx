@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Terminal as TerminalIcon, Copy, Check } from 'lucide-react';
+import { Copy, Check } from 'lucide-react';
+import { SpotlightCard } from './MotionPrimitives';
 
 export default function TerminalBox({ settings }) {
   const [activeTab, setActiveTab] = useState('studio');
@@ -67,7 +68,7 @@ ${teamList}`,
   };
 
   return (
-    <div className="rounded-xl border border-border bg-surface shadow-2xl shadow-black/60 overflow-hidden font-mono text-xs">
+    <SpotlightCard accent="amber" className="rounded-xl studio-card shadow-2xl shadow-black/60 font-mono text-xs">
       {/* Top Bar with Terminal Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 border-b border-border bg-surface2/70">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -78,10 +79,13 @@ ${teamList}`,
         </div>
 
         {/* Tab switchers */}
-        <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full" role="tablist" aria-label="Terminal views">
           {['studio', 'status', 'team', 'security'].map((tab) => (
             <button
               key={tab}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
               onClick={() => setActiveTab(tab)}
               className={`px-2 py-1 rounded text-[10px] sm:text-[11px] transition-colors shrink-0 ${
                 activeTab === tab
@@ -93,12 +97,13 @@ ${teamList}`,
             </button>
           ))}
           <button
+            type="button"
             onClick={copyText}
             className="p-1 rounded text-muted hover:text-text ml-1 shrink-0"
             title="Copy command output"
             aria-label="Copy command output"
           >
-            {copied ? <Check size={13} className="text-green" /> : <Copy size={13} />}
+            {copied ? <Check size={13} strokeWidth={1.75} aria-hidden="true" className="text-green" /> : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
           </button>
         </div>
       </div>
@@ -130,6 +135,6 @@ ${teamList}`,
           <span className="w-2 h-4 bg-amber cursor-blink"></span>
         </div>
       </div>
-    </div>
+    </SpotlightCard>
   );
 }

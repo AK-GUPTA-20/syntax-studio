@@ -82,3 +82,62 @@ jobs:
           cd frontend
           npm audit --audit-level=critical
         continue-on-error: true
+
+  # 4. Automated Security Tests, Distributed Redis State & Firestore Emulator Suite (JDK 17+)
+  security-verification:
+    name: Security Tests, Live Redis & Firestore Rules (JDK 17)
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Setup JDK 17 for Firebase Emulator Suite
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Install Dependencies
+        run: |
+          cd backend && npm ci
+          cd ../frontend && npm ci
+
+      - name: Run Backend Security & Live Redis Integration Tests
+        env:
+          NODE_ENV: test
+          REDIS_URL: redis://127.0.0.1:6379
+          REQUIRE_REDIS: 'true'
+          ADMIN_SECRET_KEY: ci_test_admin_secret_key_at_least_32_characters_long
+          JWT_SECRET: ci_test_jwt_secret_key_at_least_32_characters_long_xx
+          WEBHOOK_SECRET: ci_test_webhook_secret_key_at_least_32_characters_long
+          ADMIN_PASSWORD_HASH: $2b$12$abcdefghijklmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ12
+        run: cd backend && npm test
+
+      - name: Run Firestore Security Rules Emulator Matrix (npm run test:rules)
+        run: |
+          npm install -g firebase-tools
+          cd backend && npm run test:rules
+
+      - name: Verify Frontend Production Build (No Source Maps)
+        run: |
+          cd frontend && npm run build
+          test $(find frontend/dist -name "*.map" | wc -l) -eq 0

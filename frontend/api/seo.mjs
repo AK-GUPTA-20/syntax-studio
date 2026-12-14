@@ -82,18 +82,31 @@ function formatTitle(title) {
 const FALLBACK_PROJECTS = {
   'project-stitch-clothing': {
     slug: 'project-stitch-clothing',
-    title: 'Stitch - Redefining The Classic an Clothing Web App',
+    title: 'Stitch Clothing — Multi-Seller Fashion E-Commerce Platform',
     category: 'E-commerce',
     year: '2026',
     author: 'Akshat Gupta',
     authorSlug: 'akshat-gupta',
     shortDescription:
-      'A modern clothing e-commerce web application that allows users to explore, customize, and purchase clothing products through an interactive shopping experience.',
+      'Full-stack multi-seller clothing e-commerce platform built with Next.js, TypeScript, Express, and MongoDB featuring custom garment decal previews, OTP verification, seller portals, and admin workflows.',
     overview:
-      'Stitch is a modern clothing e-commerce platform designed to provide users with an interactive and personalized online shopping experience with 3D clothing visualization, product customization, secure user authentication, and a streamlined checkout process.',
-    technologies: ['React', 'Node.js', 'Tailwind CSS', 'MongoDB', 'OTP-based verification', 'REST APIs'],
+      'Stitch Clothing is a full-stack multi-seller fashion commerce platform built with Next.js, TypeScript, Tailwind CSS, Express.js, and MongoDB/Mongoose—spanning a consumer storefront, interactive apparel decal customization, dedicated seller dashboards, and a platform admin console.',
+    problem:
+      'Growing clothing labels and independent apparel sellers struggle to manage custom storefront experiences, multi-seller catalog ownership, promotional rules, shipping policies, and verified customer checkouts across fragmented tools.',
+    solution:
+      'Architected a unified multi-role e-commerce system pairing a Next.js storefront with a modular Express + MongoDB REST backend—delivering live garment customization, seller KYC/payout workflows, Firebase phone & Resend email OTP verification, and ImageKit media optimization.',
+    results:
+      'Delivered as a modular production web architecture covering buyer, seller, and admin workflows with automated Supertest and MongoDB Memory Server test coverage.',
+    keyFeatures: [
+      'Interactive garment customization studio (/customize) with live decal upload, scaling, and chest positioning controls',
+      'Multi-seller marketplace portal featuring seller KYC onboarding, storefront profiles, wallet balances, and payout tracking',
+      'Dual verification flow powered by Firebase phone OTP authentication and Resend transactional email tokens',
+      'Consumer shopping experience with lookbook browsing, wishlists, slide-out cart drawer, loyalty points, and order timelines',
+      'Executive admin console managing sellers, orders, promotions, shipping policies, tax/payment configs, and audit logs',
+    ],
+    technologies: ['Next.js', 'React', 'TypeScript', 'Node.js', 'Express.js', 'MongoDB', 'Tailwind CSS', 'Firebase', 'ImageKit', 'JWT'],
     image: 'https://ik.imagekit.io/x6oxacagoj/syntax-studio/projects/Screenshot_2026-09-28_182251_zn5CjdbXu.png',
-    imageAlt: 'Stitch - Redefining The Classic an Clothing Web App — E-commerce Case Study Preview',
+    imageAlt: 'Stitch Clothing — Multi-Seller Fashion E-Commerce Platform Case Study Preview',
     type: 'article',
   },
   'lakshya-corporate-hub': {
@@ -104,18 +117,23 @@ const FALLBACK_PROJECTS = {
     author: 'Akshat Gupta',
     authorSlug: 'akshat-gupta',
     shortDescription:
-      'A centralized Career Management System enabling candidates to explore job openings and submit applications with an admin recruitment dashboard.',
+      'A centralized Career Management System enabling candidates to explore live openings across technical domains and submit applications, paired with an admin recruitment dashboard.',
     overview:
-      'The Career Management System simplifies recruitment across Full Stack, Backend, Frontend, Freelancer, and custom domains with real-time opening counts, candidate applications, filtering, and recruitment status tracking.',
+      'Lakshya Corporate Hub is a centralized recruitment and career management platform built to streamline job discovery and applicant tracking across Full Stack, Backend, Frontend, Freelancer, and custom corporate domains.',
+    problem:
+      'Managing recruitment across multiple technical roles with static pages and unstructured email submissions makes keeping vacancy counts accurate and tracking candidate stages error-prone.',
+    solution:
+      'Developed a React and Node.js Career Management System backed by MongoDB that pairs a candidate-facing jobs portal with an administrator console for dynamic domain creation, opening-count controls, applicant filtering, and status updates.',
+    results:
+      'Deployed to production at lakshyacorporatehub.in, unifying job availability publishing, domain configuration, and candidate application management in a single portal.',
     keyFeatures: [
-      'Dynamic job domains and opening counts.',
-      'Online candidate application form.',
-      'Centralized application management.',
-      'Admin-controlled job availability.',
-      'Responsive and user-friendly interface.',
-      'Application status tracking.',
+      'Dynamic job domains (Full Stack, Backend, Frontend, Freelancer, and custom categories) with real-time opening counts',
+      'Streamlined online candidate application portal linked directly to active hiring domains',
+      'Admin-controlled job availability toggles and custom domain management',
+      'Centralized application dashboard with filtering and recruitment status tracking',
+      'Responsive UI built with React and Tailwind CSS for mobile and desktop applicants',
     ],
-    technologies: ['React', 'Node.js', 'MongoDB', 'Tailwind CSS'],
+    technologies: ['React', 'Node.js', 'Express.js', 'MongoDB', 'Tailwind CSS', 'REST APIs'],
     image: 'https://ik.imagekit.io/x6oxacagoj/syntax-studio/projects/Screenshot_2026-12-01_171513_1796202653438_i7kTCBR-B.png',
     imageAlt: 'Lakshya Corporate Hub — Web Application Case Study Preview',
     type: 'article',
@@ -177,18 +195,30 @@ const FALLBACK_PROJECTS = {
   },
   'groweasy-ai-csv-importer': {
     slug: 'groweasy-ai-csv-importer',
-    title: 'Grow-Easy',
-    category: 'Business Website',
+    title: 'GrowEasy — AI CSV Importer & CRM Schema Mapper',
+    category: 'Web Application',
     year: '2025',
     author: 'Vasu Singhal',
     authorSlug: 'vasu-singhal',
     shortDescription:
-      'GrowEasy AI CSV Importer is a Next.js web application powered by the Gemini API that automates CSV parsing, semantic header mapping, and schema validation.',
+      'Next.js web application powered by the Gemini API that automates CSV parsing, semantic header mapping, and schema validation for inconsistent lead spreadsheets up to 5MB.',
     overview:
-      'GrowEasy AI CSV Importer automates CSV parsing, semantic header mapping, and strict schema validation using Next.js and the Gemini API so teams avoid brittle manual column-mapping workflows.',
-    technologies: ['Next.js', 'Node.js', 'Express.js', 'MongoDB', 'API', 'Socket.io', 'JWT'],
+      'GrowEasy AI CSV Importer automates CSV ingestion in Next.js using the Gemini API—inferring semantic mappings for lead spreadsheets from Facebook Ads, Google Ads, real estate CRMs, and manual sheets without brittle manual column templates.',
+    problem:
+      'Sales and operations teams routinely import lead CSV exports with inconsistent column names, irregular row layouts, and unnormalized fields, causing manual mapping bottlenecks and failed imports.',
+    solution:
+      'Built a Next.js full-stack application integrating Gemini AI semantic column mapping with validation checks so teams can upload CSV files up to 5MB, review inferred header mappings, and export clean CRM records.',
+    results:
+      'Replaces manual spreadsheet header-matching workflows with an automated AI-assisted import and validation pipeline for lead exports up to 5MB.',
+    keyFeatures: [
+      'Drag-and-drop CSV upload supporting exports up to 5MB from Facebook, Google Ads, real estate CRMs, and manual sheets',
+      'AI-powered semantic column mapping via the Gemini API requiring zero hardcoded column templates',
+      'Automatic normalization of irregular layouts and multi-variant lead columns (e.g., secondary phone numbers and CRM notes)',
+      'Structured mapping preview and validation workflow producing clean CRM-ready records',
+    ],
+    technologies: ['Next.js', 'React', 'TypeScript', 'Gemini API', 'Node.js', 'Tailwind CSS', 'REST APIs'],
     image: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=1000&auto=format&fit=crop&q=80',
-    imageAlt: 'Grow-Easy — Business Website Case Study Preview',
+    imageAlt: 'GrowEasy — AI CSV Importer & CRM Schema Mapper Case Study Preview',
     type: 'article',
   },
   'banking-ledger': {
@@ -293,11 +323,35 @@ const FALLBACK_BLOG = {
     slug: 'rest-api-indexing-strategies-for-scale',
     title: 'Database Indexing & Schema Design for High-Throughput REST APIs',
     author: 'Akshat Gupta',
-    readTime: '8 min read',
+    readTime: '9 min read',
+    tags: ['Databases', 'REST API', 'Performance', 'Redis'],
     excerpt:
-      'Deep dive into query planning, compound indexes, and latency profiling that shaved 40% off response times.',
-    content:
-      'When designing REST endpoints, database schema decisions dictate your upper performance bound. We explore B-Tree indexing, covered queries, and when caching with Redis becomes essential.',
+      'A practical engineering guide to REST API database indexing, B-Tree compound indexes, Equality-Sort-Range ordering, keyset pagination, and write-amplification trade-offs.',
+    content: [
+      '## Introduction',
+      'Every scalable backend API is bounded by how efficiently its storage engine retrieves, filters, and orders records. Regardless of how fast an Express.js or Node.js HTTP server parses JSON payloads, a single unindexed query scanning hundreds of thousands of rows or documents will saturate database CPU, exhaust connection pools, and create cascading tail-latency spikes across dependent endpoints.\n\nIn this technical dispatch, we examine practical database indexing strategies for high-throughput REST APIs—covering B-Tree index mechanics, compound index column ordering, query plan verification, cursor-based pagination, write-amplification trade-offs, and how to pair indexes cleanly with short-lived response caching.',
+      '## What REST API Indexing Means',
+      'In REST API design, indexing is the deliberate alignment between your HTTP query contract (filters, sort parameters, route lookups, and pagination cursors) and the physical data structures maintained by your database engine.\n\nWhen clients request filtered collections such as GET /api/orders?sellerId=sel_42&status=shipped&sort=-createdAt&limit=20 or GET /api/audit-logs?limit=50&cursor=..., each parameter implies an access path. Without an index matching those predicates and sort directions, the database falls back to an O(N) sequential scan instead of an O(log N) B-Tree lookup.',
+      '## Database Indexing Fundamentals',
+      '- Keys are stored in sorted order across balanced B-Tree or B+Tree branch and leaf pages, keeping lookup depth logarithmic across large datasets.\n- Range queries and ordered scans read neighboring keys sequentially along linked leaf pages.\n- In PostgreSQL, MVCC visibility still requires consulting the table heap unless all requested columns are covered directly inside the index (an Index-Only Scan).\n- In Cloud Firestore, every query requires an index; single-field indexes are automatic while multi-field filters with sorting or inequalities require composite definitions in firestore.indexes.json.',
+      '## Single-Field and Compound Indexes',
+      '### Single-Field Indexes',
+      'Single-field indexes accelerate unique or equality route lookups such as slug resolution (`CREATE UNIQUE INDEX idx_blog_posts_slug ON blog_posts (slug);`).',
+      '### Compound (Composite) Indexes and the ESR Rule',
+      'Order columns in multi-predicate REST indexes using Equality – Sort – Range (ESR): equality columns first, sort keys matching requested direction next, and range inequalities last.\n\n```sql\nCREATE INDEX idx_orders_seller_status_created\nON orders (seller_id, status, created_at DESC);\n```\n\nBecause B-Tree prefixes evaluate left-to-right, this composite index supports `(seller_id)`, `(seller_id, status)`, and `(seller_id, status, created_at DESC)` without extra redundant single-column indexes.',
+      '## Query Optimization',
+      'Verify query shapes against execution plans using `EXPLAIN (ANALYZE, BUFFERS)` rather than assuming an index is chosen. Healthy plans show Index Scan or Index Only Scan, bounded shared buffer reads proportional to `LIMIT`, and no disk-based `Sort Method: external merge`. Avoid function calls around indexed columns (`LOWER(email)`), leading-wildcard `LIKE` patterns, and loading full collections into Node.js memory to sort.',
+      '## Pagination Strategies',
+      'Deep `LIMIT / OFFSET` pagination still reads and discards earlier rows on every call and drifts when records change mid-scroll. Replace deep offsets with keyset (cursor) pagination anchored on indexed boundary fields such as `WHERE (timestamp, id) < ($1, $2) ORDER BY timestamp DESC, id DESC LIMIT 50;` or Firestore `.orderBy().startAfter().limit()`.',
+      '## Indexing Trade-Offs',
+      'Every index introduces write amplification on `INSERT`, `UPDATE`, and `DELETE`, consumes disk space and RAM buffer cache, and adds planner/vacuum work. Maintain only indexes backed by verified production query shapes.',
+      '## Practical Examples',
+      'Use PostgreSQL covering indexes (`INCLUDE (slug, title, excerpt, author, read_time)`) on read-heavy feeds to satisfy summary cards directly from the index, and pair `orderBy` + `limit` + cursor boundaries on administrative Firestore endpoints (`auditLogs`, inquiries) to prevent unbounded collection scans.',
+      '## Performance Considerations',
+      'Combine database indexing with selective field projections, bounded maximum page limits validated at request boundaries, connection pooling, short-TTL server response caching (`Cache-Control: public, max-age=30, stale-while-revalidate=120`), and conditional `ETag` / `304 Not Modified` handling.',
+      '## Conclusion',
+      'Scalable REST APIs start with intentional data access design. Aligning API query contracts to ESR compound indexes, inspecting real query plans, adopting cursor pagination, and balancing read latency against write overhead keeps API performance predictable as data grows.',
+    ].join('\n\n'),
     image: '/images/og-blog-indexing.png',
     imageAlt: 'Database Indexing & Schema Design for High-Throughput REST APIs — Syntax Studio Engineering Dispatch',
     type: 'article',
@@ -527,7 +581,7 @@ function buildStaticRouteData(pathname) {
     const itemsHtml = list
       .map(
         (b) =>
-          `<li><a href="/blog/${escapeHtml(b.slug)}" style="color:#5FC8C8">${escapeHtml(b.title)}</a> — ${escapeHtml(b.excerpt)}</li>`
+          `<li><a href="/blog/${escapeHtml(b.slug)}" style="color:#5FC8C8">${escapeHtml(b.title)}</a> — ${escapeHtml(b.excerpt)} (${escapeHtml(b.author || 'Syntax Studio')}, ${escapeHtml(b.readTime || 'Technical Dispatch')})</li>`
       )
       .join('');
     return {
@@ -536,15 +590,23 @@ function buildStaticRouteData(pathname) {
         '@context': 'https://schema.org',
         '@type': 'Blog',
         name: 'Syntax Studio Engineering Blog',
+        description: base.description,
         url: `${SITE_ORIGIN}/blog`,
+        publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_ORIGIN },
+        blogPost: list.map((b) => ({
+          '@type': 'BlogPosting',
+          headline: b.title,
+          url: `${SITE_ORIGIN}/blog/${b.slug}`,
+        })),
       },
       bodyHtml: renderSsrShell({
         heading: 'Architectural Insights & Technical Notes',
-        intro: base.description,
-        sectionsHtml: `<section><h2>Published Engineering Dispatches</h2><ul>${itemsHtml}</ul></section>`,
+        intro: `${base.description} Authored by Syntax Studio co-founders Akshat Gupta and Vasu Singhal, these technical dispatches cover database indexing, Equality-Sort-Range compound query design, REST API caching, concurrency safety, and defense-in-depth web security across React, Next.js, Node.js, PostgreSQL, and Cloud Firestore.`,
+        sectionsHtml: `<section><h2>Engineering Topics Covered</h2><ul><li>Database Indexing &amp; Query Planning: B-Tree traversal, compound indexes, cursor pagination, and write-amplification trade-offs.</li><li>API Scalability &amp; Caching: Short-TTL read-through caching, conditional ETag responses, and route-aware rate limiting.</li><li>Security Engineering: Strict Content Security Policy, HttpOnly SameSite cookies, CSRF verification, and Zod schema validation.</li></ul></section><section><h2>Published Engineering Dispatches</h2><ul>${itemsHtml}</ul></section>`,
         links: [
           { href: '/projects', label: 'Explore Case Studies' },
           { href: '/services', label: 'Engineering Services' },
+          { href: '/team', label: 'Meet the Founders' },
         ],
       }),
     };
@@ -812,12 +874,42 @@ function buildTeamMetaAndHtml(m, slug) {
   };
 }
 
+function renderMarkdownToSsrHtml(markdown = '') {
+  return String(markdown || '')
+    .split('\n\n')
+    .map((block) => {
+      const trimmed = block.trim();
+      if (!trimmed) return '';
+      if (trimmed.startsWith('### ')) {
+        return `<h3>${escapeHtml(trimmed.slice(4))}</h3>`;
+      }
+      if (trimmed.startsWith('## ')) {
+        return `<h2>${escapeHtml(trimmed.slice(3))}</h2>`;
+      }
+      if (trimmed.startsWith('# ')) {
+        return `<h2>${escapeHtml(trimmed.slice(2))}</h2>`;
+      }
+      if (trimmed.startsWith('```')) {
+        const cleanCode = trimmed.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/, '').trim();
+        return `<pre style="background:#121821;padding:12px;border-radius:8px;overflow:auto"><code>${escapeHtml(cleanCode)}</code></pre>`;
+      }
+      const lines = trimmed.split('\n');
+      if (lines.every((l) => /^\s*[-*]\s+/.test(l))) {
+        return `<ul>${lines.map((l) => `<li>${escapeHtml(l.replace(/^\s*[-*]\s+/, ''))}</li>`).join('')}</ul>`;
+      }
+      return `<p style="color:#8A97A8;line-height:1.6">${escapeHtml(trimmed)}</p>`;
+    })
+    .filter(Boolean)
+    .join('');
+}
+
 function buildBlogMetaAndHtml(post, slug) {
   const postSlug = post.slug || slug;
   const fallback = FALLBACK_BLOG[postSlug];
   const title = post.title;
   const description = truncateMeta(post.excerpt || `${post.title} — engineering article from Syntax Studio.`, 158);
   const bodyText = post.content || post.excerpt || '';
+  const wordCount = String(bodyText).trim().split(/\s+/).filter(Boolean).length;
   const ogImg = post.coverImage || fallback?.image || '/images/og-blog.png';
 
   return {
@@ -832,7 +924,15 @@ function buildBlogMetaAndHtml(post, slug) {
         '@type': 'BlogPosting',
         headline: post.title,
         description: post.excerpt || description,
-        author: { '@type': 'Person', name: post.author || SITE_NAME },
+        articleSection: 'Systems & Backend Engineering',
+        keywords: Array.isArray(post.tags) && post.tags.length > 0 ? post.tags.join(', ') : undefined,
+        wordCount: wordCount || undefined,
+        inLanguage: 'en-US',
+        author: {
+          '@type': 'Person',
+          name: post.author || SITE_NAME,
+          url: post.author === 'Vasu Singhal' ? `${SITE_ORIGIN}/team/vasu-singhal` : `${SITE_ORIGIN}/team/akshat-gupta`,
+        },
         publisher: {
           '@type': 'Organization',
           name: SITE_NAME,
@@ -842,7 +942,10 @@ function buildBlogMetaAndHtml(post, slug) {
         datePublished: post.createdAt || undefined,
         dateModified: post.updatedAt || post.createdAt || undefined,
         image: toOgImageUrl(ogImg),
-        mainEntityOfPage: `${SITE_ORIGIN}/blog/${postSlug}`,
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': `${SITE_ORIGIN}/blog/${postSlug}`,
+        },
       },
       {
         '@context': 'https://schema.org',
@@ -857,9 +960,7 @@ function buildBlogMetaAndHtml(post, slug) {
     bodyHtml: renderSsrShell({
       heading: post.title,
       intro: post.excerpt || description,
-      sectionsHtml: bodyText
-        ? `<article><h2>Technical Dispatch</h2><p style="color:#8A97A8">${escapeHtml(bodyText)}</p></article>`
-        : '',
+      sectionsHtml: bodyText ? `<article>${renderMarkdownToSsrHtml(bodyText)}</article>` : '',
       links: [
         { href: '/blog', label: 'All Engineering Dispatches' },
         { href: '/services', label: 'Explore Engineering Services' },
@@ -987,9 +1088,18 @@ async function getIndexHtmlTemplate(req) {
     }
   }
 
-  const host = req.headers['x-forwarded-host'] || req.headers.host || 'syntax-studio-sigma.vercel.app';
-  const proto = req.headers['x-forwarded-proto'] || 'https';
-  const res = await fetch(`${proto}://${host}/index.html`, { signal: AbortSignal.timeout(3000) });
+  const ALLOWED_TEMPLATE_HOSTS = new Set([
+    'syntax-studio-sigma.vercel.app',
+    'syntax-studio.vercel.app',
+  ]);
+  const candidateHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const safeHost = ALLOWED_TEMPLATE_HOSTS.has(candidateHost)
+    ? candidateHost
+    : 'syntax-studio-sigma.vercel.app';
+  const res = await fetch(`https://${safeHost}/index.html`, { signal: AbortSignal.timeout(3000) });
   if (!res.ok) {
     throw new Error(`Unable to load HTML template (${res.status})`);
   }

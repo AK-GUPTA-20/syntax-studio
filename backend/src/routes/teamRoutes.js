@@ -6,19 +6,20 @@ import {
   updateTeamMember,
   deleteTeamMember
 } from '../controllers/teamController.js';
-import { requireAdmin } from '../middleware/authMiddleware.js';
+import { requireAdmin, requireRole, requireStepUp } from '../middleware/authMiddleware.js';
 import {
   validateTeamInput,
   validateTeamIdParam
 } from '../validators/teamValidator.js';
+import { validateZod, zodSlugParamSchema } from '../validators/zodMiddleware.js';
 
 const router = Router();
 
 router.get('/', getAllTeamMembers);
-router.get('/:slug', getTeamMemberBySlug);
+router.get('/:slug', validateZod({ params: zodSlugParamSchema }), getTeamMemberBySlug);
 
-router.post('/', requireAdmin, validateTeamInput, createTeamMember);
-router.put('/:id', requireAdmin, validateTeamIdParam, validateTeamInput, updateTeamMember);
-router.delete('/:id', requireAdmin, validateTeamIdParam, deleteTeamMember);
+router.post('/', requireAdmin, requireRole('admin'), validateTeamInput, createTeamMember);
+router.put('/:id', requireAdmin, requireRole('admin'), validateTeamIdParam, validateTeamInput, updateTeamMember);
+router.delete('/:id', requireAdmin, requireRole('admin'), requireStepUp({ maxAgeSeconds: 15 * 60 }), validateTeamIdParam, deleteTeamMember);
 
 export default router;

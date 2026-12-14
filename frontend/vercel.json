@@ -14,6 +14,10 @@
       "source": "/images/(.*)",
       "headers": [
         {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        },
+        {
           "key": "Cache-Control",
           "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
@@ -25,6 +29,10 @@
         {
           "key": "Content-Type",
           "value": "image/x-icon"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
         },
         {
           "key": "Cache-Control",
@@ -40,6 +48,10 @@
           "value": "image/png"
         },
         {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        },
+        {
           "key": "Cache-Control",
           "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
@@ -51,6 +63,10 @@
         {
           "key": "Content-Type",
           "value": "image/svg+xml; charset=utf-8"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
         },
         {
           "key": "Cache-Control",
@@ -140,6 +156,14 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin-allow-popups"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://*.google.com https://www.gstatic.com https://*.gstatic.com https://recaptcha.google.com https://*.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com https://*.gstatic.com https://www.google.com https://*.google.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://ik.imagekit.io https://*.googleusercontent.com https://images.unsplash.com https://*.onrender.com https://www.google.com https://*.google.com https://www.google.co.in https://www.gstatic.com https://*.gstatic.com https://*.recaptcha.net https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://stats.g.doubleclick.net; connect-src 'self' https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net https://www.gstatic.com https://*.gstatic.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.onrender.com https://syntax-studio-backend-0up1.onrender.com https://ik.imagekit.io https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://stats.g.doubleclick.net; frame-src 'self' https://*.firebaseapp.com https://www.google.com https://*.google.com https://recaptcha.google.com https://*.recaptcha.net; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests;"
         }
       ]
     }
@@ -150,6 +174,10 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/api/(health|auth|projects|services|team|testimonials|settings|blog|contact|verification|upload)(.*)",
+      "destination": "https://syntax-studio-backend-0up1.onrender.com/api/$1$2"
+    },
     {
       "source": "/((?!$|index\\.html$|api/|assets/|images/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|google1c22d4b8def4f617\\.html$|favicon\\.ico$|favicon\\.png$|favicon-96x96\\.png$|favicon\\.svg$|apple-touch-icon\\.png$).*)",
       "destination": "/api/seo?path=/$1"

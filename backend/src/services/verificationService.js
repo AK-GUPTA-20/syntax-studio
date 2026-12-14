@@ -36,38 +36,49 @@ export const generateVerificationToken = () => {
  */
 export const generateVerificationProof = (email, timestamp = Date.now()) => {
   const data = `${email.toLowerCase()}:${timestamp}`;
-  const secret = config.adminSecretKey || 'syntax_studio_verification_secret';
+  const secret = config.adminSecretKey;
+  if (!secret) {
+    throw new Error('ADMIN_SECRET_KEY is required for verification proof generation.');
+  }
   const signature = crypto.createHmac('sha256', secret).update(data).digest('hex');
   return `${Buffer.from(data).toString('base64url')}.${signature}`;
 };
+
+/**
+ * Constant-time string comparison helper safe against mismatched buffer lengths.
+ */
+function safeEqualStrings(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 /**
  * Verify an HMAC-SHA256 verification proof token
  * Proof valid for 2 hours
  */
 export const verifyVerificationProof = (proof, expectedEmail) => {
-  if (!proof || typeof proof !== 'string') return false;
+  if (!proof || typeof proof !== 'string' || !expectedEmail) return false;
   const parts = proof.split('.');
   if (parts.length !== 2) return false;
 
   const [encodedData, signature] = parts;
-  const secret = config.adminSecretKey || 'syntax_studio_verification_secret';
+  const secret = config.adminSecretKey;
+  if (!secret) return false;
 
   try {
     const rawData = Buffer.from(encodedData, 'base64url').toString('utf8');
     const [email, timestampStr] = rawData.split(':');
     const timestamp = parseInt(timestampStr, 10);
 
-    if (email.toLowerCase() !== expectedEmail.toLowerCase()) return false;
+    if (!email || !Number.isFinite(timestamp) || email.toLowerCase() !== expectedEmail.toLowerCase()) return false;
     // Check expiration (2 hours)
     if (Date.now() - timestamp > 2 * 60 * 60 * 1000) return false;
 
     const expectedSignature = crypto.createHmac('sha256', secret).update(rawData).digest('hex');
-    const isValid = crypto.timingSafeEqual(
-      Buffer.from(signature, 'utf8'),
-      Buffer.from(expectedSignature, 'utf8')
-    );
-    return isValid;
+    return safeEqualStrings(signature, expectedSignature);
   } catch (err) {
     return false;
   }
@@ -185,12 +196,9 @@ export const verifyOtpCode = async (rawEmail, rawOtp) => {
     throw error;
   }
 
-  // Verify hash
+  // Verify hash cleanly using length-safe timingSafeEqual
   const inputHash = hashSecret(otp);
-  const isValid = crypto.timingSafeEqual(
-    Buffer.from(inputHash, 'hex'),
-    Buffer.from(record.otpHash, 'hex')
-  );
+  const isValid = safeEqualStrings(inputHash, record.otpHash);
 
   if (!isValid) {
     const newAttempts = (record.attempts || 0) + 1;
@@ -271,12 +279,9 @@ export const verifyEmailToken = async (rawEmail, rawToken) => {
     throw error;
   }
 
-  // Verify hash
+  // Verify hash cleanly using length-safe timingSafeEqual
   const inputHash = hashSecret(token);
-  const isValid = crypto.timingSafeEqual(
-    Buffer.from(inputHash, 'hex'),
-    Buffer.from(record.tokenHash, 'hex')
-  );
+  const isValid = safeEqualStrings(inputHash, record.tokenHash);
 
   if (!isValid) {
     const error = new Error('Invalid verification link. Please request a fresh link.');
@@ -321,24 +326,28 @@ export const verifyEmailToken = async (rawEmail, rawToken) => {
 };
 
 /**
- * Check if an email is already verified and has an active verification proof
+ * Check if an email possesses a valid HMAC-SHA256 verification proof.
+ * Prevents unauthenticated email enumeration by requiring proof-of-possession.
  */
-export const checkEmailVerification = async (rawEmail, proof = null) => {
+export const checkEmailVerification = async (rawEmail, proof = null, { requireProof = true } = {}) => {
   const email = (rawEmail || '').trim().toLowerCase();
   if (!email) return false;
 
-  // If proof provided, check HMAC
-  if (proof && verifyVerificationProof(proof, email)) {
-    return true;
+  // Cryptographic HMAC proof check (binds possession to email + 2h window)
+  if (proof) {
+    return verifyVerificationProof(proof, email);
   }
 
-  // Check database record
+  if (requireProof) {
+    return false;
+  }
+
+  // Optional internal server-only status fallback
   const record = await verificationDb.getById(email);
   if (!record || !record.isEmailVerified) {
     return false;
   }
 
-  // Check if verification was recent (within 24 hours)
   if (record.verifiedAt) {
     const ageMs = Date.now() - new Date(record.verifiedAt).getTime();
     if (ageMs < 24 * 60 * 60 * 1000) {

@@ -63,15 +63,21 @@ const adminSecretKey = process.env.ADMIN_SECRET_KEY.trim();
 const jwtSecret = process.env.JWT_SECRET.trim();
 const webhookSecret = process.env.WEBHOOK_SECRET.trim();
 const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH.trim();
+const nodeEnv = process.env.NODE_ENV || 'development';
+const hasValidBcryptHash = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(adminPasswordHash);
 
 export const config = {
   port: parseInt(process.env.PORT, 10) || 5000,
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   clientUrl: (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, ''),
   adminSecretKey,
   jwtSecret,
   adminPasswordHash,
-  adminPassword: process.env.ADMIN_PASSWORD || process.env.ADMIN_ACCESS_TOKEN || '',
+  // Production MUST authenticate via bcrypt ADMIN_PASSWORD_HASH; never allow ADMIN_ACCESS_TOKEN fallback when bcrypt is configured in production.
+  adminPassword:
+    nodeEnv === 'production' && hasValidBcryptHash
+      ? ''
+      : process.env.ADMIN_PASSWORD || process.env.ADMIN_ACCESS_TOKEN || '',
   webhookSecret,
   imagekit: {
     publicKey: process.env.IMAGEKIT_PUBLIC_KEY || '',

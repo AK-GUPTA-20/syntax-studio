@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Github, Linkedin, Mail, Award, BookOpen } from 'lucide-react';
-import { SafeExternalLink, sanitizeUrl } from '../utils/security';
+import { ArrowUpRight, Github, Linkedin, Mail, BookOpen } from 'lucide-react';
+import { SafeExternalLink } from '../utils/security';
 import { optimizeImageUrl } from '../utils/seoHelpers';
+import { AnimatedMetric, SpotlightCard } from './MotionPrimitives';
 
 export default function TeamCard({ member, compact = false }) {
   const {
@@ -37,7 +38,7 @@ export default function TeamCard({ member, compact = false }) {
                 height={160}
                 loading="lazy"
                 decoding="async"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                className="w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-300"
               />
             </div>
             <span
@@ -54,8 +55,8 @@ export default function TeamCard({ member, compact = false }) {
               <h3 className="font-display text-xl sm:text-2xl font-bold text-text group-hover:text-amber transition-colors truncate">
                 {name}
               </h3>
-              <div className="w-8 h-8 rounded-lg bg-surface2 border border-border group-hover:border-amber/50 group-hover:bg-amber group-hover:text-ink flex items-center justify-center text-muted shrink-0 transition-all">
-                <ArrowUpRight size={15} />
+              <div className="w-8 h-8 rounded-lg bg-surface2 border border-border group-hover:border-amber/50 group-hover:bg-amber group-hover:text-ink flex items-center justify-center text-muted shrink-0 transition-colors">
+                <ArrowUpRight size={15} strokeWidth={1.75} aria-hidden="true" />
               </div>
             </div>
             <p className="text-xs font-mono text-amber font-medium mt-0.5">
@@ -66,7 +67,7 @@ export default function TeamCard({ member, compact = false }) {
             </p>
             <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-mono text-cyan group-hover:underline">
               <span>view_portfolio()</span>
-              <ArrowUpRight size={12} />
+              <ArrowUpRight size={12} strokeWidth={1.75} aria-hidden="true" />
             </div>
           </div>
         </div>
@@ -75,7 +76,7 @@ export default function TeamCard({ member, compact = false }) {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-surface overflow-hidden hover-lift flex flex-col justify-between transition-all duration-300">
+    <SpotlightCard accent="amber" className="rounded-xl studio-card hover-lift flex flex-col justify-between transition-all duration-300">
       {/* Top Banner with Role */}
       <div className="p-5 sm:p-7 border-b border-border/70 bg-surface2/30">
         <div className="flex items-start gap-4">
@@ -140,7 +141,7 @@ export default function TeamCard({ member, compact = false }) {
                 className="p-2.5 rounded-lg border border-border bg-surface2 text-center"
               >
                 <div className="font-display text-lg sm:text-xl font-bold text-amber">
-                  {st.value}{st.suffix}
+                  <AnimatedMetric value={`${st.value}${st.suffix || ''}`} />
                 </div>
                 <div className="text-[11px] font-mono text-muted truncate mt-0.5">
                   {st.label}
@@ -171,41 +172,41 @@ export default function TeamCard({ member, compact = false }) {
             {contact.github && (
               <SafeExternalLink
                 href={contact.github}
-                className="text-muted hover:text-text transition-colors"
-                title="GitHub"
+                className="text-muted hover:text-text transition-colors p-1.5 rounded-lg hover:bg-surface2"
+                aria-label={`${name} on GitHub`}
               >
-                <Github size={16} />
+                <Github size={16} strokeWidth={1.75} aria-hidden="true" />
               </SafeExternalLink>
             )}
             {contact.linkedin && (
               <SafeExternalLink
                 href={contact.linkedin}
-                className="text-muted hover:text-text transition-colors"
-                title="LinkedIn"
+                className="text-muted hover:text-text transition-colors p-1.5 rounded-lg hover:bg-surface2"
+                aria-label={`${name} on LinkedIn`}
               >
-                <Linkedin size={16} />
+                <Linkedin size={16} strokeWidth={1.75} aria-hidden="true" />
               </SafeExternalLink>
             )}
             {contact.email && (
               <a
                 href={`mailto:${contact.email}`}
-                className="text-muted hover:text-text transition-colors"
-                title="Email"
+                className="text-muted hover:text-text transition-colors p-1.5 rounded-lg hover:bg-surface2"
+                aria-label={`Email ${name}`}
               >
-                <Mail size={16} />
+                <Mail size={16} strokeWidth={1.75} aria-hidden="true" />
               </a>
             )}
           </div>
 
           <Link
             to={`/team/${slug}`}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-surface2 border border-border text-text hover:border-amber/50 hover:text-amber transition-all"
+            className="group w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-surface2 border border-border text-text hover:border-amber/50 hover:text-amber transition-all btn-micro"
           >
             <span>view_personal_portfolio()</span>
-            <ArrowUpRight size={13} />
+            <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
           </Link>
         </div>
       </div>
-    </div>
+    </SpotlightCard>
   );
 }

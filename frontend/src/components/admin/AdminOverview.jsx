@@ -212,26 +212,28 @@ export default function AdminOverview({
         </div>
 
         {/* Card 5: Testimonials & Rating */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigateTab('testimonials')}
-          className="p-5 rounded-2xl border border-border bg-surface hover:border-amber/50 cursor-pointer transition-all hover:-translate-y-0.5 group"
+          className="p-5 rounded-2xl studio-card hover:border-amber/50 cursor-pointer transition-all hover-lift text-left group w-full"
         >
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-amber/10 border border-amber/20 flex items-center justify-center text-amber">
-              <Star size={20} />
+              <Star size={20} strokeWidth={1.75} aria-hidden="true" />
             </div>
             <span className="text-[10px] font-mono text-amber bg-amber/10 px-2 py-0.5 rounded border border-amber/20">
               Rating
             </span>
           </div>
-          <div className="text-2xl font-display font-bold text-text group-hover:text-amber transition-colors">
-            {avgRating} <span className="text-sm text-amber">★</span>
+          <div className="text-2xl font-display font-bold text-text group-hover:text-amber transition-colors flex items-center gap-1.5">
+            <span>{avgRating}</span>
+            <Star size={16} strokeWidth={1.75} className="text-amber fill-amber" aria-hidden="true" />
           </div>
           <div className="text-xs font-mono text-muted mt-1">Client Satisfaction</div>
           <div className="text-[10px] font-mono text-muted mt-2">
             {testimonials.length} verified reviews
           </div>
-        </div>
+        </button>
 
         {/* Card 6: Security Audit Status */}
         <div

@@ -11,6 +11,8 @@ import {
 } from './middleware/rateLimiter.js';
 import { csrfProtection } from './middleware/csrfProtection.js';
 import { noSqlInjectionSanitizer } from './middleware/noSqlInjectionSanitizer.js';
+import { hppProtection } from './middleware/hppProtection.js';
+import { getRedisStatus } from './config/redisClient.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 // Route imports
@@ -38,23 +40,24 @@ app.disable('x-powered-by');
 
 // Security HTTP headers with Helmet & HSTS & CSP
 app.use(helmet({
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-      fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-      imgSrc: ["'self'", 'data:', 'https:', 'https://ik.imagekit.io'],
+      styleSrc: ["'self'"],
+      fontSrc: ["'self'"],
+      imgSrc: ["'self'", 'data:', 'https://ik.imagekit.io'],
       connectSrc: [
         "'self'",
-        'https:',
         'https://*.firebaseio.com',
         'https://*.googleapis.com',
         'https://api.resend.com'
       ],
       frameAncestors: ["'none'"],
       objectSrc: ["'none'"],
+      baseUri: ["'none'"],
       upgradeInsecureRequests: config.nodeEnv === 'production' ? [] : null,
     }
   },
@@ -67,22 +70,24 @@ app.use(helmet({
     action: 'deny' // Anti-Clickjacking
   },
   noSniff: true, // X-Content-Type-Options: nosniff
-  xssFilter: true, // X-XSS-Protection: 0 or 1; mode=block
+  xssFilter: true, // Legacy X-XSS-Protection compat
   referrerPolicy: {
     policy: 'strict-origin-when-cross-origin'
   }
 }));
 
+// Enforce strict Permissions-Policy across all backend endpoints
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  next();
+});
+
 import { isOriginAllowed } from './config/corsOrigins.js';
 
-// Robust CORS configuration supporting production Vercel domains, custom origins, and preflights
+// Strict origin-locked CORS configuration supporting Vercel domains, localhost, and preflights
 const corsOptions = {
   origin: (origin, callback) => {
     if (isOriginAllowed(origin)) {
-      return callback(null, true);
-    }
-    // In development mode, allow for easier debugging; in production cleanly reject without 500
-    if (config.nodeEnv === 'development') {
       return callback(null, true);
     }
     return callback(null, false);
@@ -94,10 +99,11 @@ const corsOptions = {
     'Authorization',
     'X-Requested-With',
     'X-CSRF-Token',
+    'X-MFA-Step-Up',
     'Accept',
     'Origin'
   ],
-  exposedHeaders: ['Content-Range', 'X-Content-Range'],
+  exposedHeaders: ['Content-Range', 'X-Content-Range', 'X-Next-Cursor'],
   optionsSuccessStatus: 200,
   maxAge: 86400 // Cache preflight response for 24 hours
 };
@@ -110,11 +116,13 @@ if (config.nodeEnv !== 'test') {
   app.use(morgan('dev'));
 }
 
-// Body parsers with bounded payload limits (prevent memory-exhaustion DoS)
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Body parsers with bounded payload limits (10mb reserved strictly for image uploads, 1mb otherwise)
+app.use('/api/upload', express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// NoSQL Injection & Prototype Pollution Sanitizer
+// HTTP Parameter Pollution, NoSQL Injection & Prototype Pollution Sanitizers
+app.use(hppProtection());
 app.use(noSqlInjectionSanitizer);
 
 // CSRF Defense middleware for state-changing endpoints
@@ -123,15 +131,22 @@ app.use('/api', csrfProtection);
 // Health check endpoint (isolated lightweight rate limit)
 app.get('/api/health', healthLimiter, (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const redis = getRedisStatus();
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
     service: 'Syntax Studio Agency Backend',
-    version: '1.0.0'
+    version: '1.0.0',
+    distributedRateLimit: redis.configured ? (redis.ready ? 'redis-active' : 'redis-degraded') : 'single-instance-memory'
   });
 });
 
-// Mount modular REST API routes with route-specific rate limiters
+const sameOriginResource = (req, res, next) => {
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  next();
+};
+
+// Mount modular REST API routes with route-specific rate limiters & CORP isolation
 app.use('/api/projects', publicOrAdminMutationLimiter, projectRoutes);
 app.use('/api/team', publicOrAdminMutationLimiter, teamRoutes);
 app.use('/api/services', publicOrAdminMutationLimiter, serviceRoutes);
@@ -139,8 +154,8 @@ app.use('/api/testimonials', publicOrAdminMutationLimiter, testimonialRoutes);
 app.use('/api/blog', publicOrAdminMutationLimiter, blogRoutes);
 app.use('/api/settings', publicOrAdminMutationLimiter, settingsRoutes);
 app.use('/api/contact', contactRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/upload', uploadRoutes);
+app.use('/api/auth', sameOriginResource, authRoutes);
+app.use('/api/upload', sameOriginResource, uploadRoutes);
 app.use('/api/verification', verificationRoutes);
 
 // Error handling middleware (apply publicReadLimiter to guard 404 floods)

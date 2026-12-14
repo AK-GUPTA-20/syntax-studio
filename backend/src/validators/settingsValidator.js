@@ -40,12 +40,39 @@ export const validateSettingsInput = [
   body('engagementTiers')
     .optional()
     .isArray({ max: 20 }).withMessage('Engagement tiers must be an array of at most 20 items'),
+  body('heroAnnouncement')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ min: 4, max: 200 }).withMessage('Hero announcement must be between 4 and 200 characters')
+    .custom((val) => {
+      if (/\b(test suite|lorem ipsum|placeholder)\b/i.test(val)) {
+        throw new Error('Hero announcement cannot contain placeholder or test-suite text');
+      }
+      return true;
+    }),
+  body('stats')
+    .optional()
+    .isArray({ max: 10 }).withMessage('Stats must be an array of at most 10 items')
+    .custom((arr) => {
+      for (const item of arr) {
+        if (!item || typeof item !== 'object' || !String(item.value ?? '').trim() || !String(item.label ?? '').trim()) {
+          throw new Error('Each studio statistic must include both a non-empty value and label');
+        }
+      }
+      return true;
+    }),
   body('budgetRanges')
     .optional()
     .isArray({ max: 30 }).withMessage('Budget ranges must be an array of at most 30 items'),
   body('timelineRanges')
     .optional()
-    .isArray({ max: 30 }).withMessage('Timeline ranges must be an array of at most 30 items'),
+    .isArray({ max: 30 }).withMessage('Timeline ranges must be an array of at most 30 items')
+    .custom((arr) => {
+      if (arr.some((item) => typeof item !== 'string' || !item.trim())) {
+        throw new Error('Timeline ranges cannot contain empty entries');
+      }
+      return true;
+    }),
   body('projectTypes')
     .optional()
     .isArray({ max: 30 }).withMessage('Project types must be an array of at most 30 items'),

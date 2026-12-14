@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Lock, ChevronRight, CheckCircle2, TrendingUp, ExternalLink, AlertCircle } from 'lucide-react';
 import { unlockBlueprintApi } from '../../api/client';
 import { SafeExternalLink } from '../../utils/security';
+import { blueprintEmailSchema } from '../../utils/validationSchemas';
 
 export default function UnlockableCaseStudy({ settings = null }) {
   const cfg = settings?.unlockableCaseStudy || {};
@@ -34,11 +35,16 @@ export default function UnlockableCaseStudy({ settings = null }) {
 
   const handleUnlock = async (e) => {
     e.preventDefault();
-    if (!email.trim() || submitting) return;
+    if (submitting) return;
+    const parsed = blueprintEmailSchema.safeParse({ email });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || 'Please enter a valid email address.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
-      const data = await unlockBlueprintApi(email.trim());
+      const data = await unlockBlueprintApi(parsed.data.email);
       setUnlockedPayload(data || {});
       setUnlocked(true);
     } catch (err) {

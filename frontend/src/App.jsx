@@ -25,11 +25,15 @@ const BlogPostDetailPage = lazy(() => import('./pages/BlogPostDetailPage'));
 
 function RouteLoader() {
   return (
-    <div className="min-h-[60vh] flex items-center justify-center pt-28 pb-20">
-      <div className="flex flex-col items-center gap-3 font-mono text-xs text-muted">
-        <div className="w-7 h-7 rounded-full border-2 border-amber/20 border-t-amber animate-spin" />
-        <span>loading_module()...</span>
+    <div className="min-h-[60vh] max-w-5xl mx-auto px-5 sm:px-8 pt-32 pb-20 space-y-6 motion-safe:animate-pulse" role="status" aria-label="Loading page content">
+      <div className="h-5 w-40 rounded-full bg-surface2 border border-border/60" />
+      <div className="h-12 w-3/4 rounded-xl bg-surface2" />
+      <div className="h-5 w-1/2 rounded-lg bg-surface2" />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
+        <div className="h-52 rounded-2xl bg-surface2 border border-border/50" />
+        <div className="h-52 rounded-2xl bg-surface2 border border-border/50" />
       </div>
+      <span className="sr-only">Loading page content</span>
     </div>
   );
 }
@@ -38,11 +42,14 @@ function RouteLoader() {
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (hash) {
       setTimeout(() => {
         const el = document.getElementById(hash.replace('#', ''));
         if (el) {
-          el.scrollIntoView({ behavior: 'smooth' });
+          el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
         }
       }, 50);
       return;
@@ -117,6 +124,8 @@ function NotFoundPage() {
 }
 
 export default function App() {
+  const location = useLocation();
+
   return (
     <div className="min-h-screen bg-ink text-text flex flex-col relative selection:bg-amber/30 selection:text-text overflow-x-clip max-w-full">
       <a
@@ -135,7 +144,8 @@ export default function App() {
 
       <main id="main-content" className="flex-1 relative z-10 w-full min-w-0 max-w-full overflow-x-clip">
         <Suspense fallback={<RouteLoader />}>
-          <Routes>
+          <div key={location.pathname} className="page-enter">
+            <Routes location={location}>
             <Route path="/" element={<HomePage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:slug" element={<ProjectDetailPage />} />
@@ -154,6 +164,7 @@ export default function App() {
             <Route path="/404" element={<ProjectNotAvailablePage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
+          </div>
         </Suspense>
       </main>
 

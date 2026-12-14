@@ -31,6 +31,8 @@ import {
 } from '../src/controllers/teamController.js';
 
 import { validateSettingsInput } from '../src/validators/settingsValidator.js';
+import { validateBlogPostInput } from '../src/validators/blogValidator.js';
+import { sanitizeInput } from '../src/utils/sanitize.js';
 import { getSettings } from '../src/controllers/settingsController.js';
 
 import {
@@ -369,4 +371,50 @@ test('Contact validator accepts estimateDetails: null and preserves dotted/+ Gma
   assert.equal(res.payload, null);
   assert.equal(req.body.email, 'first.last+work@gmail.com');
   assert.equal(verifyVerificationProof(proof, req.body.email), true);
+});
+
+test('sanitizeInput strips HTML tags while preserving mathematical < comparisons', () => {
+  const cleaned = sanitizeInput('<b>Hello</b> query latency < 50ms <script>alert(1)</script>');
+  assert.equal(cleaned, 'Hello query latency < 50ms alert(1)');
+});
+
+test('Publish content-quality validators reject placeholder features, stub articles, and blank stats', async () => {
+  const badProj = await runChain(validateProjectInput, {
+    body: {
+      title: 'Test App',
+      slug: 'test-app',
+      category: 'Web Application',
+      shortDescription: 'Valid summary here.',
+      keyFeatures: ['Feature 1', 'Real feature']
+    },
+    params: {},
+    query: {},
+    headers: {}
+  });
+  assert.equal(badProj.statusCode, 400);
+
+  const badBlog = await runChain(validateBlogPostInput, {
+    body: {
+      title: 'Stub Article Title',
+      slug: 'stub-article-title',
+      excerpt: 'Short stub excerpt for validator check.',
+      content: 'Short stub ending with ellipsis...',
+      published: true
+    },
+    params: {},
+    query: {},
+    headers: {}
+  });
+  assert.equal(badBlog.statusCode, 400);
+
+  const badSettings = await runChain(validateSettingsInput, {
+    body: {
+      heroAnnouncement: 'Updated via test suite',
+      stats: [{ value: '', label: 'Average API Latency' }]
+    },
+    params: {},
+    query: {},
+    headers: {}
+  });
+  assert.equal(badSettings.statusCode, 400);
 });
