@@ -374,3 +374,18 @@ test('Malformed REDIS_URL (e.g. pasted CLI command) fails gracefully without cra
     else process.env.REDIS_URL = origRedisUrl;
   }
 });
+
+test('Upstash host with redis:// automatically upgrades to TLS without throwing on init', async () => {
+  await closeRedisClient();
+  const origRedisUrl = process.env.REDIS_URL;
+  try {
+    process.env.REDIS_URL = 'redis://default:dummy@nonexistent-test.upstash.io:6379';
+    const status = getRedisStatus();
+    assert.equal(status.configured, true);
+    assert.equal(status.tlsEnabled, true);
+  } finally {
+    await closeRedisClient();
+    if (origRedisUrl === undefined) delete process.env.REDIS_URL;
+    else process.env.REDIS_URL = origRedisUrl;
+  }
+});

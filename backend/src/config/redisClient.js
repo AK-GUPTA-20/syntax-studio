@@ -45,11 +45,15 @@ export function isRedisReady() {
 }
 
 export function getRedisStatus() {
+  const raw = isRedisConfigured() ? process.env.REDIS_URL.trim().replace(/^['"]|['"]$/g, '') : '';
+  const tlsEnabled =
+    raw.startsWith('rediss://') ||
+    /\.upstash\.io(?::\d+)?(?:\/|$)/i.test(raw);
   return {
     configured: isRedisConfigured(),
     mandatory: isRedisMandatory(),
     ready: isRedisReady(),
-    tlsEnabled: isRedisConfigured() ? process.env.REDIS_URL.trim().startsWith('rediss://') : false,
+    tlsEnabled,
     lastError: lastRedisError || null,
   };
 }
@@ -70,7 +74,6 @@ export function getOrInitRedisClient() {
   if (redisClient) return redisClient;
 
   const rawUrl = process.env.REDIS_URL.trim().replace(/^['"]|['"]$/g, '');
-  const isTls = rawUrl.startsWith('rediss://');
 
   try {
     const parsed = new URL(rawUrl);
@@ -78,8 +81,20 @@ export function getOrInitRedisClient() {
       throw new Error('Unsupported protocol');
     }
 
+    const isUpstashHost = parsed.hostname.toLowerCase().endsWith('.upstash.io');
+    const isTls = parsed.protocol === 'rediss:' || isUpstashHost;
+    const effectiveUrl =
+      isUpstashHost && parsed.protocol === 'redis:'
+        ? rawUrl.replace(/^redis:\/\//i, 'rediss://')
+        : rawUrl;
+
+    if (isUpstashHost && parsed.protocol === 'redis:') {
+      safeLogger.warn('[Redis] Upstash host detected with redis:// scheme; enforcing rediss:// TLS.');
+    }
+
     redisClient = createClient({
-      url: rawUrl,
+      url: effectiveUrl,
+      pingInterval: 240_000,
       socket: {
         ...(isTls
           ? {
@@ -88,10 +103,7 @@ export function getOrInitRedisClient() {
             }
           : {}),
         connectTimeout: 5000,
-        reconnectStrategy: (retries) => {
-          if (retries > 10) return false;
-          return Math.min(retries * 200, 3000);
-        },
+        reconnectStrategy: (retries) => Math.min(Math.max(retries, 1) * 500, 15_000),
       },
     });
   } catch {
@@ -222,7 +234,13 @@ export function createRedisRateLimitStore(prefix = 'rl:') {
 
   return new RedisStore({
     prefix: `${KEY_PREFIX}${prefix}:`,
-    sendCommand: (...args) => client.sendCommand(args),
+    sendCommand: (...args) => {
+      const activeClient = getOrInitRedisClient();
+      if (!activeClient || !activeClient.isOpen) {
+        return Promise.reject(new Error('Redis rate-limit store not open'));
+      }
+      return activeClient.sendCommand(args);
+    },
   });
 }
 
