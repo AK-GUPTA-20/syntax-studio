@@ -245,14 +245,23 @@ export function createRedisRateLimitStore(prefix = 'rl:') {
 }
 
 export async function closeRedisClient() {
-  if (redisClient && redisClient.isOpen) {
-    try {
-      await redisClient.quit();
-    } catch {
-      await redisClient.disconnect().catch(() => {});
-    }
-  }
+  const client = redisClient;
   redisReady = false;
   redisConnecting = false;
   redisClient = null;
+
+  if (client && client.isOpen) {
+    try {
+      if (client.isReady) {
+        await Promise.race([
+          client.quit(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Redis quit timeout')), 1000)),
+        ]);
+      } else {
+        await client.disconnect();
+      }
+    } catch {
+      await client.disconnect().catch(() => {});
+    }
+  }
 }

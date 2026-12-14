@@ -242,6 +242,32 @@ test('HttpOnly SameSite=Strict cookie sessions and RBAC requireRole work togethe
   );
   assert.equal(logoutHeaders['clear-site-data'], '"cookies", "storage"');
   assert.ok(logoutCookies.some((c) => c.name === ADMIN_HOST_SESSION_COOKIE && c.opts.maxAge === 0));
+
+  // Cross-site HTTPS request (e.g. Vercel frontend -> Render backend) MUST emit SameSite=None; Secure
+  const crossSiteCookies = [];
+  setAdminSessionCookies(
+    {
+      headers: {
+        'x-forwarded-proto': 'https',
+        origin: 'https://syntax-studio-sigma.vercel.app',
+        host: 'syntax-studio-backend-0up1.onrender.com',
+      },
+    },
+    {
+      cookie(name, val, opts) {
+        crossSiteCookies.push({ name, val, opts });
+      },
+    },
+    adminToken
+  );
+  const crossSiteSession = crossSiteCookies.find((c) => c.name === ADMIN_HOST_SESSION_COOKIE);
+  const crossSiteCsrf = crossSiteCookies.find((c) => c.name === CSRF_COOKIE_NAME);
+  assert.ok(crossSiteSession && crossSiteCsrf);
+  assert.equal(crossSiteSession.opts.sameSite, 'none');
+  assert.equal(crossSiteSession.opts.secure, true);
+  assert.equal(crossSiteSession.opts.httpOnly, true);
+  assert.equal(crossSiteCsrf.opts.sameSite, 'none');
+  assert.equal(crossSiteCsrf.opts.secure, true);
 });
 
 test('CSRF double-submit enforces matching X-CSRF-Token header for cookie-authenticated mutations', () => {

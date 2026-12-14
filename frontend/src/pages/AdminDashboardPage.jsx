@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
   Lock,
@@ -88,6 +88,11 @@ export default function AdminDashboardPage() {
   // Admin JWT lives exclusively in an HttpOnly cookie (never in localStorage or sessionStorage)
   const token = '';
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const isAuthenticatedRef = useRef(false);
+  const isLoggingOutRef = useRef(false);
+  useEffect(() => {
+    isAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
@@ -194,9 +199,10 @@ export default function AdminDashboardPage() {
     return () => clearInterval(interval);
   }, [lockoutTimer]);
 
-  // Handle global 401 / 403 auth expiration dispatched by api client
+  // Handle global 401 / 403 auth expiration dispatched by api client (guarded against pre-login/duplicate triggers)
   useEffect(() => {
     const handleAuthExpired = () => {
+      if (!isAuthenticatedRef.current || isLoggingOutRef.current) return;
       handleLogout('Session expired or unauthorized access detected. Please log in again.');
     };
     window.addEventListener('syntax-auth-expired', handleAuthExpired);
@@ -482,10 +488,14 @@ export default function AdminDashboardPage() {
   };
 
   const handleLogout = async (reason = 'Logged out successfully') => {
+    if (isLoggingOutRef.current) return;
+    isLoggingOutRef.current = true;
     try {
       await logoutAdmin();
     } catch {
       // Clear local UI state even if logout endpoint fails (e.g., already expired)
+    } finally {
+      isLoggingOutRef.current = false;
     }
     try {
       sessionStorage.removeItem('syntax_admin_session_token');

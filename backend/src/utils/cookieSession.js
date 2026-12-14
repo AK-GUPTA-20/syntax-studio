@@ -16,6 +16,32 @@ export function isHttpsRequest(req) {
   return forwardedProto === 'https';
 }
 
+function extractHostname(urlOrHost) {
+  if (!urlOrHost || typeof urlOrHost !== 'string') return '';
+  const trimmed = urlOrHost.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = trimmed.includes('://') ? new URL(trimmed) : new URL(`https://${trimmed}`);
+    return parsed.hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+export function isCrossSiteRequest(req) {
+  const reqHost = extractHostname(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '');
+  const originHost = extractHostname(req?.headers?.origin || req?.headers?.referer || '');
+  if (!reqHost || !originHost) return false;
+  return reqHost !== originHost;
+}
+
+export function resolveSameSitePolicy(req, secure) {
+  if (secure && isCrossSiteRequest(req)) {
+    return 'none';
+  }
+  return 'strict';
+}
+
 /**
  * Zero-dependency HTTP Cookie header parser with bounded length checks.
  */
@@ -91,13 +117,14 @@ export function generateCsrfToken() {
  */
 export function issueCsrfCookie(req, res) {
   const secure = isHttpsRequest(req);
+  const sameSite = resolveSameSitePolicy(req, secure);
   const existing = getCsrfTokenFromCookies(req);
   const csrfToken = existing && /^[a-f0-9]{64}$/i.test(existing) ? existing : generateCsrfToken();
 
   appendCookieHeader(res, CSRF_COOKIE_NAME, csrfToken, {
     httpOnly: false,
     secure,
-    sameSite: 'strict',
+    sameSite,
     path: '/',
     maxAge: SESSION_MAX_AGE_MS,
   });
@@ -106,17 +133,19 @@ export function issueCsrfCookie(req, res) {
 }
 
 /**
- * Stores the signed Admin JWT in an HttpOnly, SameSite=Strict (+ Secure on HTTPS) cookie,
- * along with a companion SameSite=Strict double-submit CSRF cookie.
+ * Stores the signed Admin JWT in an HttpOnly (+ Secure on HTTPS) cookie,
+ * using SameSite=None when invoked across distinct HTTPS origins and SameSite=Strict otherwise,
+ * along with a companion double-submit CSRF cookie.
  */
 export function setAdminSessionCookies(req, res, jwtToken) {
   const secure = isHttpsRequest(req);
+  const sameSite = resolveSameSitePolicy(req, secure);
   const cookieName = secure ? ADMIN_HOST_SESSION_COOKIE : ADMIN_SESSION_COOKIE;
 
   appendCookieHeader(res, cookieName, jwtToken, {
     httpOnly: true,
     secure,
-    sameSite: 'strict',
+    sameSite,
     path: '/',
     maxAge: SESSION_MAX_AGE_MS,
   });
@@ -130,10 +159,11 @@ export function setAdminSessionCookies(req, res, jwtToken) {
  */
 export function clearAdminSessionCookies(req, res) {
   const secure = isHttpsRequest(req);
+  const sameSite = resolveSameSitePolicy(req, secure);
   const expiredOpts = {
     httpOnly: true,
     secure,
-    sameSite: 'strict',
+    sameSite,
     path: '/',
     maxAge: 0,
     expires: new Date(0),

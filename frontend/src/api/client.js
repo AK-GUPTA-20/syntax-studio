@@ -45,7 +45,25 @@ async function request(endpoint, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    if ((response.status === 401 || response.status === 403) && typeof window !== 'undefined') {
+    const isAuthLifecycleEndpoint =
+      endpoint.startsWith('/auth/login') ||
+      endpoint.startsWith('/auth/logout') ||
+      endpoint.startsWith('/auth/verify') ||
+      endpoint.startsWith('/auth/mfa/verify') ||
+      endpoint.startsWith('/auth/mfa/enroll/') ||
+      endpoint.startsWith('/auth/mfa/step-up') ||
+      endpoint.startsWith('/auth/mfa/recovery-codes/regenerate') ||
+      endpoint.startsWith('/auth/mfa/reset');
+    const isStepUpPrompt =
+      data?.code === 'MFA_STEP_UP_REQUIRED' ||
+      data?.code === 'MFA_ENROLLMENT_REQUIRED';
+
+    if (
+      !isAuthLifecycleEndpoint &&
+      !isStepUpPrompt &&
+      (response.status === 401 || response.status === 403) &&
+      typeof window !== 'undefined'
+    ) {
       window.dispatchEvent(new CustomEvent('syntax-auth-expired', { detail: { status: response.status } }));
     }
     const rawError =

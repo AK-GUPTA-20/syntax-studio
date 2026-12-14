@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
+import './unitTestIsolation.js';
 
 import {
   getOrInitRedisClient,
@@ -175,13 +176,17 @@ test('Redis shared security state: JWT jti revocation across cleared local cache
 
   const origRedisUrl = process.env.REDIS_URL;
   const origReqRedis = process.env.REQUIRE_REDIS;
-  const externalRedis = Boolean(origRedisUrl);
-  const respServer = externalRedis ? null : await startLightweightRespServer();
+  const candidateRedisUrl = process.env.__INITIAL_REDIS_URL || origRedisUrl;
+  const useExternalRedis = Boolean(
+    candidateRedisUrl &&
+      (process.env.CI === 'true' ||
+        process.env.TEST_USE_EXTERNAL_REDIS === 'true' ||
+        /^redis:\/\/(127\.0\.0\.1|localhost)(?::\d+)?/i.test(candidateRedisUrl))
+  );
+  const respServer = useExternalRedis ? null : await startLightweightRespServer();
 
   try {
-    if (!externalRedis) {
-      process.env.REDIS_URL = respServer.url;
-    }
+    process.env.REDIS_URL = useExternalRedis ? candidateRedisUrl : respServer.url;
     process.env.REQUIRE_REDIS = 'true';
 
     const client = getOrInitRedisClient();
