@@ -1,9 +1,13 @@
 import React, { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation, Link } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import QuickActionPill from './components/QuickActionPill';
+import CommandPalette from './components/CommandPalette';
 import SEO from './components/SEO';
+import { ReadingProgressBar } from './components/MotionPrimitives';
+import { useLenisGsapSync, getLenisInstance } from './motion/useSmoothScrollAndGsap';
 import { initAnalytics, trackPageView } from './utils/analytics';
 
 // Keep landing page eager for fast LCP; lazy-load secondary and admin routes
@@ -25,36 +29,47 @@ const BlogPostDetailPage = lazy(() => import('./pages/BlogPostDetailPage'));
 
 function RouteLoader() {
   return (
-    <div className="min-h-[60vh] max-w-5xl mx-auto px-5 sm:px-8 pt-32 pb-20 space-y-6 motion-safe:animate-pulse" role="status" aria-label="Loading page content">
-      <div className="h-5 w-40 rounded-full bg-surface2 border border-border/60" />
-      <div className="h-12 w-3/4 rounded-xl bg-surface2" />
-      <div className="h-5 w-1/2 rounded-lg bg-surface2" />
+    <div className="min-h-[60vh] max-w-5xl mx-auto px-5 sm:px-8 pt-32 pb-20 space-y-6" role="status" aria-label="Loading page content">
+      <div className="h-5 w-40 rounded-full bg-surface2 border border-border/60 skeleton-shimmer" />
+      <div className="h-12 w-3/4 rounded-xl bg-surface2 skeleton-shimmer" />
+      <div className="h-5 w-1/2 rounded-lg bg-surface2 skeleton-shimmer" />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-        <div className="h-52 rounded-2xl bg-surface2 border border-border/50" />
-        <div className="h-52 rounded-2xl bg-surface2 border border-border/50" />
+        <div className="h-52 rounded-2xl bg-surface2 border border-border/50 skeleton-shimmer" />
+        <div className="h-52 rounded-2xl bg-surface2 border border-border/50 skeleton-shimmer" />
       </div>
       <span className="sr-only">Loading page content</span>
     </div>
   );
 }
 
-// Scroll to top on route change or scroll to hash anchor
+// Scroll to top on route change or scroll to hash anchor (synced with Lenis)
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const lenis = getLenisInstance();
+
     if (hash) {
       setTimeout(() => {
         const el = document.getElementById(hash.replace('#', ''));
         if (el) {
-          el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+          if (lenis && !prefersReducedMotion) {
+            lenis.scrollTo(el, { offset: -88, duration: 0.9 });
+          } else {
+            el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+          }
         }
-      }, 50);
+      }, 60);
       return;
     }
-    window.scrollTo(0, 0);
+
+    if (lenis) {
+      lenis.scrollTo(0, { immediate: true });
+    } else {
+      window.scrollTo(0, 0);
+    }
   }, [pathname, hash]);
   return null;
 }
@@ -95,26 +110,30 @@ function NotFoundPage() {
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         <Link
+          viewTransition
           to="/"
-          className="px-5 py-2.5 rounded-lg bg-amber text-ink font-mono text-xs font-semibold hover:bg-amber/90 transition-all"
+          className="px-5 py-2.5 rounded-lg bg-amber text-ink font-mono text-xs font-semibold hover:bg-amber/90 transition-all btn-micro"
         >
           return_home()
         </Link>
         <Link
+          viewTransition
           to="/projects"
-          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-text font-mono text-xs hover:border-cyan transition-all"
+          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-text font-mono text-xs hover:border-cyan transition-all btn-micro"
         >
           browse_projects()
         </Link>
         <Link
+          viewTransition
           to="/services"
-          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-text font-mono text-xs hover:border-cyan transition-all"
+          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-text font-mono text-xs hover:border-cyan transition-all btn-micro"
         >
           view_services()
         </Link>
         <Link
+          viewTransition
           to="/contact"
-          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-cyan font-mono text-xs hover:border-cyan transition-all"
+          className="px-4 py-2.5 rounded-lg border border-border bg-surface text-cyan font-mono text-xs hover:border-cyan transition-all btn-micro"
         >
           start_project()
         </Link>
@@ -125,51 +144,60 @@ function NotFoundPage() {
 
 export default function App() {
   const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith('/admin');
+
+  useLenisGsapSync({ disabled: isAdminRoute });
 
   return (
-    <div className="min-h-screen bg-ink text-text flex flex-col relative selection:bg-amber/30 selection:text-text overflow-x-clip max-w-full">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber focus:text-ink focus:font-mono focus:text-xs focus:font-bold"
-      >
-        Skip to main content
-      </a>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-ink text-text flex flex-col relative selection:bg-amber/30 selection:text-text overflow-x-clip max-w-full">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber focus:text-ink focus:font-mono focus:text-xs focus:font-bold"
+        >
+          Skip to main content
+        </a>
 
-      {/* Background Dot-Grid Overlay */}
-      <div className="dot-grid fixed inset-0 pointer-events-none opacity-20 z-0" />
+        {/* Top Scroll Progress Indicator (CSS scroll-driven with rAF fallback) */}
+        {!isAdminRoute && <ReadingProgressBar />}
 
-      <ScrollToTop />
-      <AnalyticsTracker />
-      <Navbar />
+        {/* Background Dot-Grid Overlay */}
+        <div className="dot-grid fixed inset-0 pointer-events-none opacity-20 z-0" />
 
-      <main id="main-content" className="flex-1 relative z-10 w-full min-w-0 max-w-full overflow-x-clip">
-        <Suspense fallback={<RouteLoader />}>
-          <div key={location.pathname} className="page-enter">
-            <Routes location={location}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/projects" element={<ProjectsPage />} />
-            <Route path="/projects/:slug" element={<ProjectDetailPage />} />
-            <Route path="/services" element={<ServicesPage />} />
-            <Route path="/services/:slug" element={<ServiceDetailPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/team" element={<TeamPage />} />
-            <Route path="/team/:slug" element={<MemberPortfolioPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="/blog" element={<BlogPage />} />
-            <Route path="/blog/:slug" element={<BlogPostDetailPage />} />
-            <Route path="/terms" element={<TermsPage />} />
-            <Route path="/privacy" element={<PrivacyPolicyPage />} />
-            <Route path="/admin" element={<AdminDashboardPage />} />
-            <Route path="/not-available" element={<ProjectNotAvailablePage />} />
-            <Route path="/404" element={<ProjectNotAvailablePage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-          </div>
-        </Suspense>
-      </main>
+        <ScrollToTop />
+        <AnalyticsTracker />
+        <Navbar />
 
-      <QuickActionPill />
-      <Footer />
-    </div>
+        <main id="main-content" className="flex-1 relative z-10 w-full min-w-0 max-w-full overflow-x-clip">
+          <Suspense fallback={<RouteLoader />}>
+            <div key={location.pathname} className="page-enter">
+              <Routes location={location}>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/projects" element={<ProjectsPage />} />
+                <Route path="/projects/:slug" element={<ProjectDetailPage />} />
+                <Route path="/services" element={<ServicesPage />} />
+                <Route path="/services/:slug" element={<ServiceDetailPage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/team" element={<TeamPage />} />
+                <Route path="/team/:slug" element={<MemberPortfolioPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/blog" element={<BlogPage />} />
+                <Route path="/blog/:slug" element={<BlogPostDetailPage />} />
+                <Route path="/terms" element={<TermsPage />} />
+                <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                <Route path="/admin" element={<AdminDashboardPage />} />
+                <Route path="/not-available" element={<ProjectNotAvailablePage />} />
+                <Route path="/404" element={<ProjectNotAvailablePage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </div>
+          </Suspense>
+        </main>
+
+        <QuickActionPill />
+        {!isAdminRoute && <CommandPalette />}
+        <Footer />
+      </div>
+    </MotionConfig>
   );
 }

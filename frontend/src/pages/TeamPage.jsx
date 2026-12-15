@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -19,7 +19,8 @@ import {
 import { getTeam, getSettings } from '../api/client';
 import TeamCard from '../components/TeamCard';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
-import { Reveal } from '../components/MotionPrimitives';
+import { Reveal, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { useGsapScrollChoreography } from '../motion/useSmoothScrollAndGsap';
 
 const ADVANTAGE_ICONS = [MessageSquare, Cpu, GitBranch, Shield, Zap, Layers];
 const ADVANTAGE_COLORS = ['text-cyan', 'text-amber', 'text-green', 'text-cyan', 'text-amber'];
@@ -28,6 +29,9 @@ export default function TeamPage() {
   const [team, setTeam] = useState([]);
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
+  const pageRef = useRef(null);
+
+  useGsapScrollChoreography(pageRef, [loading]);
 
   useEffect(() => {
     async function loadData() {
@@ -63,7 +67,7 @@ export default function TeamPage() {
   };
 
   return (
-    <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+    <div ref={pageRef} className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
         title="Founders & Engineering Team"
         description="Meet Akshat Gupta and Vasu Singhal, co-founders of Syntax Studio. Work directly with the senior engineers architecting and shipping your product."
@@ -73,18 +77,21 @@ export default function TeamPage() {
       />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute top-20 left-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-cyan/5 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-80 right-4 sm:right-10 w-72 sm:w-96 h-72 sm:h-96 bg-amber/5 rounded-full blur-3xl pointer-events-none" />
+        <div data-gsap-parallax="-24" className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[680px] h-[260px] rounded-full pointer-events-none" />
       </div>
 
       {/* Page Header */}
       <div className="max-w-4xl mb-14">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan/30 bg-cyan/5 text-xs font-mono mb-4 text-cyan backdrop-blur-sm">
-          <Sparkles size={13} className="text-cyan animate-pulse" />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-2 text-xs font-mono mb-4 text-cyan">
+          <Sparkles size={13} className="text-cyan motion-safe:animate-pulse" />
           <span>{settings?.teamPageBadge || "// The Engineers Behind Syntax Studio"}</span>
         </div>
         <h1 className="font-display text-4xl sm:text-6xl font-bold text-text mb-5 leading-tight tracking-tight">
-          {settings?.teamPageTitle || "Meet the Founders & Core Engineers"}
+          <KineticText
+            text={settings?.teamPageTitle || "Meet the Founders & Core Engineers"}
+            highlightWords={['Founders', 'Core', 'Engineers']}
+            highlightClassName="gradient-text-amber"
+          />
         </h1>
         <p className="text-base sm:text-lg text-muted leading-relaxed max-w-2xl font-sans">
           {settings?.teamPageSubtitle || "We are a tight-knit 2-person studio. When you work with us, you speak directly with the engineers architecting your database and designing your UI. No account managers, no junior subcontractors, no miscommunication."}

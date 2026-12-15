@@ -1,4 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  SNAPPY_SPRING,
+  modalBackdropVariants,
+  modalPanelVariants,
+  toastVariants,
+  tabPanelVariants,
+} from '../motion/variants';
 import {
   ShieldCheck,
   Lock,
@@ -232,6 +240,28 @@ export default function AdminDashboardPage() {
       userEvents.forEach((ev) => window.removeEventListener(ev, resetIdleTimer));
     };
   }, [isAuthenticated]);
+
+  // Escape key closes active CRUD or confirmation modals
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (stepUpModal.isOpen) {
+        setStepUpModal((prev) => ({ ...prev, isOpen: false, onSubmitCode: null }));
+      } else if (confirmDialog.isOpen) {
+        setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+      } else if (isEditingProject) {
+        setIsEditingProject(false);
+      } else if (isEditingMember) {
+        setIsEditingMember(false);
+      } else if (isEditingService) {
+        setIsEditingService(false);
+      } else if (isEditingTestimonial) {
+        setIsEditingTestimonial(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stepUpModal.isOpen, confirmDialog.isOpen, isEditingProject, isEditingMember, isEditingService, isEditingTestimonial]);
 
   // Verify HttpOnly cookie session on mount & clean up any legacy web storage tokens
   useEffect(() => {
@@ -1221,81 +1251,126 @@ export default function AdminDashboardPage() {
         noindex
       />
       {/* Toast Alert */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-[110] px-4 py-2.5 rounded-lg bg-surface border border-amber text-amber text-xs font-mono shadow-2xl animate-fadeSlideDown">
-          {toastMessage}
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            key="admin-toast"
+            variants={toastVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 right-6 z-[110] px-4 py-2.5 rounded-xl glass-2 border border-amber/60 text-amber text-xs font-mono shadow-2xl"
+          >
+            {toastMessage}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Confirm Dialog */}
-      {confirmDialog.isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          <div className="bg-surface border border-border p-6 rounded-2xl max-w-sm w-full shadow-2xl">
-            <h3 className="font-display font-bold text-lg text-text mb-2">{confirmDialog.title}</h3>
-            <p className="text-sm text-muted mb-6">{confirmDialog.message}</p>
-            <div className="flex justify-end gap-3">
-              <button 
-                onClick={() => setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null })}
-                className="px-4 py-2 rounded-lg text-xs font-mono bg-surface2 text-muted hover:text-text transition-colors active:scale-95"
-              >
-                cancel()
-              </button>
-              <button 
-                onClick={confirmDialog.onConfirm}
-                className="px-4 py-2 rounded-lg text-xs font-mono bg-red text-ink font-bold hover:bg-red/90 transition-colors active:scale-95"
-              >
-                confirm()
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {confirmDialog.isOpen && (
+          <motion.div
+            key="admin-confirm-backdrop"
+            variants={modalBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm"
+          >
+            <motion.div
+              variants={modalPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirm-dialog-title"
+              className="bg-surface border border-border p-6 rounded-2xl max-w-sm w-full shadow-2xl"
+            >
+              <h3 id="confirm-dialog-title" className="font-display font-bold text-lg text-text mb-2">{confirmDialog.title}</h3>
+              <p className="text-sm text-muted mb-6">{confirmDialog.message}</p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setConfirmDialog({ isOpen: false, title: '', message: '', onConfirm: null })}
+                  className="px-4 py-2 rounded-lg text-xs font-mono bg-surface2 text-muted hover:text-text transition-colors btn-micro"
+                >
+                  cancel()
+                </button>
+                <button
+                  onClick={confirmDialog.onConfirm}
+                  className="px-4 py-2 rounded-lg text-xs font-mono bg-red text-ink font-bold hover:bg-red/90 transition-colors btn-micro"
+                >
+                  confirm()
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Step-Up MFA Verification Modal */}
-      {stepUpModal.isOpen && (
-        <div className="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          <form onSubmit={handleStepUpSubmit} className="bg-surface border border-amber/40 p-6 rounded-2xl max-w-sm w-full shadow-2xl space-y-4">
-            <div className="flex items-center gap-2.5 text-amber">
-              <ShieldCheck size={20} />
-              <h3 className="font-display font-bold text-base text-text">{stepUpModal.title}</h3>
-            </div>
-            <p className="text-xs text-muted leading-relaxed">{stepUpModal.description}</p>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              required
-              autoFocus
-              value={stepUpModal.code}
-              onChange={(e) =>
-                setStepUpModal((prev) => ({
-                  ...prev,
-                  code: e.target.value.replace(/\D/g, '').slice(0, 6),
-                }))
-              }
-              placeholder="123456"
-              className="w-full px-3.5 py-2.5 rounded-lg bg-surface2 border border-border text-center tracking-[0.4em] text-base text-text font-mono focus:border-amber"
-            />
-            {stepUpModal.error && <p className="text-xs font-mono text-red">{stepUpModal.error}</p>}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setStepUpModal((prev) => ({ ...prev, isOpen: false, onSubmitCode: null }))}
-                className="px-4 py-2 rounded-lg text-xs font-mono bg-surface2 text-muted hover:text-text"
-              >
-                cancel()
-              </button>
-              <button
-                type="submit"
-                disabled={stepUpModal.loading || stepUpModal.code.length !== 6}
-                className="px-4 py-2 rounded-lg text-xs font-mono bg-amber text-ink font-semibold disabled:opacity-50"
-              >
-                {stepUpModal.loading ? 'verifying()...' : 'authorize()'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <AnimatePresence>
+        {stepUpModal.isOpen && (
+          <motion.div
+            key="admin-stepup-backdrop"
+            variants={modalBackdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm"
+          >
+            <motion.form
+              variants={modalPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              onSubmit={handleStepUpSubmit}
+              className="bg-surface border border-amber/40 p-6 rounded-2xl max-w-sm w-full shadow-2xl space-y-4"
+            >
+              <div className="flex items-center gap-2.5 text-amber">
+                <ShieldCheck size={20} />
+                <h3 className="font-display font-bold text-base text-text">{stepUpModal.title}</h3>
+              </div>
+              <p className="text-xs text-muted leading-relaxed">{stepUpModal.description}</p>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                autoFocus
+                value={stepUpModal.code}
+                onChange={(e) =>
+                  setStepUpModal((prev) => ({
+                    ...prev,
+                    code: e.target.value.replace(/\D/g, '').slice(0, 6),
+                  }))
+                }
+                placeholder="123456"
+                className="w-full px-3.5 py-2.5 rounded-lg bg-surface2 border border-border text-center tracking-[0.4em] text-base text-text font-mono focus:border-amber"
+              />
+              {stepUpModal.error && <p className="text-xs font-mono text-red">{stepUpModal.error}</p>}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStepUpModal((prev) => ({ ...prev, isOpen: false, onSubmitCode: null }))}
+                  className="px-4 py-2 rounded-lg text-xs font-mono bg-surface2 text-muted hover:text-text btn-micro"
+                >
+                  cancel()
+                </button>
+                <button
+                  type="submit"
+                  disabled={stepUpModal.loading || stepUpModal.code.length !== 6}
+                  className="px-4 py-2 rounded-lg text-xs font-mono bg-amber text-ink font-semibold disabled:opacity-50 btn-micro"
+                >
+                  {stepUpModal.loading ? 'verifying()...' : 'authorize()'}
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 mb-8 border-b border-border">
@@ -1336,33 +1411,50 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col md:flex-row gap-8 items-start relative">
         {/* Sidebar */}
         <aside className={`${isSidebarOpen ? 'block' : 'hidden'} md:block w-full md:w-64 shrink-0 space-y-1 bg-surface border border-border rounded-xl p-3`}>
-          {sidebarNav.map(item => (
-            <button
-              key={item.id}
-              onClick={() => { setActiveTab(item.id); setIsSidebarOpen(false); }}
-              className={`w-full flex items-center justify-between px-4 py-3 rounded-lg transition-all text-sm font-mono active:scale-[0.98] ${
-                activeTab === item.id 
-                  ? 'bg-amber text-ink font-bold shadow-sm' 
-                  : 'text-muted hover:bg-surface2 hover:text-text'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <item.icon size={18} />
-                <span>{item.label}</span>
-              </div>
-              {item.count !== undefined && (
-                <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-                  activeTab === item.id ? 'bg-ink/20 text-ink' : 'bg-surface2 text-muted border border-border'
-                }`}>
-                  {item.count}
-                </span>
-              )}
-            </button>
-          ))}
+          {sidebarNav.map(item => {
+            const isTabActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => { setActiveTab(item.id); setIsSidebarOpen(false); }}
+                className={`relative w-full flex items-center justify-between px-4 py-3 rounded-lg transition-colors text-sm font-mono active:scale-[0.98] ${
+                  isTabActive
+                    ? 'text-ink font-bold'
+                    : 'text-muted hover:bg-surface2/60 hover:text-text'
+                }`}
+              >
+                {isTabActive && (
+                  <motion.span
+                    layoutId="admin-sidebar-active"
+                    transition={SNAPPY_SPRING}
+                    className="absolute inset-0 rounded-lg bg-amber shadow-sm"
+                  />
+                )}
+                <div className="relative z-10 flex items-center gap-3">
+                  <item.icon size={18} />
+                  <span>{item.label}</span>
+                </div>
+                {item.count !== undefined && (
+                  <span className={`relative z-10 px-2 py-0.5 rounded-full text-[10px] ${
+                    isTabActive ? 'bg-ink/20 text-ink' : 'bg-surface2 text-muted border border-border'
+                  }`}>
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </aside>
 
         {/* Main Content Area */}
         <main className="flex-1 w-full min-w-0">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              variants={tabPanelVariants}
+              initial="initial"
+              animate="animate"
+            >
           
           {/* 0. OVERVIEW TAB (DEFAULT) */}
           {activeTab === 'overview' && (
@@ -1938,15 +2030,34 @@ export default function AdminDashboardPage() {
               />
             </div>
           )}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
       {/* --- MODALS --- */}
 
       {/* Project Edit Modal */}
+      <AnimatePresence>
       {isEditingProject && currentProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-fadeSlideDown">
+        <motion.div
+          key="modal-edit-project"
+          variants={modalBackdropVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          style={{ overscrollBehavior: 'contain' }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm"
+        >
+          <motion.div
+            variants={modalPanelVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+          >
             <div className="flex justify-between items-center mb-6 pb-3 border-b border-border">
               <h3 className="font-display text-xl font-bold text-text">
                 {currentProject.id ? 'Edit Project Case Study' : 'Create New Project'}
@@ -2532,21 +2643,39 @@ export default function AdminDashboardPage() {
                 <button
                   type="submit"
                   disabled={savingProject}
-                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 disabled:opacity-60 flex items-center gap-1.5 active:scale-95 transition-all"
+                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 disabled:opacity-60 flex items-center gap-1.5 btn-micro transition-all"
                 >
                   <Save size={14} />
                   <span>{savingProject ? 'saving...' : 'save_project()'}</span>
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Team Member Edit Modal */}
+      <AnimatePresence>
       {isEditingMember && currentMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-fadeSlideDown">
+        <motion.div
+          key="modal-edit-member"
+          variants={modalBackdropVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          style={{ overscrollBehavior: 'contain' }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm"
+        >
+          <motion.div
+            variants={modalPanelVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+          >
             <div className="flex justify-between items-center mb-6 pb-3 border-b border-border">
               <h3 className="font-display text-xl font-bold text-text">
                 Edit Founder Profile ({currentMember.name})
@@ -2953,21 +3082,39 @@ export default function AdminDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 flex items-center gap-1.5 active:scale-95 transition-all"
+                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 flex items-center gap-1.5 btn-micro transition-all"
                 >
                   <Save size={14} />
                   <span>save_founder_profile()</span>
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Service Edit Modal */}
+      <AnimatePresence>
       {isEditingService && currentService && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-fadeSlideDown">
+        <motion.div
+          key="modal-edit-service"
+          variants={modalBackdropVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          style={{ overscrollBehavior: 'contain' }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm"
+        >
+          <motion.div
+            variants={modalPanelVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+          >
             <div className="flex justify-between items-center mb-6 pb-3 border-b border-border">
               <h3 className="font-display text-xl font-bold text-text">
                 {currentService.id ? 'Edit Service & Pricing' : 'Add New Service'}
@@ -3298,21 +3445,39 @@ export default function AdminDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 flex items-center gap-1.5 active:scale-95 transition-all"
+                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 flex items-center gap-1.5 btn-micro transition-all"
                 >
                   <Save size={14} />
                   <span>save_service()</span>
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Testimonial Edit Modal */}
+      <AnimatePresence>
       {isEditingTestimonial && currentTestimonial && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm">
-          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-fadeSlideDown">
+        <motion.div
+          key="modal-edit-testimonial"
+          variants={modalBackdropVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          style={{ overscrollBehavior: 'contain' }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm"
+        >
+          <motion.div
+            variants={modalPanelVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+          >
             <div className="flex justify-between items-center mb-6 pb-3 border-b border-border">
               <h3 className="font-display text-xl font-bold text-text">
                 {currentTestimonial.id ? 'Edit Testimonial' : 'Add Testimonial'}
@@ -3415,16 +3580,17 @@ export default function AdminDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 flex items-center gap-1.5 active:scale-95 transition-all"
+                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90 flex items-center gap-1.5 btn-micro transition-all"
                 >
                   <Save size={14} />
                   <span>save_testimonial()</span>
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

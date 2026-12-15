@@ -32,7 +32,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-border/80">
           {/* Brand info */}
           <div className="lg:col-span-2 space-y-4">
-            <Link to="/" className="flex items-center gap-2.5 font-mono text-base">
+            <Link viewTransition to="/" className="flex items-center gap-2.5 font-mono text-base">
               <div className="w-8 h-8 rounded-lg bg-surface2 border border-border flex items-center justify-center text-amber">
                 <Terminal size={17} strokeWidth={1.75} aria-hidden="true" />
               </div>
@@ -55,16 +55,16 @@ export default function Footer() {
           <div className="space-y-3 font-mono text-xs">
             <p className="text-amber font-semibold uppercase tracking-wider">// Agency</p>
             <ul className="space-y-1 text-muted">
-              <li><Link to="/projects" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Work &amp; Case Studies</Link></li>
-              <li><Link to="/services" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Services Offered</Link></li>
-              <li><Link to="/services#estimator" className="inline-flex items-center gap-1.5 min-h-[26px] py-0.5 hover:text-amber transition-colors font-semibold text-text"><span>Scope Estimator</span> <Zap size={12} strokeWidth={1.75} aria-hidden="true" className="text-amber" /></Link></li>
-              <li><Link to="/blog" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Tech Dispatches &amp; Blog</Link></li>
-              <li><Link to="/about" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">About Our Studio</Link></li>
-              <li><Link to="/team" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">The Founders</Link></li>
-              <li><Link to="/contact" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Start a Project</Link></li>
-              <li><Link to="/terms" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Terms &amp; Conditions</Link></li>
-              <li><Link to="/privacy" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Privacy Policy</Link></li>
-              <li><Link to="/admin" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Admin Console</Link></li>
+              <li><Link viewTransition to="/projects" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Work &amp; Case Studies</Link></li>
+              <li><Link viewTransition to="/services" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Services Offered</Link></li>
+              <li><Link viewTransition to="/services#estimator" className="inline-flex items-center gap-1.5 min-h-[26px] py-0.5 hover:text-amber transition-colors font-semibold text-text"><span>Scope Estimator</span> <Zap size={12} strokeWidth={1.75} aria-hidden="true" className="text-amber" /></Link></li>
+              <li><Link viewTransition to="/blog" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Tech Dispatches &amp; Blog</Link></li>
+              <li><Link viewTransition to="/about" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">About Our Studio</Link></li>
+              <li><Link viewTransition to="/team" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">The Founders</Link></li>
+              <li><Link viewTransition to="/contact" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Start a Project</Link></li>
+              <li><Link viewTransition to="/terms" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Terms &amp; Conditions</Link></li>
+              <li><Link viewTransition to="/privacy" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Privacy Policy</Link></li>
+              <li><Link viewTransition to="/admin" className="inline-flex items-center min-h-[26px] py-0.5 hover:text-text transition-colors">Admin Console</Link></li>
             </ul>
           </div>
 
@@ -82,6 +82,7 @@ export default function Footer() {
                 </p>
                 <div className="space-y-1 pt-1">
                   <Link
+                    viewTransition
                     to={`/team/${founder.slug}`}
                     className={`flex items-center gap-1 min-h-[26px] py-0.5 ${accentColor} hover:underline`}
                   >

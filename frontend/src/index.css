@@ -284,7 +284,7 @@
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
@@ -437,6 +437,182 @@ dialog.mobile-nav-dialog::backdrop {
     .reading-progress-fill {
       animation: scroll-progress-scale linear both;
       animation-timeline: scroll(root block);
+    }
+  }
+}
+
+/* ============================================================================
+   SYNTAX STUDIO — PREMIUM DESIGN TOKENS & MOTION PRIMITIVES
+   ============================================================================ */
+
+/* Lenis smooth scroll base integration */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+/* Aurora Gradient Meshes (GPU-friendly subtle animated drift) */
+@keyframes aurora-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(18px, -12px, 0) scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+.aurora-glow {
+  background:
+    radial-gradient(60% 55% at 22% 28%, rgba(95, 200, 200, 0.14), transparent 70%),
+    radial-gradient(50% 55% at 78% 25%, rgba(232, 163, 61, 0.14), transparent 72%),
+    radial-gradient(45% 50% at 50% 80%, rgba(155, 142, 196, 0.08), transparent 70%);
+  filter: blur(42px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aurora-glow {
+    animation: aurora-drift 16s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+}
+
+/* Glassmorphism 2.0 surfaces with solid fallback */
+.glass-2 {
+  background: rgba(18, 24, 33, 0.88);
+  border: 1px solid rgba(59, 75, 97, 0.42);
+  box-shadow:
+    0 20px 45px -20px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+  .glass-2 {
+    background: linear-gradient(180deg, rgba(24, 32, 44, 0.76) 0%, rgba(13, 18, 25, 0.82) 100%);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+  }
+}
+
+/* Bento Card surface with subtle top rim specular highlight */
+.bento-card {
+  position: relative;
+  background: linear-gradient(165deg, rgba(24, 32, 44, 0.92) 0%, rgba(14, 19, 27, 0.96) 100%);
+  border: 1px solid rgba(38, 48, 63, 0.92);
+  box-shadow:
+    0 18px 36px -18px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bento-card:hover {
+  border-color: rgba(95, 200, 200, 0.42);
+  box-shadow:
+    0 22px 44px -18px rgba(0, 0, 0, 0.75),
+    0 0 30px -10px rgba(95, 200, 200, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Compositor-only Skeleton Shimmer (uses translate3d instead of background-position) */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(232, 237, 242, 0.05) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+@keyframes skeleton-sweep {
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-shimmer::after {
+    animation: skeleton-sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+/* View Transitions API smooth route & shared-element transitions */
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: 180ms cubic-bezier(0.4, 0, 1, 1) both vt-fade-out;
+  }
+
+  ::view-transition-new(root) {
+    animation: 260ms cubic-bezier(0.16, 1, 0.3, 1) both vt-fade-in;
+  }
+
+  ::view-transition-group(project-hero-image),
+  ::view-transition-group(project-hero-title) {
+    animation-duration: 360ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Subtle CSS Scroll-Driven reveal for progressive enhancement */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes css-scroll-fade-up {
+      from {
+        opacity: 0.7;
+        transform: translate3d(0, 16px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .scroll-entry-subtle {
+      animation: css-scroll-fade-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
     }
   }
 }

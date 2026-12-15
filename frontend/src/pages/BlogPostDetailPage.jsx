@@ -16,7 +16,7 @@ import {
 import { getBlogPostBySlug, getBlogPosts } from '../api/client';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { BLOG_OG_IMAGES } from '../utils/seoHelpers';
-import { ReadingProgressBar, Reveal } from '../components/MotionPrimitives';
+import { Reveal, KineticText } from '../components/MotionPrimitives';
 
 function renderInlineMarkdown(text = '') {
   const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
@@ -77,11 +77,11 @@ export default function BlogPostDetailPage() {
 
   if (loading) {
     return (
-      <div className="pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 space-y-6 animate-pulse">
-        <div className="h-4 w-32 bg-surface2 rounded" />
-        <div className="h-12 w-3/4 bg-surface2 rounded" />
-        <div className="h-4 w-1/2 bg-surface2 rounded" />
-        <div className="h-64 bg-surface2 rounded-xl mt-8" />
+      <div className="pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 space-y-6">
+        <div className="h-4 w-32 bg-surface2 rounded skeleton-shimmer" />
+        <div className="h-12 w-3/4 bg-surface2 rounded skeleton-shimmer" />
+        <div className="h-4 w-1/2 bg-surface2 rounded skeleton-shimmer" />
+        <div className="h-64 bg-surface2 rounded-xl mt-8 skeleton-shimmer" />
       </div>
     );
   }
@@ -153,7 +153,10 @@ export default function BlogPostDetailPage() {
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
-      <ReadingProgressBar />
+      <div
+        aria-hidden="true"
+        className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[640px] h-[220px] rounded-full pointer-events-none -z-10"
+      />
       <SEO
         title={post.title}
         description={post.excerpt || `${post.title} — engineering article from Syntax Studio.`}
@@ -198,7 +201,7 @@ export default function BlogPostDetailPage() {
         </div>
 
         <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-text leading-[1.15]">
-          {post.title}
+          <KineticText text={post.title} />
         </h1>
 
         {post.excerpt && (
@@ -341,6 +344,7 @@ export default function BlogPostDetailPage() {
             {relatedPosts.map((related) => (
               <Link
                 key={related.id || related.slug}
+                viewTransition
                 to={`/blog/${related.slug}`}
                 className="group p-5 rounded-xl studio-card hover:border-cyan/50 transition-all space-y-2 block hover-lift"
               >

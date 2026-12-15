@@ -1,5 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { useSearchParams, useLocation } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { toastVariants, tabPanelVariants, SNAPPY_SPRING, STUDIO_EASE } from '../motion/variants';
 import {
   Mail,
   Phone,
@@ -100,15 +103,19 @@ function StepIndicator({ currentStep }) {
         return (
           <React.Fragment key={step.id}>
             <div className="flex flex-col items-center gap-1 shrink-0">
-              <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
-                isDone
-                  ? 'bg-green/20 border-green text-green'
-                  : isActive
-                  ? 'bg-amber/20 border-amber text-amber shadow-glow-amber'
-                  : 'bg-surface2 border-border text-muted'
-              }`}>
+              <motion.div
+                animate={{ scale: isActive ? 1.06 : 1 }}
+                transition={SNAPPY_SPRING}
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border-2 transition-colors duration-300 ${
+                  isDone
+                    ? 'bg-green/20 border-green text-green'
+                    : isActive
+                    ? 'bg-amber/20 border-amber text-amber shadow-glow-amber'
+                    : 'bg-surface2 border-border text-muted'
+                }`}
+              >
                 {isDone ? <CheckCheck size={14} className="sm:w-4 sm:h-4" /> : <Icon size={13} className="sm:w-4 sm:h-4" />}
-              </div>
+              </motion.div>
               <span className={`text-[10px] font-mono hidden sm:block ${
                 isActive ? 'text-amber font-semibold' : isDone ? 'text-green' : 'text-muted'
               }`}>
@@ -116,9 +123,14 @@ function StepIndicator({ currentStep }) {
               </span>
             </div>
             {idx < STEPS.length - 1 && (
-              <div className={`w-5 xs:w-8 sm:w-16 h-[2px] mx-0.5 sm:mx-1 mb-1 sm:mb-6 rounded transition-all duration-500 shrink ${
-                currentStep > step.id ? 'bg-green/60' : 'bg-border'
-              }`} />
+              <div className="w-5 xs:w-8 sm:w-16 h-[2px] mx-0.5 sm:mx-1 mb-1 sm:mb-6 rounded bg-border overflow-hidden shrink">
+                <motion.div
+                  className="h-full w-full origin-left bg-green/75"
+                  initial={false}
+                  animate={{ scaleX: currentStep > step.id ? 1 : 0 }}
+                  transition={{ duration: 0.4, ease: STUDIO_EASE }}
+                />
+              </div>
             )}
           </React.Fragment>
         );
@@ -128,11 +140,11 @@ function StepIndicator({ currentStep }) {
 }
 
 // ─── Helper: Field wrapper ────────────────────────────────────────────────────
-function Field({ label, required, badge, children, error, hint }) {
+function Field({ label, required, badge, children, error, hint, htmlFor }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-mono text-cyan">
+        <label htmlFor={htmlFor} className="text-xs font-mono text-cyan">
           {label}{required && <span className="text-red ml-0.5">*</span>}
         </label>
         {badge}
@@ -153,9 +165,14 @@ function Field({ label, required, badge, children, error, hint }) {
 // ─── Helper: Status Badge ─────────────────────────────────────────────────────
 function StatusBadge({ verified, label }) {
   return verified ? (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-green/15 border border-green/40 text-green">
+    <motion.span
+      initial={{ scale: 0.85, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={SNAPPY_SPRING}
+      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-green/15 border border-green/40 text-green"
+    >
       <CheckCircle size={11} /> {label || 'Verified'}
-    </span>
+    </motion.span>
   ) : (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono text-muted bg-surface2 border border-border">
       Unverified
@@ -195,14 +212,45 @@ export default function ContactPage() {
     ? `Hi ${preselectedFounder}, I would like to discuss a project with you.`
     : '';
 
-  const [formData, setFormData] = useState({
-    name: '', email: '', company: '', phone: '',
-    projectType: preselectedService || '',
-    budget: preselectedBudget || '',
-    timeline: preselectedTimeline || '',
-    code: preselectedCode || '',
-    message: initialMessage,
+  const fieldBaseId = useId();
+  const [formData, setFormData] = useState(() => {
+    const defaults = {
+      name: '', email: '', company: '', phone: '',
+      projectType: preselectedService || '',
+      budget: preselectedBudget || '',
+      timeline: preselectedTimeline || '',
+      code: preselectedCode || '',
+      message: initialMessage,
+    };
+    try {
+      const saved = sessionStorage.getItem('syntax_contact_draft_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            ...defaults,
+            name: typeof parsed.name === 'string' ? parsed.name : defaults.name,
+            email: typeof parsed.email === 'string' ? parsed.email : defaults.email,
+            company: typeof parsed.company === 'string' ? parsed.company : defaults.company,
+            phone: typeof parsed.phone === 'string' ? parsed.phone : defaults.phone,
+            projectType: preselectedService || (typeof parsed.projectType === 'string' ? parsed.projectType : defaults.projectType),
+            budget: preselectedBudget || (typeof parsed.budget === 'string' ? parsed.budget : defaults.budget),
+            timeline: preselectedTimeline || (typeof parsed.timeline === 'string' ? parsed.timeline : defaults.timeline),
+            code: preselectedCode || (typeof parsed.code === 'string' ? parsed.code : defaults.code),
+            message: initialMessage || (typeof parsed.message === 'string' ? parsed.message : defaults.message),
+          };
+        }
+      }
+    } catch { /* ignore storage errors */ }
+    return defaults;
   });
+
+  // Persist non-sensitive form draft to sessionStorage (never stores OTPs or tokens)
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('syntax_contact_draft_v1', JSON.stringify(formData));
+    } catch { /* ignore storage quota errors */ }
+  }, [formData]);
 
   // ── Promo ─────────────────────────────────────────────────────────────────
   const [appliedDiscount, setAppliedDiscount] = useState(null);
@@ -458,11 +506,11 @@ export default function ContactPage() {
   };
 
   useEffect(() => {
-    if (phoneValidation.isValid && !isPhoneVerified && !phoneOtpSent) {
+    if (step === 1 && phoneValidation.isValid && !isPhoneVerified && !phoneOtpSent) {
       const t = setTimeout(() => setupRecaptcha(), 150);
       return () => clearTimeout(t);
     }
-  }, [phoneValidation.isValid, isPhoneVerified, phoneOtpSent, setupRecaptcha]);
+  }, [step, phoneValidation.isValid, isPhoneVerified, phoneOtpSent, setupRecaptcha]);
 
   // ─── Phone OTP handlers ───────────────────────────────────────────────────
   const handleSendPhoneOtp = async () => {
@@ -613,7 +661,10 @@ export default function ContactPage() {
       setIsEmailVerified(false); setIsPhoneVerified(false); setVerifiedEmail(''); setVerifiedPhone('');
       setEmailVerificationProof(''); setFirebaseToken(''); setEmailOtp(''); setEmailOtpSent(false); setEmailSuccess(null);
       setStep(1);
-      localStorage.removeItem('syntax_contact_draft');
+      try {
+        localStorage.removeItem('syntax_contact_draft');
+        sessionStorage.removeItem('syntax_contact_draft_v1');
+      } catch { /* ignore */ }
     } catch (err) {
       setErrorMessage(err.message || 'Failed to submit inquiry. Please try again.');
     } finally { setSubmitting(false); }
@@ -660,53 +711,61 @@ export default function ContactPage() {
         structuredData={contactSchema}
       />
       {/* ── Toast Notification ────────────────────────────────────────────── */}
-      {toast && (
-        <div
-          role="alert"
-          aria-live="assertive"
-          className={`fixed top-20 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 px-5 py-3.5 rounded-2xl border shadow-2xl backdrop-blur-md text-sm font-mono font-semibold transition-all animate-fade-in max-w-[420px] w-[92vw] ${
-            toast.type === 'error'
-              ? 'bg-red/10 border-red/40 text-red'
-              : toast.type === 'info'
-              ? 'bg-cyan/10 border-cyan/30 text-cyan'
-              : 'bg-amber/10 border-amber/40 text-amber'
-          }`}
-        >
-          {toast.type === 'error' ? (
-            <AlertCircle size={17} className="shrink-0" />
-          ) : (
-            <Mail size={17} className="shrink-0" />
-          )}
-          <span className="flex-1 leading-snug">{toast.message}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="ml-1 opacity-60 hover:opacity-100 transition-opacity text-lg leading-none shrink-0"
-            aria-label="Dismiss"
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key="contact-toast"
+            variants={toastVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="alert"
+            aria-live="assertive"
+            className={`fixed top-20 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 px-5 py-3.5 rounded-2xl border shadow-2xl backdrop-blur-md text-sm font-mono font-semibold max-w-[420px] w-[92vw] ${
+              toast.type === 'error'
+                ? 'bg-red/10 border-red/40 text-red'
+                : toast.type === 'info'
+                ? 'bg-cyan/10 border-cyan/30 text-cyan'
+                : 'bg-amber/10 border-amber/40 text-amber'
+            }`}
           >
-            ×
-          </button>
-        </div>
-      )}
+            {toast.type === 'error' ? (
+              <AlertCircle size={17} className="shrink-0" />
+            ) : (
+              <Mail size={17} className="shrink-0" />
+            )}
+            <span className="flex-1 leading-snug">{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="ml-1 opacity-60 hover:opacity-100 transition-opacity text-lg leading-none shrink-0"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Background glows */}
+      {/* Background aurora glows */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute top-20 left-1/4 w-[500px] h-[500px] bg-cyan/5 rounded-full blur-3xl" />
-        <div className="absolute top-96 right-10 w-[400px] h-[400px] bg-amber/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-20 left-10 w-[300px] h-[300px] bg-purple/5 rounded-full blur-3xl" />
+        <div className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[700px] h-[280px] rounded-full" />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* ── Hero Header ─────────────────────────────────────────────────── */}
         <div className="text-center mb-16 max-w-4xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan/30 bg-cyan/5 text-[11px] font-mono mb-5 text-cyan backdrop-blur-sm">
-            <Sparkles size={12} className="text-cyan animate-pulse" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-2 text-[11px] font-mono mb-5 text-cyan">
+            <Sparkles size={12} className="text-cyan motion-safe:animate-pulse" />
             <span>{settings?.contactBadge || '// Start a Conversation'}</span>
           </div>
           <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold text-text mb-5 tracking-tight leading-[1.1]">
-            {contactTitleBase}{' '}
-            <span className="text-amber">{contactHighlight}</span>
+            <KineticText
+              text={`${contactTitleBase} ${contactHighlight}`}
+              highlightWords={contactHighlight.split(/\s+/)}
+              highlightClassName="gradient-text-amber"
+            />
           </h1>
           <p className="text-base sm:text-lg text-muted leading-relaxed max-w-2xl mx-auto">
             {settings?.contactSubtitle || 'Tell us about your project. We review inquiries directly and respond with technical insights and an estimated scope within 24 hours.'}
@@ -785,16 +844,24 @@ export default function ContactPage() {
 
                   {/* ── STEP 1: About You ─────────────────────────────── */}
                   {step === 1 && (
-                    <div className="space-y-5 animate-fade-in">
+                    <motion.div
+                      key="step-1"
+                      variants={tabPanelVariants}
+                      initial="initial"
+                      animate="animate"
+                      className="space-y-5"
+                    >
                       {/* Name + Company */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Field
+                          htmlFor={`${fieldBaseId}-name`}
                           label="Full Name" required
                           error={touched.name && !formData.name.trim() ? 'Full name is required' : null}
                         >
                           <div className="relative">
                             <User size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                             <input
+                              id={`${fieldBaseId}-name`}
                               type="text" name="name" required
                               value={formData.name} onChange={handleChange} onBlur={() => handleBlur('name')}
                               className={`w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-surface2 border text-sm text-text focus:border-amber transition-colors outline-none ${
@@ -804,10 +871,11 @@ export default function ContactPage() {
                           </div>
                         </Field>
 
-                        <Field label="Company / Organization">
+                        <Field htmlFor={`${fieldBaseId}-company`} label="Company / Organization">
                           <div className="relative">
                             <Building2 size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                             <input
+                              id={`${fieldBaseId}-company`}
                               type="text" name="company"
                               value={formData.company} onChange={handleChange}
                               className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-surface2 border border-border text-sm text-text focus:border-amber transition-colors outline-none"
@@ -818,6 +886,7 @@ export default function ContactPage() {
 
                       {/* Email */}
                       <Field
+                        htmlFor={`${fieldBaseId}-email`}
                         label="Work Email Address" required
                         badge={<StatusBadge verified={isEmailVerified} label="Verified" />}
                         error={touched.email && !emailValidation.isValid ? emailValidation.error : null}
@@ -826,6 +895,7 @@ export default function ContactPage() {
                           <div className="relative flex-1">
                             <Mail size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                             <input
+                              id={`${fieldBaseId}-email`}
                               type="email" name="email" required
                               value={formData.email} onChange={handleChange} onBlur={() => handleBlur('email')}
                               className={`w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-surface2 border text-sm text-text focus:border-amber transition-colors outline-none ${
@@ -914,6 +984,7 @@ export default function ContactPage() {
 
                       {/* Phone */}
                       <Field
+                        htmlFor={`${fieldBaseId}-phone`}
                         label="Indian Mobile Number"
                         badge={<StatusBadge verified={isPhoneVerified} label="Verified (+91)" />}
                         error={touched.phone && formData.phone && !phoneValidation.isValid ? phoneValidation.error : null}
@@ -925,6 +996,7 @@ export default function ContactPage() {
                               🇮🇳 <span>+91</span>
                             </span>
                             <input
+                              id={`${fieldBaseId}-phone`}
                               type="tel" name="phone"
                               value={formData.phone} onChange={handleChange} onBlur={() => handleBlur('phone')}
                               maxLength={15}
@@ -1039,12 +1111,18 @@ export default function ContactPage() {
                           </div>
                         )}
                       </Field>
-                    </div>
+                    </motion.div>
                   )}
 
                   {/* ── STEP 2: Project Details ───────────────────────── */}
                   {step === 2 && (
-                    <div className="space-y-5 animate-fade-in">
+                    <motion.div
+                      key="step-2"
+                      variants={tabPanelVariants}
+                      initial="initial"
+                      animate="animate"
+                      className="space-y-5"
+                    >
 
                       {/* Project Type, Budget, Timeline */}
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1134,12 +1212,18 @@ export default function ContactPage() {
                           {formData.message.trim().length} / 3000 chars
                         </p>
                       </Field>
-                    </div>
+                    </motion.div>
                   )}
 
                   {/* ── STEP 3: Verify ───────────────────────────────── */}
                   {step === 3 && (
-                    <div className="space-y-5 animate-fade-in">
+                    <motion.div
+                      key="step-3"
+                      variants={tabPanelVariants}
+                      initial="initial"
+                      animate="animate"
+                      className="space-y-5"
+                    >
                       <p className="text-sm text-muted font-mono">
                         To prevent spam, at least <strong className="text-text">one contact method</strong> must be verified before submission.
                       </p>
@@ -1207,12 +1291,18 @@ export default function ContactPage() {
                           }
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   )}
 
                   {/* ── STEP 4: Review & Submit ───────────────────────── */}
                   {step === 4 && (
-                    <div className="space-y-5 animate-fade-in">
+                    <motion.div
+                      key="step-4"
+                      variants={tabPanelVariants}
+                      initial="initial"
+                      animate="animate"
+                      className="space-y-5"
+                    >
                       {/* Summary */}
                       <div className="p-5 rounded-2xl border border-border bg-surface2/60 space-y-3">
                         <p className="text-xs font-mono text-amber font-semibold uppercase tracking-wider mb-2">// Inquiry Summary</p>
@@ -1278,18 +1368,20 @@ export default function ContactPage() {
                       </label>
 
                       {/* Submit button */}
-                      <button
-                        type="submit"
-                        disabled={submitting || !hasAtLeastOneVerified || !termsAccepted}
-                        className="w-full py-4 rounded-xl text-sm font-mono font-semibold bg-amber text-ink hover:bg-amber/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2.5 shadow-glow-amber active:scale-[0.98]"
-                      >
-                        {submitting ? (
-                          <><RefreshCw size={16} className="animate-spin" /><span>Transmitting inquiry...</span></>
-                        ) : (
-                          <><span>Send Project Inquiry</span><Send size={15} /></>
-                        )}
-                      </button>
-                    </div>
+                      <MagneticButton className="w-full" strength={0.14}>
+                        <button
+                          type="submit"
+                          disabled={submitting || !hasAtLeastOneVerified || !termsAccepted}
+                          className="w-full py-4 rounded-xl text-sm font-mono font-semibold bg-amber text-ink hover:bg-amber/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2.5 shadow-glow-amber btn-micro"
+                        >
+                          {submitting ? (
+                            <><RefreshCw size={16} className="animate-spin" /><span>Transmitting inquiry...</span></>
+                          ) : (
+                            <><span>Send Project Inquiry</span><Send size={15} /></>
+                          )}
+                        </button>
+                      </MagneticButton>
+                    </motion.div>
                   )}
 
                   {/* ── Step Navigation ───────────────────────────────── */}
@@ -1355,17 +1447,19 @@ export default function ContactPage() {
               <p className="text-[11px] font-mono text-amber font-semibold uppercase tracking-wider">// How We Work</p>
               <div className="space-y-4">
                 {PROCESS_STEPS.map((s, i) => (
-                  <div key={s.num} className="flex gap-4">
-                    <div className="shrink-0 w-9 h-9 rounded-xl bg-surface2 border border-border flex items-center justify-center font-mono text-xs font-bold text-amber">
-                      {s.num}
+                  <div key={s.num} className="relative flex gap-4">
+                    <div className="flex flex-col items-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-surface2 border border-border flex items-center justify-center font-mono text-xs font-bold text-amber">
+                        {s.num}
+                      </div>
+                      {i < PROCESS_STEPS.length - 1 && (
+                        <div className="w-px flex-1 bg-border/80 mt-2 min-h-[14px]" aria-hidden="true" />
+                      )}
                     </div>
-                    <div>
+                    <div className="pb-1">
                       <p className="text-sm font-semibold text-text mb-0.5">{s.title}</p>
                       <p className="text-[12px] text-muted leading-relaxed">{s.desc}</p>
                     </div>
-                    {i < PROCESS_STEPS.length - 1 && (
-                      <div className="absolute ml-4 mt-9 w-[1px] h-4 bg-border" style={{ marginLeft: '17px', marginTop: '36px', position: 'relative', alignSelf: 'stretch' }} />
-                    )}
                   </div>
                 ))}
               </div>

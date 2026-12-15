@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Lock, ChevronRight, CheckCircle2, TrendingUp, ExternalLink, AlertCircle } from 'lucide-react';
+import { tabPanelVariants } from '../../motion/variants';
+import { SpotlightCard } from '../MotionPrimitives';
 import { unlockBlueprintApi } from '../../api/client';
 import { SafeExternalLink } from '../../utils/security';
 import { blueprintEmailSchema } from '../../utils/validationSchemas';
@@ -55,7 +58,7 @@ export default function UnlockableCaseStudy({ settings = null }) {
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-surface overflow-hidden relative shadow-xl">
+    <SpotlightCard accent="cyan" className="rounded-2xl bento-card overflow-hidden relative shadow-xl">
       <div className="grid grid-cols-1 md:grid-cols-2">
         {/* Left Side: Summary / Teaser */}
         <div className="p-8 sm:p-10 border-r border-border/50">
@@ -82,8 +85,16 @@ export default function UnlockableCaseStudy({ settings = null }) {
 
         {/* Right Side: The Content / Lock Screen */}
         <div className="relative bg-surface2/50 p-8 sm:p-10">
+          <AnimatePresence mode="wait">
           {unlocked ? (
-            <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 h-full flex flex-col justify-center">
+            <motion.div
+              key="unlocked"
+              variants={tabPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="h-full flex flex-col justify-center"
+            >
               <h4 className="text-xl font-bold text-cyan mb-4 font-display">{unlockedTitle}</h4>
               <p className="text-sm text-muted mb-4 font-sans leading-relaxed">
                 {cfg.unlockedDescription || (
@@ -112,9 +123,16 @@ export default function UnlockableCaseStudy({ settings = null }) {
                   Book a Strategy Call <ChevronRight size={16} />
                 </a>
               </div>
-            </div>
+            </motion.div>
           ) : (
-            <div className="h-full relative flex flex-col justify-center">
+            <motion.div
+              key="locked"
+              variants={tabPanelVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="h-full relative flex flex-col justify-center"
+            >
               {/* Blurred text background */}
               <div className="absolute inset-0 select-none pointer-events-none opacity-40 mix-blend-overlay">
                 <div className="space-y-3 blur-[6px]">
@@ -155,7 +173,7 @@ export default function UnlockableCaseStudy({ settings = null }) {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full bg-cyan text-ink font-mono font-bold text-sm py-2.5 rounded-lg hover:bg-cyan/90 disabled:opacity-60 transition-all active:scale-95 flex items-center justify-center gap-2"
+                    className="w-full bg-cyan text-ink font-mono font-bold text-sm py-2.5 rounded-lg hover:bg-cyan/90 disabled:opacity-60 transition-all btn-micro flex items-center justify-center gap-2"
                   >
                     {submitting ? 'Unlocking...' : ctaText} <ChevronRight size={16} />
                   </button>
@@ -164,10 +182,11 @@ export default function UnlockableCaseStudy({ settings = null }) {
                   We respect your inbox. No spam, just pure engineering value.
                 </p>
               </div>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
       </div>
-    </div>
+    </SpotlightCard>
   );
 }

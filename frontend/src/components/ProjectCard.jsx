@@ -15,7 +15,7 @@ export default function ProjectCard({ project }) {
     technologies = [],
     liveUrl,
     coverImage,
-    accentColor = '#5FC8C8'
+    accentColor = '#5FC8C8',
   } = project;
 
   const hasLiveDeploy = Boolean(
@@ -28,7 +28,7 @@ export default function ProjectCard({ project }) {
     if (hasLiveDeploy) {
       safeWindowOpen(liveUrl);
     } else {
-      navigate(unavailableUrl);
+      navigate(unavailableUrl, { viewTransition: true });
     }
   };
 
@@ -37,12 +37,19 @@ export default function ProjectCard({ project }) {
     { width: 800, height: 420, quality: 80 }
   );
 
+  // Assign view-transition-name cleanly only to the clicked card so names stay unique across the DOM
+  const handleCaseStudyTransition = (e) => {
+    const card = e.currentTarget.closest('article');
+    const img = card?.querySelector('[data-vt-img]');
+    if (img) img.style.viewTransitionName = 'project-hero-image';
+  };
+
   return (
-    <article className="group rounded-xl studio-card overflow-hidden hover-lift flex flex-col justify-between transition-all duration-300">
+    <article className="group rounded-xl bento-card overflow-hidden hover-lift flex flex-col justify-between transition-all duration-300 h-full">
       {/* Top Header Bar */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-surface2/60 text-xs font-mono">
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accentColor }}></span>
+          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accentColor }} />
           <span className="text-muted">{category}</span>
           <span className="text-border">/</span>
           <span className="text-muted">{year}</span>
@@ -62,6 +69,7 @@ export default function ProjectCard({ project }) {
             </SafeExternalLink>
           ) : (
             <Link
+              viewTransition
               to={unavailableUrl}
               className="text-muted/70 hover:text-amber transition-colors flex items-center gap-1 text-[11px]"
               title="Deployment not publicly available (404)"
@@ -83,6 +91,7 @@ export default function ProjectCard({ project }) {
         title={hasLiveDeploy ? `Click to launch ${title} live website` : `${title} — Deployment Unavailable (Click for details)`}
       >
         <img
+          data-vt-img
           src={displayImage}
           alt={title}
           width={800}
@@ -117,12 +126,12 @@ export default function ProjectCard({ project }) {
         <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-md bg-ink/80 border border-border text-[10px] font-mono text-cyan flex items-center gap-1.5 backdrop-blur-sm shadow-md">
           {hasLiveDeploy ? (
             <>
-              <span className="w-1.5 h-1.5 rounded-full bg-green motion-safe:animate-pulse"></span>
+              <span className="w-1.5 h-1.5 rounded-full bg-green motion-safe:animate-pulse" />
               <span>click to open site</span>
             </>
           ) : (
             <>
-              <span className="w-1.5 h-1.5 rounded-full bg-amber/80"></span>
+              <span className="w-1.5 h-1.5 rounded-full bg-amber/80" />
               <span className="text-muted">private staging</span>
             </>
           )}
@@ -133,13 +142,11 @@ export default function ProjectCard({ project }) {
       <div className="p-6 flex-1 flex flex-col justify-between">
         <div>
           <h3 className="font-display text-xl font-bold text-text group-hover:text-amber transition-colors mb-2.5">
-            <Link to={`/projects/${slug}`}>
+            <Link viewTransition to={`/projects/${slug}`} onClick={handleCaseStudyTransition}>
               {title}
             </Link>
           </h3>
-          <p className="text-sm text-muted leading-relaxed line-clamp-3 mb-4">
-            {shortDescription}
-          </p>
+          <p className="text-sm text-muted leading-relaxed line-clamp-3 mb-4">{shortDescription}</p>
 
           {project.customerRating && (
             <div className="mb-4 p-2 rounded-lg bg-surface2/60 border border-border/50 flex items-center justify-between text-xs font-mono">
@@ -183,7 +190,9 @@ export default function ProjectCard({ project }) {
               {hasLiveDeploy ? 'Production Verified' : 'VPC / Internal Staging'}
             </span>
             <Link
+              viewTransition
               to={`/projects/${slug}`}
+              onClick={handleCaseStudyTransition}
               className="flex items-center gap-1 text-cyan hover:text-amber transition-colors font-semibold ml-auto"
             >
               <span>case_study()</span>

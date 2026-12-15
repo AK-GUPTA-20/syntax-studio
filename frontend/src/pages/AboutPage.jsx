@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Code2,
@@ -21,7 +21,8 @@ import {
 import { getSettings, getTeam } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
-import { Reveal, AnimatedMetric, SpotlightCard } from '../components/MotionPrimitives';
+import { Reveal, AnimatedMetric, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { useGsapScrollChoreography } from '../motion/useSmoothScrollAndGsap';
 
 const VALUE_ICONS = [Zap, Cpu, Users, ShieldCheck, Layers, GitBranch];
 
@@ -29,6 +30,9 @@ export default function AboutPage() {
   const [settings, setSettings] = useState(null);
   const [team, setTeam] = useState([]);
   const [loading, setLoading] = useState(true);
+  const pageRef = useRef(null);
+
+  useGsapScrollChoreography(pageRef, [loading]);
 
   useEffect(() => {
     Promise.all([
@@ -71,7 +75,7 @@ export default function AboutPage() {
   };
 
   return (
-    <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+    <div ref={pageRef} className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
       <SEO
         title="About Syntax Studio — Engineering Philosophy & Story"
         description="Learn how Akshat Gupta and Vasu Singhal built Syntax Studio — a founder-led full-stack engineering agency focused on clean architecture, velocity, and reliability."
@@ -81,18 +85,21 @@ export default function AboutPage() {
       />
       {/* Ambient background glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute top-24 left-1/3 w-72 sm:w-96 h-72 sm:h-96 bg-cyan/5 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-80 right-4 sm:right-10 w-72 sm:w-96 h-72 sm:h-96 bg-amber/5 rounded-full blur-3xl pointer-events-none" />
+        <div data-gsap-parallax="-24" className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[680px] h-[260px] rounded-full pointer-events-none" />
       </div>
 
       {/* Page Header */}
       <div className="max-w-4xl mb-16">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan/30 bg-cyan/5 text-xs font-mono mb-4 text-cyan backdrop-blur-sm">
-          <Sparkles size={13} className="text-cyan animate-pulse" />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-2 text-xs font-mono mb-4 text-cyan">
+          <Sparkles size={13} className="text-cyan motion-safe:animate-pulse" />
           <span>{settings?.aboutBadge || "// Our Story & Philosophy"}</span>
         </div>
         <h1 className="font-display text-4xl sm:text-6xl font-bold text-text mb-6 leading-tight tracking-tight">
-          {settings?.tagline || "Engineering Digital Systems That Move Businesses Forward"}
+          <KineticText
+            text={settings?.tagline || "Engineering Digital Systems That Move Businesses Forward"}
+            highlightWords={['Digital', 'Systems', 'Move', 'Forward']}
+            highlightClassName="gradient-text-amber"
+          />
         </h1>
         <p className="text-base sm:text-xl text-muted leading-relaxed max-w-3xl">
           {settings?.subtagline || "Syntax Studio was founded by software engineers who believe modern businesses deserve better than sluggish, generic web templates and overpriced agency bureaucracy."}

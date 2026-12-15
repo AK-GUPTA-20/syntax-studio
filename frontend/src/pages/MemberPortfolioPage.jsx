@@ -24,6 +24,7 @@ import { getTeamMemberBySlug, getProjects } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { optimizeImageUrl } from '../utils/seoHelpers';
+import { Reveal, AnimatedMetric, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
 
 export default function MemberPortfolioPage() {
   const { slug } = useParams();
@@ -151,6 +152,10 @@ export default function MemberPortfolioPage() {
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <div
+        aria-hidden="true"
+        className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[660px] h-[240px] rounded-full pointer-events-none -z-10"
+      />
       <SEO
         title={`${member.name} — ${member.role}`}
         description={member.shortBio || `${member.name}, ${member.role} at Syntax Studio.`}
@@ -216,7 +221,7 @@ export default function MemberPortfolioPage() {
           {/* Bio & Typewriter Headline */}
           <div className="lg:col-span-8 space-y-4">
             <h1 className="font-display text-4xl sm:text-6xl font-bold text-text">
-              {member.name}
+              <KineticText text={member.name} />
             </h1>
 
             {/* Typewriter role */}
@@ -271,18 +276,20 @@ export default function MemberPortfolioPage() {
       </section>
 
       {/* Stats Counter Bar */}
-      <section className="mb-16 p-4 sm:p-6 rounded-xl border border-border bg-surface grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
-        {member.stats?.map((stat, i) => (
-          <div key={i} className="p-3">
-            <div className="font-display text-2xl sm:text-3xl font-bold text-amber">
-              {stat.value}{stat.suffix}
+      <Reveal>
+        <section className="mb-16 p-4 sm:p-6 rounded-xl bento-card grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
+          {member.stats?.map((stat, i) => (
+            <div key={i} className="p-3">
+              <div className="font-display text-2xl sm:text-3xl font-bold text-amber">
+                <AnimatedMetric value={`${stat.value}${stat.suffix || ''}`} />
+              </div>
+              <div className="text-xs font-mono text-muted mt-1">
+                {stat.label}
+              </div>
             </div>
-            <div className="text-xs font-mono text-muted mt-1">
-              {stat.label}
-            </div>
-          </div>
-        ))}
-      </section>
+          ))}
+        </section>
+      </Reveal>
 
       {/* Academic Background & Philosophy */}
       <section className="mb-16 grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -490,13 +497,16 @@ export default function MemberPortfolioPage() {
             </a>
           )}
 
-          <Link
-            to={`/contact?founder=${encodeURIComponent(member.name)}`}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-md"
-          >
-            <span>Book Discovery Call</span>
-            <ArrowUpRight size={14} />
-          </Link>
+          <MagneticButton strength={0.18}>
+            <Link
+              viewTransition
+              to={`/contact?founder=${encodeURIComponent(member.name)}`}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-md btn-micro"
+            >
+              <span>Book Discovery Call</span>
+              <ArrowUpRight size={14} />
+            </Link>
+          </MagneticButton>
         </div>
       </section>
     </div>

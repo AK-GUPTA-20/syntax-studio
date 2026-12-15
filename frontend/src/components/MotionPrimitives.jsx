@@ -1,4 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  motion,
+  useMotionValue,
+  useSpring,
+  useScroll,
+  useTransform,
+} from 'framer-motion';
+import { STUDIO_EASE, SNAPPY_SPRING } from '../motion/variants';
 
 // Shared singleton IntersectionObserver per configuration avoids N observers and scroll listeners
 let sharedObserver = null;
@@ -31,6 +39,11 @@ function getSharedObserver() {
 export function prefersReducedMotion() {
   if (typeof window === 'undefined') return false;
   return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+}
+
+export function isFinePointerDevice() {
+  if (typeof window === 'undefined') return false;
+  return Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches);
 }
 
 /**
@@ -186,10 +199,7 @@ export function SpotlightCard({ children, className = '', accent = 'cyan', ...re
   const rafRef = useRef(0);
 
   const handlePointerMove = (e) => {
-    if (prefersReducedMotion()) return;
-    if (typeof window !== 'undefined' && !window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches) {
-      return;
-    }
+    if (prefersReducedMotion() || !isFinePointerDevice()) return;
     const el = cardRef.current;
     if (!el) return;
     const clientX = e.clientX;
@@ -266,6 +276,146 @@ export function ReadingProgressBar({ className = '' }) {
         ref={barRef}
         className="reading-progress-fill h-full w-full origin-left bg-gradient-to-r from-amber via-cyan to-amber"
       />
+    </div>
+  );
+}
+
+/**
+ * Magnetic attraction wrapper for primary CTA buttons & interactive pills.
+ * Disabled automatically on touch devices and when reduced-motion is enabled.
+ * Uses Framer Motion motion values (zero React re-renders).
+ */
+export function MagneticButton({
+  children,
+  className = '',
+  strength = 0.24,
+  maxOffset = 8,
+  as = 'div',
+  ...rest
+}) {
+  const wrapperRef = useRef(null);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const springX = useSpring(x, SNAPPY_SPRING);
+  const springY = useSpring(y, SNAPPY_SPRING);
+  const MotionTag = motion[as] || motion.div;
+
+  const handlePointerMove = (e) => {
+    if (prefersReducedMotion() || !isFinePointerDevice()) return;
+    const el = wrapperRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const dx = (e.clientX - (rect.left + rect.width / 2)) * strength;
+    const dy = (e.clientY - (rect.top + rect.height / 2)) * strength;
+    x.set(Math.max(-maxOffset, Math.min(maxOffset, dx)));
+    y.set(Math.max(-maxOffset, Math.min(maxOffset, dy)));
+  };
+
+  const handlePointerLeave = () => {
+    x.set(0);
+    y.set(0);
+  };
+
+  return (
+    <MotionTag
+      ref={wrapperRef}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      style={{ x: springX, y: springY }}
+      whileTap={prefersReducedMotion() ? undefined : { scale: 0.97 }}
+      className={`inline-block ${className}`}
+      {...rest}
+    >
+      {children}
+    </MotionTag>
+  );
+}
+
+/**
+ * Accessible, SEO-safe Kinetic Typography heading reveal.
+ * Renders full semantic text in DOM while masking/staggering individual words cleanly.
+ */
+export function KineticText({
+  text = '',
+  highlightWords = [],
+  highlightClassName = 'gradient-text-amber',
+  className = '',
+  stagger = 0.04,
+  initialDelay = 0,
+  immediate = true,
+}) {
+  const words = String(text).trim().split(/\s+/).filter(Boolean);
+  const highlightSet = new Set(highlightWords.map((w) => w.toLowerCase()));
+  const reduced = prefersReducedMotion();
+
+  if (reduced) {
+    return (
+      <span className={className}>
+        {words.map((word, idx) => {
+          const isHighlighted = highlightSet.has(word.replace(/[.,!?]/g, '').toLowerCase());
+          return (
+            <React.Fragment key={idx}>
+              <span className={isHighlighted ? highlightClassName : undefined}>{word}</span>
+              {idx < words.length - 1 ? ' ' : ''}
+            </React.Fragment>
+          );
+        })}
+      </span>
+    );
+  }
+
+  return (
+    <span className={className}>
+      {words.map((word, idx) => {
+        const cleanWord = word.replace(/[.,!?]/g, '').toLowerCase();
+        const isHighlighted = highlightSet.has(cleanWord);
+        return (
+          <React.Fragment key={`${word}-${idx}`}>
+            <span className="inline-block overflow-hidden align-bottom pb-[0.06em] -mb-[0.06em]">
+              <motion.span
+                className={`inline-block ${isHighlighted ? highlightClassName : ''}`}
+                initial={immediate ? { y: '90%', opacity: 0.25 } : false}
+                animate={immediate ? { y: '0%', opacity: 1 } : undefined}
+                whileInView={immediate ? undefined : { y: '0%', opacity: 1 }}
+                viewport={immediate ? undefined : { once: true, amount: 0.2 }}
+                transition={{
+                  duration: 0.52,
+                  delay: initialDelay + Math.min(idx * stagger, 0.45),
+                  ease: STUDIO_EASE,
+                }}
+              >
+                {word}
+              </motion.span>
+            </span>
+            {idx < words.length - 1 ? ' ' : ''}
+          </React.Fragment>
+        );
+      })}
+    </span>
+  );
+}
+
+/**
+ * Lightweight scroll-linked parallax wrapper using Framer Motion useScroll/useTransform.
+ * Disabled on coarse pointer (touch) or reduced motion.
+ */
+export function ParallaxDepth({ children, offset = 24, className = '' }) {
+  const ref = useRef(null);
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    setEnabled(!prefersReducedMotion() && isFinePointerDevice());
+  }, []);
+
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ['start end', 'end start'],
+  });
+  const y = useTransform(scrollYProgress, [0, 1], [-offset, offset]);
+
+  return (
+    <div ref={ref} className={className}>
+      <motion.div style={enabled ? { y } : undefined}>{children}</motion.div>
     </div>
   );
 }

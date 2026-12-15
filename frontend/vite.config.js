@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: './src/tests/setup.js',
+  },
   build: {
     sourcemap: false,
     cssCodeSplit: true,
@@ -11,6 +16,9 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-motion': ['framer-motion'],
+          'vendor-gsap-lenis': ['gsap', 'lenis'],
+          'vendor-three': ['three'],
           'vendor-icons': ['lucide-react'],
           'vendor-firebase': ['firebase/app', 'firebase/auth'],
           'vendor-dompurify': ['dompurify'],

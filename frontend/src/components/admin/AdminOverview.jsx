@@ -1,4 +1,7 @@
 import React, { useMemo } from 'react';
+import { motion } from 'framer-motion';
+import { AnimatedMetric } from '../MotionPrimitives';
+import { STUDIO_EASE } from '../../motion/variants';
 import {
   Layers,
   Mail,
@@ -123,31 +126,32 @@ export default function AdminOverview({
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {/* Card 1: Pipeline Leads */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigateTab('inquiries')}
-          className="p-5 rounded-2xl border border-border bg-surface hover:border-amber/50 cursor-pointer transition-all hover:-translate-y-0.5 group"
+          className="p-5 rounded-2xl studio-card hover:border-amber/50 cursor-pointer transition-all hover-lift text-left group w-full"
         >
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-amber/10 border border-amber/20 flex items-center justify-center text-amber">
               <Mail size={20} />
             </div>
             {inquiryStats.unread > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber text-ink font-bold animate-pulse">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber text-ink font-bold motion-safe:animate-pulse">
                 {inquiryStats.unread} new
               </span>
             )}
           </div>
           <div className="text-2xl font-display font-bold text-text group-hover:text-amber transition-colors">
-            {inquiryStats.total}
+            <AnimatedMetric value={inquiryStats.total} />
           </div>
           <div className="text-xs font-mono text-muted mt-1">Client Inquiries</div>
           <div className="text-[10px] font-mono text-green mt-2 flex items-center gap-1">
             <CheckCircle size={10} /> {inquiryStats.verifiedPercent}% verified leads
           </div>
-        </div>
+        </button>
 
         {/* Card 2: Estimated Pipeline */}
-        <div className="p-5 rounded-2xl border border-border bg-surface hover:border-green/50 transition-all hover:-translate-y-0.5">
+        <div className="p-5 rounded-2xl studio-card hover:border-green/50 transition-all hover-lift">
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-green/10 border border-green/20 flex items-center justify-center text-green">
               <TrendingUp size={20} />
@@ -168,9 +172,10 @@ export default function AdminOverview({
         </div>
 
         {/* Card 3: Portfolio Projects */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigateTab('projects')}
-          className="p-5 rounded-2xl border border-border bg-surface hover:border-cyan/50 cursor-pointer transition-all hover:-translate-y-0.5 group"
+          className="p-5 rounded-2xl studio-card hover:border-cyan/50 cursor-pointer transition-all hover-lift text-left group w-full"
         >
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-cyan/10 border border-cyan/20 flex items-center justify-center text-cyan">
@@ -181,18 +186,19 @@ export default function AdminOverview({
             </span>
           </div>
           <div className="text-2xl font-display font-bold text-text group-hover:text-cyan transition-colors">
-            {projects.length}
+            <AnimatedMetric value={projects.length} />
           </div>
           <div className="text-xs font-mono text-muted mt-1">Case Studies</div>
           <div className="text-[10px] font-mono text-muted mt-2">
             Live web solutions
           </div>
-        </div>
+        </button>
 
         {/* Card 4: Articles / Blog */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigateTab('blog')}
-          className="p-5 rounded-2xl border border-border bg-surface hover:border-amber/50 cursor-pointer transition-all hover:-translate-y-0.5 group"
+          className="p-5 rounded-2xl studio-card hover:border-amber/50 cursor-pointer transition-all hover-lift text-left group w-full"
         >
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-amber/10 border border-amber/20 flex items-center justify-center text-amber">
@@ -203,13 +209,13 @@ export default function AdminOverview({
             </span>
           </div>
           <div className="text-2xl font-display font-bold text-text group-hover:text-amber transition-colors">
-            {blogPosts.length}
+            <AnimatedMetric value={blogPosts.length} />
           </div>
-          <div className="text-xs font-mono text-muted mt-1">Articles & Logs</div>
+          <div className="text-xs font-mono text-muted mt-1">Articles &amp; Logs</div>
           <div className="text-[10px] font-mono text-muted mt-2">
             {publishedArticles} published
           </div>
-        </div>
+        </button>
 
         {/* Card 5: Testimonials & Rating */}
         <button
@@ -226,7 +232,7 @@ export default function AdminOverview({
             </span>
           </div>
           <div className="text-2xl font-display font-bold text-text group-hover:text-amber transition-colors flex items-center gap-1.5">
-            <span>{avgRating}</span>
+            <AnimatedMetric value={avgRating} />
             <Star size={16} strokeWidth={1.75} className="text-amber fill-amber" aria-hidden="true" />
           </div>
           <div className="text-xs font-mono text-muted mt-1">Client Satisfaction</div>
@@ -236,9 +242,10 @@ export default function AdminOverview({
         </button>
 
         {/* Card 6: Security Audit Status */}
-        <div
+        <button
+          type="button"
           onClick={() => onNavigateTab('audit')}
-          className="p-5 rounded-2xl border border-border bg-surface hover:border-green/50 cursor-pointer transition-all hover:-translate-y-0.5 group"
+          className="p-5 rounded-2xl studio-card hover:border-green/50 cursor-pointer transition-all hover-lift text-left group w-full"
         >
           <div className="flex items-center justify-between mb-3">
             <div className="w-10 h-10 rounded-xl bg-green/10 border border-green/20 flex items-center justify-center text-green">
@@ -249,13 +256,13 @@ export default function AdminOverview({
             </span>
           </div>
           <div className="text-2xl font-display font-bold text-text group-hover:text-green transition-colors">
-            {auditLogs.length}
+            <AnimatedMetric value={auditLogs.length} />
           </div>
           <div className="text-xs font-mono text-muted mt-1">Audit Events</div>
           <div className="text-[10px] font-mono text-green mt-2 flex items-center gap-1">
             <CheckCircle size={10} /> {auditLogs.filter(l => l.status === 'BLOCKED').length} threats blocked
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Quick Action Commands */}
@@ -344,15 +351,16 @@ export default function AdminOverview({
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface2 overflow-hidden border border-border">
-                  <div
-                    className="h-full bg-amber transition-all duration-500 rounded-full"
-                    style={{
-                      width: `${
+                  <motion.div
+                    className="h-full w-full origin-left bg-amber rounded-full"
+                    initial={{ scaleX: 0 }}
+                    animate={{
+                      scaleX:
                         inquiryStats.total > 0
-                          ? (inquiryStats.unread / inquiryStats.total) * 100
+                          ? inquiryStats.unread / inquiryStats.total
                           : 0
-                      }%`
                     }}
+                    transition={{ duration: 0.6, ease: STUDIO_EASE }}
                   />
                 </div>
               </div>
@@ -370,15 +378,16 @@ export default function AdminOverview({
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface2 overflow-hidden border border-border">
-                  <div
-                    className="h-full bg-cyan transition-all duration-500 rounded-full"
-                    style={{
-                      width: `${
+                  <motion.div
+                    className="h-full w-full origin-left bg-cyan rounded-full"
+                    initial={{ scaleX: 0 }}
+                    animate={{
+                      scaleX:
                         inquiryStats.total > 0
-                          ? (inquiryStats.inReview / inquiryStats.total) * 100
+                          ? inquiryStats.inReview / inquiryStats.total
                           : 0
-                      }%`
                     }}
+                    transition={{ duration: 0.6, delay: 0.08, ease: STUDIO_EASE }}
                   />
                 </div>
               </div>
@@ -396,15 +405,16 @@ export default function AdminOverview({
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface2 overflow-hidden border border-border">
-                  <div
-                    className="h-full bg-green transition-all duration-500 rounded-full"
-                    style={{
-                      width: `${
+                  <motion.div
+                    className="h-full w-full origin-left bg-green rounded-full"
+                    initial={{ scaleX: 0 }}
+                    animate={{
+                      scaleX:
                         inquiryStats.total > 0
-                          ? (inquiryStats.contacted / inquiryStats.total) * 100
+                          ? inquiryStats.contacted / inquiryStats.total
                           : 0
-                      }%`
                     }}
+                    transition={{ duration: 0.6, delay: 0.16, ease: STUDIO_EASE }}
                   />
                 </div>
               </div>
@@ -422,15 +432,16 @@ export default function AdminOverview({
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface2 overflow-hidden border border-border">
-                  <div
-                    className="h-full bg-muted/50 transition-all duration-500 rounded-full"
-                    style={{
-                      width: `${
+                  <motion.div
+                    className="h-full w-full origin-left bg-muted/50 rounded-full"
+                    initial={{ scaleX: 0 }}
+                    animate={{
+                      scaleX:
                         inquiryStats.total > 0
-                          ? (inquiryStats.closed / inquiryStats.total) * 100
+                          ? inquiryStats.closed / inquiryStats.total
                           : 0
-                      }%`
                     }}
+                    transition={{ duration: 0.6, delay: 0.24, ease: STUDIO_EASE }}
                   />
                 </div>
               </div>

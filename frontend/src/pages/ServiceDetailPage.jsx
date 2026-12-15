@@ -17,7 +17,7 @@ import FaqAccordion from '../components/FaqAccordion';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { toSlug, SERVICE_OG_IMAGES } from '../utils/seoHelpers';
 import { ServiceDetailSkeleton } from '../components/SkeletonLoader';
-import { Reveal } from '../components/MotionPrimitives';
+import { Reveal, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
 
 export default function ServiceDetailPage() {
   const { slug } = useParams();
@@ -156,6 +156,10 @@ export default function ServiceDetailPage() {
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <div
+        aria-hidden="true"
+        className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[660px] h-[240px] rounded-full pointer-events-none -z-10"
+      />
       <SEO
         title={service.title}
         description={metaDescription}
@@ -195,7 +199,7 @@ export default function ServiceDetailPage() {
         </div>
 
         <h1 className="font-display text-3xl sm:text-5xl font-bold text-text leading-tight">
-          {service.title}
+          <KineticText text={service.title} />
         </h1>
 
         <p className="text-base sm:text-lg text-muted leading-relaxed max-w-3xl font-sans">
@@ -203,16 +207,20 @@ export default function ServiceDetailPage() {
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
+          <MagneticButton strength={0.18}>
+            <Link
+              viewTransition
+              to={`/contact?service=${encodeURIComponent(service.title)}`}
+              className="group inline-flex items-center gap-2 px-6 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm btn-micro"
+            >
+              <span>Start {service.title} Project</span>
+              <ArrowRight size={14} className="arrow-nudge-icon" />
+            </Link>
+          </MagneticButton>
           <Link
-            to={`/contact?service=${encodeURIComponent(service.title)}`}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm"
-          >
-            <span>Start {service.title} Project</span>
-            <ArrowRight size={14} />
-          </Link>
-          <Link
+            viewTransition
             to="/services#estimator"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-xs font-mono border border-border bg-surface text-text hover:border-cyan/50 hover:text-cyan transition-all"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-xs font-mono border border-border bg-surface text-text hover:border-cyan/50 hover:text-cyan transition-all btn-micro"
           >
             <span>Calculate Custom Scope</span>
           </Link>
@@ -221,7 +229,8 @@ export default function ServiceDetailPage() {
 
       {/* Problems Solved & Key Deliverables */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-16">
-        <div className="p-6 sm:p-8 rounded-2xl border border-border bg-surface space-y-4">
+        <Reveal>
+          <SpotlightCard accent="amber" className="p-6 sm:p-8 rounded-2xl bento-card space-y-4 h-full">
           <div className="flex items-center gap-2 text-xs font-mono text-amber uppercase tracking-wider">
             <Zap size={14} />
             <span>Business Challenges Addressed</span>
@@ -244,9 +253,11 @@ export default function ServiceDetailPage() {
               </li>
             ))}
           </ul>
-        </div>
+          </SpotlightCard>
+        </Reveal>
 
-        <div className="p-6 sm:p-8 rounded-2xl border border-border bg-surface space-y-4">
+        <Reveal delayMs={80}>
+          <SpotlightCard accent="cyan" className="p-6 sm:p-8 rounded-2xl bento-card space-y-4 h-full">
           <div className="flex items-center gap-2 text-xs font-mono text-green uppercase tracking-wider">
             <ShieldCheck size={14} />
             <span>Production Outcomes</span>
@@ -269,7 +280,8 @@ export default function ServiceDetailPage() {
               );
             })}
           </ul>
-        </div>
+          </SpotlightCard>
+        </Reveal>
       </section>
 
       {/* Core Tech Stack */}
@@ -386,16 +398,20 @@ export default function ServiceDetailPage() {
           Discuss architecture, fixed milestone pricing, and launch timelines directly with founders Akshat Gupta &amp; Vasu Singhal.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <MagneticButton strength={0.18}>
+            <Link
+              viewTransition
+              to={`/contact?service=${encodeURIComponent(service.title)}`}
+              className="group inline-flex items-center gap-2 px-6 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all btn-micro"
+            >
+              <span>Request Project Quote</span>
+              <ArrowRight size={14} className="arrow-nudge-icon" />
+            </Link>
+          </MagneticButton>
           <Link
-            to={`/contact?service=${encodeURIComponent(service.title)}`}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all"
-          >
-            <span>Request Project Quote</span>
-            <ArrowRight size={14} />
-          </Link>
-          <Link
+            viewTransition
             to="/services"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-xs font-mono border border-border bg-surface2 text-text hover:border-cyan/50"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-xs font-mono border border-border bg-surface2 text-text hover:border-cyan/50 btn-micro"
           >
             <span>All Engineering Services</span>
           </Link>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -25,7 +25,8 @@ import { SafeExternalLink } from '../utils/security';
 import { buildUpiUri } from '../utils/paymentHelpers';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { toSlug } from '../utils/seoHelpers';
-import { Reveal, SpotlightCard } from '../components/MotionPrimitives';
+import { Reveal, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { useGsapScrollChoreography } from '../motion/useSmoothScrollAndGsap';
 
 const FaqAccordion = lazy(() => import('../components/FaqAccordion'));
 const ProjectEstimator = lazy(() => import('../components/ProjectEstimator'));
@@ -36,6 +37,9 @@ export default function ServicesPage() {
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState(null);
   const [upiAmountInput, setUpiAmountInput] = useState('');
+  const pageRef = useRef(null);
+
+  useGsapScrollChoreography(pageRef, [loading, services.length]);
 
   const handleCopy = (val, key) => {
     if (!val) return;
@@ -80,7 +84,12 @@ export default function ServicesPage() {
   };
 
   return (
-    <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+    <div ref={pageRef} className="relative pt-[116px] sm:pt-28 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
+      <div
+        aria-hidden="true"
+        data-gsap-parallax="-24"
+        className="aurora-glow absolute top-10 left-1/2 -translate-x-1/2 w-[320px] sm:w-[680px] h-[240px] rounded-full pointer-events-none -z-10"
+      />
       <SEO
         title="Web Development Services, MERN Stack & Custom APIs"
         description="Custom website development, MERN stack applications, e-commerce platforms, and scalable REST API services by Syntax Studio with transparent milestone pricing."
@@ -91,11 +100,15 @@ export default function ServicesPage() {
       />
       {/* Page Header */}
       <div className="max-w-3xl mb-16">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border bg-surface text-xs font-mono mb-4 text-cyan shadow-sm">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-2 text-xs font-mono mb-4 text-cyan shadow-sm">
           <span>{settings?.servicesPageBadge || "// Full-Cycle Engineering Services"}</span>
         </div>
-        <h1 className="font-display text-4xl sm:text-5xl font-bold text-text mb-5 leading-tight">
-          {settings?.servicesPageTitle || "Engineered for Velocity, Scale & Security"}
+        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-text mb-5 leading-tight tracking-tight">
+          <KineticText
+            text={settings?.servicesPageTitle || "Engineered for Velocity, Scale & Security"}
+            highlightWords={['Velocity,', 'Scale', 'Security']}
+            highlightClassName="gradient-text-amber"
+          />
         </h1>
         <p className="text-base sm:text-lg text-muted leading-relaxed font-sans">
           {settings?.servicesPageSubtitle || "From responsive, hand-crafted frontend interfaces to resilient high-throughput backend APIs, we engineer custom software that solves real business bottlenecks."}
@@ -617,13 +630,16 @@ export default function ServicesPage() {
           {settings?.ctaDescription || "Skip the agency bureaucracy. Speak directly with the engineers who will architect and build your product from day one."}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-          <Link
-            to="/contact"
-            className="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-md active:scale-95"
-          >
-            <span>Request a Technical Proposal</span>
-            <ArrowRight size={15} />
-          </Link>
+          <MagneticButton>
+            <Link
+              viewTransition
+              to="/contact"
+              className="group inline-flex items-center gap-2 px-7 py-3.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-md btn-micro"
+            >
+              <span>Request a Technical Proposal</span>
+              <ArrowRight size={15} className="arrow-nudge-icon" />
+            </Link>
+          </MagneticButton>
         </div>
       </div>
     </div>

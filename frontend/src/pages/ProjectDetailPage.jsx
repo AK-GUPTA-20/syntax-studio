@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   Github,
   ExternalLink,
   CheckCircle2,
@@ -16,14 +20,16 @@ import {
   ShieldCheck,
   Sparkles,
   Gauge,
-  Star
+  Star,
+  X
 } from 'lucide-react';
 import { getProjectBySlug, getProjects, getSettings } from '../api/client';
 import { SafeExternalLink, safeWindowOpen } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { optimizeImageUrl } from '../utils/seoHelpers';
 import { CaseStudyDetailSkeleton } from '../components/SkeletonLoader';
-import { Reveal, SpotlightCard } from '../components/MotionPrimitives';
+import { Reveal, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { modalBackdropVariants, modalPanelVariants } from '../motion/variants';
 
 export default function ProjectDetailPage() {
   const { slug } = useParams();
@@ -33,7 +39,34 @@ export default function ProjectDetailPage() {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [lightboxImage, setLightboxImage] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [touchStartX, setTouchStartX] = useState(null);
+
+  const galleryImages = Array.isArray(project?.images) ? project.images : [];
+  const lightboxImage = lightboxIndex !== null ? galleryImages[lightboxIndex] : null;
+
+  useEffect(() => {
+    if (lightboxIndex === null || galleryImages.length === 0) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      else if (e.key === 'ArrowRight') setLightboxIndex((i) => (i + 1) % galleryImages.length);
+      else if (e.key === 'ArrowLeft') setLightboxIndex((i) => (i - 1 + galleryImages.length) % galleryImages.length);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, galleryImages.length]);
+
+  const handlePrevImage = (e) => {
+    e?.stopPropagation?.();
+    if (!galleryImages.length) return;
+    setLightboxIndex((i) => (i - 1 + galleryImages.length) % galleryImages.length);
+  };
+
+  const handleNextImage = (e) => {
+    e?.stopPropagation?.();
+    if (!galleryImages.length) return;
+    setLightboxIndex((i) => (i + 1) % galleryImages.length);
+  };
 
   useEffect(() => {
     async function loadData() {
@@ -154,7 +187,7 @@ export default function ProjectDetailPage() {
         </div>
 
         <h1 className="font-display text-3xl sm:text-5xl font-bold text-text leading-tight">
-          {project.title}
+          <KineticText text={project.title} />
         </h1>
 
         <p className="text-base sm:text-lg text-muted leading-relaxed font-sans max-w-3xl">
@@ -208,6 +241,7 @@ export default function ProjectDetailPage() {
                 title={hasLiveDeploy ? `Click to launch ${project.title} live demo` : `${project.title} — Deployment Unavailable (Click for 404 details)`}
               >
                 <img
+                  style={{ viewTransitionName: 'project-hero-image' }}
                   src={optimizeImageUrl(project.coverImage || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80', { width: 1200, height: 630, quality: 82 })}
                   alt={project.title}
                   width={1200}
@@ -422,7 +456,7 @@ export default function ProjectDetailPage() {
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setLightboxImage(imgUrl)}
+                  onClick={() => setLightboxIndex(idx)}
                   className="group relative h-48 rounded-xl overflow-hidden border border-border bg-surface2 text-left focus:outline-none focus:border-amber"
                 >
                   <img
@@ -533,15 +567,19 @@ export default function ProjectDetailPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
+            <MagneticButton strength={0.18}>
+              <Link
+                viewTransition
+                to={`/contact?service=${encodeURIComponent(project.category || 'Custom Engineering')}&project=${encodeURIComponent(project.slug)}`}
+                className="block px-6 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all text-center shadow-glow-amber/20 shadow-md btn-micro"
+              >
+                Build a Similar Project →
+              </Link>
+            </MagneticButton>
             <Link
-              to={`/contact?service=${encodeURIComponent(project.category || 'Custom Engineering')}&project=${encodeURIComponent(project.slug)}`}
-              className="px-6 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all text-center shadow-glow-amber/20 shadow-md active:scale-95"
-            >
-              Build a Similar Project →
-            </Link>
-            <Link
+              viewTransition
               to="/services"
-              className="px-5 py-3 rounded-lg text-xs font-mono text-muted hover:text-text border border-border bg-surface2 text-center transition-colors"
+              className="px-5 py-3 rounded-lg text-xs font-mono text-muted hover:text-text border border-border bg-surface2 text-center transition-colors btn-micro"
             >
               Explore Services
             </Link>
@@ -555,53 +593,171 @@ export default function ProjectDetailPage() {
           <div>
             <p className="font-mono text-xs text-muted">Next Case Study</p>
             <h2 className="font-display text-lg font-bold text-text hover:text-amber">
-              <Link to={`/projects/${nextProject.slug}`}>
+              <Link viewTransition to={`/projects/${nextProject.slug}`}>
                 {nextProject.title} →
               </Link>
             </h2>
           </div>
           <Link
+            viewTransition
             to="/projects"
-            className="px-4 py-2 rounded-lg bg-surface border border-border text-xs font-mono text-muted hover:text-text"
+            className="px-4 py-2 rounded-lg bg-surface border border-border text-xs font-mono text-muted hover:text-text btn-micro"
           >
             view_all_projects()
           </Link>
         </div>
       )}
-      {/* Lightbox Modal for Gallery */}
-      {lightboxImage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Project screenshot lightbox"
-          onClick={() => setLightboxImage(null)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setLightboxImage(null);
-          }}
-          tabIndex={-1}
-          style={{ overscrollBehavior: 'contain' }}
-          className="fixed inset-0 z-[100] bg-ink/90 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxImage(null)}
-            autoFocus
-            aria-label="Close screenshot preview"
-            className="absolute top-5 right-5 px-3 py-1.5 rounded-lg bg-surface2 border border-border text-xs font-mono text-text hover:border-amber transition-colors btn-micro"
-          >
-            close [esc]
-          </button>
-          <img
-            src={optimizeImageUrl(lightboxImage, { width: 1400, quality: 88 })}
-            alt="Project screenshot preview"
-            width={1200}
-            height={750}
-            decoding="async"
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-5xl max-h-[85vh] w-auto h-auto rounded-xl border border-border shadow-2xl object-contain"
-          />
-        </div>
-      )}
+      {/* Interactive Responsive Lightbox Modal for Gallery (portaled to body for true viewport centering) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {lightboxImage && (
+              <motion.div
+                key="project-lightbox"
+                variants={modalBackdropVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Project screenshot lightbox"
+                onClick={() => setLightboxIndex(null)}
+                onTouchStart={(e) => setTouchStartX(e.touches?.[0]?.clientX ?? null)}
+                onTouchEnd={(e) => {
+                  if (touchStartX === null || galleryImages.length <= 1) return;
+                  const endX = e.changedTouches?.[0]?.clientX ?? touchStartX;
+                  const delta = endX - touchStartX;
+                  if (Math.abs(delta) > 45) {
+                    if (delta < 0) handleNextImage();
+                    else handlePrevImage();
+                  }
+                  setTouchStartX(null);
+                }}
+                style={{ overscrollBehavior: 'contain' }}
+                className="fixed inset-0 z-[120] bg-ink/95 backdrop-blur-md flex flex-col justify-between p-3 sm:p-6 overflow-hidden"
+              >
+                {/* Top Header Bar */}
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="shrink-0 w-full max-w-6xl mx-auto flex items-center justify-between gap-3 py-1"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="px-2.5 py-1 rounded-lg bg-surface2/90 border border-border text-xs font-mono text-cyan shrink-0">
+                      {lightboxIndex + 1} / {galleryImages.length}
+                    </span>
+                    <span className="font-mono text-xs text-muted truncate hidden xs:inline">
+                      {project.title}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIndex(null)}
+                    autoFocus
+                    aria-label="Close screenshot preview"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface2 border border-border text-xs font-mono text-text hover:border-amber transition-colors btn-micro shrink-0"
+                  >
+                    <X size={14} />
+                    <span>close [esc]</span>
+                  </button>
+                </div>
+
+                {/* Center Image Stage */}
+                <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto flex items-center justify-center gap-3 sm:gap-5 py-2 sm:py-4">
+                  {galleryImages.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={handlePrevImage}
+                      aria-label="Previous screenshot"
+                      className="hidden sm:flex shrink-0 p-3 rounded-full bg-surface2/90 border border-border text-text hover:border-amber hover:text-amber transition-colors btn-micro"
+                    >
+                      <ChevronLeft size={20} />
+                    </button>
+                  )}
+
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="relative flex-1 h-full min-w-0 min-h-0 flex items-center justify-center"
+                  >
+                    <motion.img
+                      key={lightboxImage}
+                      variants={modalPanelVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      src={optimizeImageUrl(lightboxImage, { width: 1400, quality: 88 })}
+                      alt={`${project.title} screenshot ${lightboxIndex + 1}`}
+                      decoding="async"
+                      className="max-w-full max-h-full w-auto h-auto rounded-xl border border-border shadow-2xl object-contain select-none"
+                    />
+                  </div>
+
+                  {galleryImages.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleNextImage}
+                      aria-label="Next screenshot"
+                      className="hidden sm:flex shrink-0 p-3 rounded-full bg-surface2/90 border border-border text-text hover:border-amber hover:text-amber transition-colors btn-micro"
+                    >
+                      <ChevronRight size={20} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Bottom Mobile Controls & Thumbnail Strip */}
+                {galleryImages.length > 1 && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="shrink-0 w-full max-w-4xl mx-auto flex flex-col items-center gap-2.5 pt-1"
+                  >
+                    <div className="flex sm:hidden items-center justify-between w-full gap-3">
+                      <button
+                        type="button"
+                        onClick={handlePrevImage}
+                        aria-label="Previous screenshot"
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-surface2 border border-border text-xs font-mono text-text flex items-center justify-center gap-1.5 active:scale-95"
+                      >
+                        <ChevronLeft size={15} />
+                        <span>Prev</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNextImage}
+                        aria-label="Next screenshot"
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-surface2 border border-border text-xs font-mono text-text flex items-center justify-center gap-1.5 active:scale-95"
+                      >
+                        <span>Next</span>
+                        <ChevronRight size={15} />
+                      </button>
+                    </div>
+
+                    <div className="hidden sm:flex items-center gap-2 overflow-x-auto max-w-full py-1 px-1">
+                      {galleryImages.map((thumbUrl, tIdx) => (
+                        <button
+                          key={tIdx}
+                          type="button"
+                          onClick={() => setLightboxIndex(tIdx)}
+                          aria-label={`View screenshot ${tIdx + 1}`}
+                          className={`w-14 h-10 rounded-lg overflow-hidden border transition-all shrink-0 ${
+                            tIdx === lightboxIndex
+                              ? 'border-amber ring-2 ring-amber/40 scale-105'
+                              : 'border-border/70 opacity-60 hover:opacity-100'
+                          }`}
+                        >
+                          <img
+                            src={optimizeImageUrl(thumbUrl, { width: 160, height: 100, quality: 70 })}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }

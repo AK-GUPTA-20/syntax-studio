@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   BookOpen,
   Search,
@@ -15,7 +16,8 @@ import {
 } from 'lucide-react';
 import { getBlogPosts } from '../api/client';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
-import { Reveal, SpotlightCard } from '../components/MotionPrimitives';
+import { Reveal, SpotlightCard, KineticText } from '../components/MotionPrimitives';
+import { SNAPPY_SPRING } from '../motion/variants';
 
 export default function BlogPage() {
   const [posts, setPosts] = useState([]);
@@ -91,20 +93,23 @@ export default function BlogPage() {
         imageAlt="Syntax Studio Engineering Blog — Architectural Insights & Technical Dispatches"
         structuredData={blogSchema}
       />
-      {/* Ambient background glow */}
+      {/* Ambient aurora glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute top-20 left-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-cyan/5 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-80 right-4 sm:right-10 w-72 sm:w-96 h-72 sm:h-96 bg-amber/5 rounded-full blur-3xl pointer-events-none" />
+        <div className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[680px] h-[250px] rounded-full pointer-events-none" />
       </div>
 
       {/* Page Header */}
       <div className="max-w-4xl mb-10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan/30 bg-cyan/5 text-xs font-mono mb-4 text-cyan backdrop-blur-sm">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-2 text-xs font-mono mb-4 text-cyan">
           <BookOpen size={13} strokeWidth={1.75} aria-hidden="true" className="text-cyan motion-safe:animate-pulse" />
           <span>// Engineering Dispatches &amp; Architecture Notes</span>
         </div>
         <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-text leading-[1.1]">
-          Architectural Insights &amp; <span className="gradient-text-cyan">Technical Notes</span>
+          <KineticText
+            text="Architectural Insights & Technical Notes"
+            highlightWords={['Technical', 'Notes']}
+            highlightClassName="gradient-text-cyan"
+          />
         </h1>
         <p className="mt-4 text-base sm:text-lg text-muted max-w-3xl leading-relaxed">
           Deep-dives into scalable database indexing, compound query planning, high-throughput Node.js REST APIs, and production security engineering authored directly by Syntax Studio founders{' '}
@@ -174,28 +179,45 @@ export default function BlogPage() {
           <button
             type="button"
             onClick={() => setSelectedTag('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all ${
+            className={`relative px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
               selectedTag === 'all'
-                ? 'bg-cyan text-ink font-semibold'
+                ? 'text-ink font-semibold'
                 : 'bg-surface2 text-muted hover:text-text border border-border/70'
             }`}
           >
-            All Articles
+            {selectedTag === 'all' && (
+              <motion.span
+                layoutId="blog-tag-pill"
+                transition={SNAPPY_SPRING}
+                className="absolute inset-0 rounded-lg bg-cyan"
+              />
+            )}
+            <span className="relative z-10">All Articles</span>
           </button>
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => setSelectedTag(tag)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all ${
-                selectedTag === tag
-                  ? 'bg-cyan text-ink font-semibold'
-                  : 'bg-surface2 text-muted hover:text-text border border-border/70'
-              }`}
-            >
-              #{tag}
-            </button>
-          ))}
+          {allTags.map((tag) => {
+            const isTagActive = selectedTag === tag;
+            return (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setSelectedTag(tag)}
+                className={`relative px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
+                  isTagActive
+                    ? 'text-ink font-semibold'
+                    : 'bg-surface2 text-muted hover:text-text border border-border/70'
+                }`}
+              >
+                {isTagActive && (
+                  <motion.span
+                    layoutId="blog-tag-pill"
+                    transition={SNAPPY_SPRING}
+                    className="absolute inset-0 rounded-lg bg-cyan"
+                  />
+                )}
+                <span className="relative z-10">#{tag}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -203,7 +225,7 @@ export default function BlogPage() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {[1, 2].map((i) => (
-            <div key={i} className="rounded-2xl border border-border bg-surface p-6 space-y-4 animate-pulse">
+            <div key={i} className="rounded-2xl border border-border bg-surface p-6 space-y-4 skeleton-shimmer">
               <div className="h-6 w-3/4 bg-surface2 rounded" />
               <div className="h-4 w-full bg-surface2 rounded" />
               <div className="h-4 w-5/6 bg-surface2 rounded" />
@@ -259,6 +281,7 @@ export default function BlogPage() {
                   {/* Title */}
                   <h2 className="font-display text-xl sm:text-2xl font-bold text-text group-hover:text-cyan transition-colors leading-tight">
                     <Link
+                      viewTransition
                       to={`/blog/${post.slug}`}
                       className="block w-full focus:outline-none focus:underline"
                     >
@@ -289,6 +312,7 @@ export default function BlogPage() {
                 {/* Read Action CTA */}
                 <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-between">
                   <Link
+                    viewTransition
                     to={`/blog/${post.slug}`}
                     className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-cyan hover:text-cyan/80 transition-colors"
                   >

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { ChevronDown, HelpCircle, MessageSquare } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ChevronDown, HelpCircle } from 'lucide-react';
 import { FaqSkeleton } from './SkeletonLoader';
 import { Link } from 'react-router-dom';
+import { accordionContentVariants } from '../motion/variants';
 
 export default function FaqAccordion({ customFaqs, faqs: faqsProp, loading = false }) {
   const [openIndex, setOpenIndex] = useState(0);
@@ -10,9 +12,12 @@ export default function FaqAccordion({ customFaqs, faqs: faqsProp, loading = fal
     return <FaqSkeleton />;
   }
 
-  const faqs = (faqsProp && faqsProp.length > 0)
-    ? faqsProp
-    : (customFaqs && customFaqs.length > 0 ? customFaqs : []);
+  const faqs =
+    faqsProp && faqsProp.length > 0
+      ? faqsProp
+      : customFaqs && customFaqs.length > 0
+      ? customFaqs
+      : [];
 
   if (!faqs || faqs.length === 0) {
     return (
@@ -22,10 +27,7 @@ export default function FaqAccordion({ customFaqs, faqs: faqsProp, loading = fal
         <p className="text-muted text-[11px] font-sans">
           Have specific technical questions about your project scope or sprint timelines?
         </p>
-        <Link
-          to="/contact"
-          className="inline-flex items-center gap-1.5 text-amber hover:underline pt-1"
-        >
+        <Link viewTransition to="/contact" className="inline-flex items-center gap-1.5 text-amber hover:underline pt-1">
           <span>Ask our engineers directly →</span>
         </Link>
       </div>
@@ -42,19 +44,20 @@ export default function FaqAccordion({ customFaqs, faqs: faqsProp, loading = fal
         return (
           <div
             key={idx}
-            className={`rounded-xl border transition-all ${
+            className={`rounded-xl border transition-colors ${
               isOpen
                 ? 'bg-surface2/60 border-amber/50 shadow-md'
                 : 'bg-surface border-border hover:border-border/80'
             }`}
           >
             <button
+              type="button"
               onClick={() => setOpenIndex(isOpen ? -1 : idx)}
               className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 font-display font-semibold text-text text-base sm:text-lg"
               aria-expanded={isOpen}
             >
               <div className="flex items-center gap-3">
-                <HelpCircle size={18} className={isOpen ? 'text-amber' : 'text-cyan'} />
+                <HelpCircle size={18} className={`shrink-0 transition-colors ${isOpen ? 'text-amber' : 'text-cyan'}`} />
                 <span>{questionText}</span>
               </div>
               <ChevronDown
@@ -65,11 +68,22 @@ export default function FaqAccordion({ customFaqs, faqs: faqsProp, loading = fal
               />
             </button>
 
-            {isOpen && (
-              <div className="px-5 sm:px-6 pb-6 pt-1 text-sm text-muted font-sans leading-relaxed border-t border-border/40 animate-fade-in pl-11">
-                {answerText}
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div
+                  key="content"
+                  variants={accordionContentVariants}
+                  initial="collapsed"
+                  animate="expanded"
+                  exit="collapsed"
+                  className="overflow-hidden"
+                >
+                  <div className="px-5 sm:px-6 pb-6 pt-3 text-sm text-muted font-sans leading-relaxed border-t border-border/40 pl-11">
+                    {answerText}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         );
       })}

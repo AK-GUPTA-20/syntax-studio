@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
+import { SNAPPY_SPRING } from '../../motion/variants';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -152,19 +154,29 @@ export default function AdminAuditLogs({ auditLogs = [], healthData, onRefresh, 
 
         {/* Filter Pills */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-          {['ALL', 'AUTH', 'SECURITY', 'MUTATION', 'INQUIRIES'].map((t) => (
-            <button
-              key={t}
-              onClick={() => setFilterType(t)}
-              className={`px-2.5 py-1.5 rounded-lg border transition-all ${
-                filterType === t
-                  ? 'bg-amber text-ink font-semibold border-amber'
-                  : 'bg-surface2 text-muted border-border hover:text-text'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+          {['ALL', 'AUTH', 'SECURITY', 'MUTATION', 'INQUIRIES'].map((t) => {
+            const active = filterType === t;
+            return (
+              <button
+                key={t}
+                onClick={() => setFilterType(t)}
+                className={`relative px-2.5 py-1.5 rounded-lg border transition-colors ${
+                  active
+                    ? 'text-ink font-semibold border-amber'
+                    : 'bg-surface2 text-muted border-border hover:text-text'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="audit-filter-pill"
+                    transition={SNAPPY_SPRING}
+                    className="absolute inset-0 rounded-lg bg-amber"
+                  />
+                )}
+                <span className="relative z-10">{t}</span>
+              </button>
+            );
+          })}
 
           <select
             value={statusFilter}
@@ -180,7 +192,13 @@ export default function AdminAuditLogs({ auditLogs = [], healthData, onRefresh, 
       </div>
 
       {/* Logs Table / Stream */}
-      {filteredLogs.length === 0 ? (
+      {loading && auditLogs.length === 0 ? (
+        <div className="space-y-2 rounded-2xl border border-border bg-surface p-4">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="h-11 rounded-lg bg-surface2 skeleton-shimmer" />
+          ))}
+        </div>
+      ) : filteredLogs.length === 0 ? (
         <div className="text-center py-16 border border-border/70 rounded-2xl bg-surface/50 font-mono text-xs text-muted">
           <Terminal size={32} className="mx-auto text-muted mb-2 opacity-60" />
           <p>No audit log events match the current filter criteria.</p>

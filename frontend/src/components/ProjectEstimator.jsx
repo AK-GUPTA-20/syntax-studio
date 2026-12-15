@@ -1,5 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MagneticButton, SpotlightCard } from './MotionPrimitives';
+import { SNAPPY_SPRING, STUDIO_SPRING } from '../motion/variants';
 import {
   Calculator,
   CheckCircle2,
@@ -248,10 +251,10 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
     trackEvent('estimator_proceed', {
       project_type: typeObj?.title || 'Custom Engineering',
       estimated_weeks: calculation.estimatedWeeks || '',
-      feature_count: selectedFeatureIds.length,
+      feature_count: selectedFeatures.length,
     });
 
-    navigate(`/contact?${params.toString()}`, { state: { estimateDetails } });
+    navigate(`/contact?${params.toString()}`, { state: { estimateDetails }, viewTransition: true });
   };
 
   const kickoffUpiUri =
@@ -278,7 +281,7 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-border/60">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan/10 border border-cyan/30 text-xs font-mono text-cyan mb-2">
-            <Calculator size={13} className="text-cyan animate-pulse" />
+            <Calculator size={13} className="text-cyan motion-safe:animate-pulse" />
             <span>Interactive Scope & Investment Estimator</span>
           </div>
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-text">
@@ -322,26 +325,36 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
                     key={type.id}
                     type="button"
                     onClick={() => setSelectedType(type.id)}
-                    className={`text-left p-4 rounded-xl border transition-all relative ${
+                    aria-pressed={isSelected}
+                    className={`text-left p-4 rounded-xl border transition-colors relative btn-micro ${
                       isSelected
-                        ? 'border-cyan bg-cyan/10 shadow-glow-cyan/20 ring-1 ring-cyan/40'
+                        ? 'border-cyan/80 text-text shadow-glow-cyan/20'
                         : 'border-border/70 bg-surface2/60 hover:border-border hover:bg-surface2'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className={`p-2 rounded-lg ${isSelected ? 'bg-cyan text-ink' : 'bg-surface3 text-cyan'}`}>
-                        <Icon size={16} />
+                    {isSelected && (
+                      <motion.span
+                        layoutId="estimator-type-ring"
+                        transition={SNAPPY_SPRING}
+                        className="absolute inset-0 rounded-xl bg-cyan/10 ring-1 ring-cyan/50 pointer-events-none"
+                      />
+                    )}
+                    <div className="relative z-10">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className={`p-2 rounded-lg transition-colors ${isSelected ? 'bg-cyan text-ink' : 'bg-surface3 text-cyan'}`}>
+                          <Icon size={16} />
+                        </div>
+                        <span className="font-mono text-xs text-muted">
+                          from {currency}{Number(type.basePrice || 0).toLocaleString('en-IN')}
+                        </span>
                       </div>
-                      <span className="font-mono text-xs text-muted">
-                        from {currency}{Number(type.basePrice || 0).toLocaleString('en-IN')}
-                      </span>
+                      <div className="font-display font-semibold text-sm text-text">
+                        {type.title}
+                      </div>
+                      <p className="text-xs text-muted mt-1 line-clamp-2">
+                        {type.description}
+                      </p>
                     </div>
-                    <div className="font-display font-semibold text-sm text-text">
-                      {type.title}
-                    </div>
-                    <p className="text-xs text-muted mt-1 line-clamp-2">
-                      {type.description}
-                    </p>
                   </button>
                 );
               })}
@@ -399,28 +412,38 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
                     key={speed.id}
                     type="button"
                     onClick={() => setSelectedSpeed(speed.id)}
-                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                    aria-pressed={isSpeedSelected}
+                    className={`relative p-3.5 rounded-xl border text-left transition-colors btn-micro ${
                       isSpeedSelected
-                        ? 'border-green bg-green/10 ring-1 ring-green/40 shadow-sm'
+                        ? 'border-green/80 text-text shadow-sm'
                         : 'border-border/60 bg-surface2/40 hover:border-border text-muted hover:text-text'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      <span className="font-semibold text-xs text-text">{speed.label}</span>
-                      {speed.badge && (
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface3 text-green">
-                          {speed.badge}
-                        </span>
-                      )}
+                    {isSpeedSelected && (
+                      <motion.span
+                        layoutId="estimator-speed-ring"
+                        transition={SNAPPY_SPRING}
+                        className="absolute inset-0 rounded-xl bg-green/10 ring-1 ring-green/45 pointer-events-none"
+                      />
+                    )}
+                    <div className="relative z-10">
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="font-semibold text-xs text-text">{speed.label}</span>
+                        {speed.badge && (
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface3 text-green">
+                            {speed.badge}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted">
+                        {speed.description ||
+                          (speed.id === 'standard'
+                            ? 'Balanced sprints with comprehensive unit testing.'
+                            : speed.id === 'express'
+                            ? 'Dedicated daily pair-programming velocity.'
+                            : 'Fastest track with prioritized architecture delivery.')}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-muted">
-                      {speed.description ||
-                        (speed.id === 'standard'
-                          ? 'Balanced sprints with comprehensive unit testing.'
-                          : speed.id === 'express'
-                          ? 'Dedicated daily pair-programming velocity.'
-                          : 'Fastest track with prioritized architecture delivery.')}
-                    </p>
                   </button>
                 );
               })}
@@ -515,9 +538,18 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
               <div>
                 <div className="text-[11px] font-mono text-muted uppercase tracking-wider">Ballpark Investment</div>
                 <div className="flex items-baseline gap-2 mt-0.5">
-                  <span className="font-display text-3xl sm:text-4xl font-bold text-amber">
-                    {currency}{calculation.finalEstimate.toLocaleString('en-IN')}
-                  </span>
+                  <AnimatePresence mode="wait">
+                    <motion.span
+                      key={calculation.finalEstimate}
+                      initial={{ opacity: 0.4, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0.4, y: -4 }}
+                      transition={{ duration: 0.18 }}
+                      className="font-display text-3xl sm:text-4xl font-bold text-amber inline-block"
+                    >
+                      {currency}{calculation.finalEstimate.toLocaleString('en-IN')}
+                    </motion.span>
+                  </AnimatePresence>
                   <span className="text-xs font-mono text-muted">/ milestone-fixed</span>
                 </div>
               </div>
@@ -543,14 +575,16 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
 
           {/* Action CTA */}
           <div className="mt-6 pt-4 border-t border-border/60 space-y-2.5">
-            <button
-              type="button"
-              onClick={handleProceedToContact}
-              className="w-full group py-3 px-5 rounded-xl bg-amber hover:bg-amber/90 text-ink font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-glow-amber/25 hover:shadow-glow-amber-lg active:scale-[0.99]"
-            >
-              <span>Lock In This Scope & Book Sprint</span>
-              <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
-            </button>
+            <MagneticButton className="w-full" strength={0.14}>
+              <button
+                type="button"
+                onClick={handleProceedToContact}
+                className="w-full group py-3 px-5 rounded-xl bg-amber hover:bg-amber/90 text-ink font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-glow-amber/25 hover:shadow-glow-amber-lg btn-micro"
+              >
+                <span>Lock In This Scope &amp; Book Sprint</span>
+                <ArrowRight size={16} className="arrow-nudge-icon" />
+              </button>
+            </MagneticButton>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"

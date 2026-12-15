@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { modalBackdropVariants, modalPanelVariants } from '../../motion/variants';
 import {
   BookOpen,
   Plus,
@@ -274,9 +276,26 @@ export default function AdminBlogManager({
       )}
 
       {/* Create / Edit Modal */}
+      <AnimatePresence>
       {isEditing && currentPost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm animate-fadeIn">
-          <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-fadeSlideDown font-mono text-xs">
+        <motion.div
+          key="modal-edit-blog"
+          variants={modalBackdropVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          style={{ overscrollBehavior: 'contain' }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-sm"
+        >
+          <motion.div
+            variants={modalPanelVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="dialog"
+            aria-modal="true"
+            className="rounded-2xl border border-border bg-surface p-6 sm:p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl font-mono text-xs"
+          >
             <div className="flex justify-between items-center mb-6 pb-3 border-b border-border">
               <h3 className="font-display text-xl font-bold text-text">
                 {currentPost.id ? 'Edit Article Dispatch' : 'Author New Dispatch'}
@@ -463,9 +482,10 @@ export default function AdminBlogManager({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

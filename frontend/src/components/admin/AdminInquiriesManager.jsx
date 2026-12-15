@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
+import { SNAPPY_SPRING } from '../../motion/variants';
 import {
   Mail,
   Phone,
@@ -276,26 +278,36 @@ export default function AdminInquiriesManager({
             { id: 'in_review', label: 'In Review', count: counts.inReview, color: 'text-cyan' },
             { id: 'contacted', label: 'Contacted', count: counts.contacted, color: 'text-green' },
             { id: 'closed', label: 'Closed / Archived', count: counts.closed, color: 'text-muted' }
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-mono font-medium transition-all flex items-center gap-2 active:scale-95 ${
-                statusFilter === tab.id
-                  ? 'bg-amber text-ink font-bold shadow-md'
-                  : 'bg-surface border border-border text-muted hover:text-text hover:bg-surface2'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                  statusFilter === tab.id ? 'bg-ink/20 text-ink' : 'bg-surface2 text-muted border border-border'
+          ].map((tab) => {
+            const isTabActive = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`relative px-3.5 py-2 rounded-lg text-xs font-mono font-medium transition-colors flex items-center gap-2 btn-micro ${
+                  isTabActive
+                    ? 'text-ink font-bold'
+                    : 'bg-surface border border-border text-muted hover:text-text hover:bg-surface2'
                 }`}
               >
-                {tab.count}
-              </span>
-            </button>
-          ))}
+                {isTabActive && (
+                  <motion.span
+                    layoutId="inquiries-status-pill"
+                    transition={SNAPPY_SPRING}
+                    className="absolute inset-0 rounded-lg bg-amber shadow-md"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+                <span
+                  className={`relative z-10 px-1.5 py-0.5 rounded-full text-[10px] ${
+                    isTabActive ? 'bg-ink/20 text-ink' : 'bg-surface2 text-muted border border-border'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Search & Verification Controls */}
@@ -337,9 +349,22 @@ export default function AdminInquiriesManager({
 
       {/* Inquiry List */}
       {loading ? (
-        <div className="p-16 text-center border border-border rounded-xl bg-surface font-mono text-sm text-muted flex flex-col items-center justify-center gap-3">
-          <RefreshCw size={24} className="animate-spin text-amber" />
-          <span>fetching_inquiries_from_firestore()...</span>
+        <div className="space-y-4">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="p-6 rounded-2xl border border-border bg-surface space-y-4 skeleton-shimmer">
+              <div className="flex items-center justify-between">
+                <div className="h-5 w-48 rounded bg-surface2" />
+                <div className="h-7 w-28 rounded-lg bg-surface2" />
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="h-10 rounded-lg bg-surface2" />
+                <div className="h-10 rounded-lg bg-surface2" />
+                <div className="h-10 rounded-lg bg-surface2" />
+                <div className="h-10 rounded-lg bg-surface2" />
+              </div>
+              <div className="h-16 rounded-xl bg-surface2" />
+            </div>
+          ))}
         </div>
       ) : filteredInquiries.length === 0 ? (
         <div className="p-16 text-center border border-border rounded-xl bg-surface font-mono text-sm text-muted space-y-3">
