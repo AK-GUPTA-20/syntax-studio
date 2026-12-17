@@ -3,21 +3,18 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
-  Cpu,
-  HelpCircle,
-  Layers,
-  Zap,
-  Shield,
   Clock,
   Sparkles,
-  Award,
   Check,
   CreditCard,
   Copy,
   ExternalLink,
   Landmark,
   QrCode,
-  Wallet
+  Wallet,
+  Calculator,
+  Map,
+  Layers,
 } from 'lucide-react';
 import { getServices, getSettings } from '../api/client';
 import { ServiceSkeleton, TierSkeleton, FaqSkeleton } from '../components/SkeletonLoader';
@@ -25,11 +22,13 @@ import { SafeExternalLink } from '../utils/security';
 import { buildUpiUri } from '../utils/paymentHelpers';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { toSlug } from '../utils/seoHelpers';
-import { Reveal, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { Reveal, KineticText, MagneticButton } from '../components/MotionPrimitives';
 import { useGsapScrollChoreography } from '../motion/useSmoothScrollAndGsap';
+import { Badge, Button, Card, EmptyState, Tabs, TabList, Tab, TabPanel } from '../components/ui';
 
 const FaqAccordion = lazy(() => import('../components/FaqAccordion'));
 const ProjectEstimator = lazy(() => import('../components/ProjectEstimator'));
+const RoadmapBuilder = lazy(() => import('../components/cro/RoadmapBuilder'));
 
 export default function ServicesPage() {
   const [services, setServices] = useState([]);
@@ -37,15 +36,24 @@ export default function ServicesPage() {
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState(null);
   const [upiAmountInput, setUpiAmountInput] = useState('');
+  const [plannerTab, setPlannerTab] = useState('estimator');
+  const copyTimerRef = useRef(null);
   const pageRef = useRef(null);
 
   useGsapScrollChoreography(pageRef, [loading, services.length]);
 
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopy = (val, key) => {
     if (!val) return;
-    navigator.clipboard.writeText(val);
+    navigator.clipboard?.writeText?.(val);
     setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
   };
 
   useEffect(() => {
@@ -53,7 +61,7 @@ export default function ServicesPage() {
       try {
         const [servicesData, settingsData] = await Promise.all([
           getServices(),
-          getSettings().catch(() => null)
+          getSettings().catch(() => null),
         ]);
         setServices(servicesData || []);
         setSettings(settingsData || null);
@@ -98,20 +106,22 @@ export default function ServicesPage() {
         imageAlt="Syntax Studio — Web Development, SaaS & Custom API Engineering Services"
         structuredData={servicesSchema}
       />
+
       {/* Page Header */}
       <div className="max-w-3xl mb-16">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-2 text-xs font-mono mb-4 text-cyan shadow-sm">
-          <span>{settings?.servicesPageBadge || "// Full-Cycle Engineering Services"}</span>
-        </div>
-        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-text mb-5 leading-tight tracking-tight">
+        <Badge variant="emerald" mono size="md" className="mb-4">
+          {settings?.servicesPageBadge || '// Full-Cycle Engineering Services'}
+        </Badge>
+        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-ink mb-5 leading-tight tracking-tight">
           <KineticText
-            text={settings?.servicesPageTitle || "Engineered for Velocity, Scale & Security"}
+            text={settings?.servicesPageTitle || 'Engineered for Velocity, Scale & Security'}
             highlightWords={['Velocity,', 'Scale', 'Security']}
-            highlightClassName="gradient-text-amber"
+            highlightClassName="gradient-text-emerald"
           />
         </h1>
-        <p className="text-base sm:text-lg text-muted leading-relaxed font-sans">
-          {settings?.servicesPageSubtitle || "From responsive, hand-crafted frontend interfaces to resilient high-throughput backend APIs, we engineer custom software that solves real business bottlenecks."}
+        <p className="text-base sm:text-lg text-ink-muted leading-relaxed font-sans">
+          {settings?.servicesPageSubtitle ||
+            'From responsive, hand-crafted frontend interfaces to resilient high-throughput backend APIs, we engineer custom software that solves real business bottlenecks.'}
         </p>
       </div>
 
@@ -119,9 +129,13 @@ export default function ServicesPage() {
       {(loading || engagementTiers.length > 0) && (
         <section className="mb-24">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <p className="font-mono text-xs text-amber uppercase tracking-wider mb-2">// Engagement Models</p>
-            <h2 className="font-display text-3xl font-bold text-text">Transparent, Milestone-Based Sprints</h2>
-            <p className="text-xs sm:text-sm text-muted mt-1 font-sans">
+            <p className="font-mono text-xs text-emerald-700 font-semibold uppercase tracking-wider mb-2">
+              // Engagement Models
+            </p>
+            <h2 className="font-display text-3xl font-bold text-ink tracking-tight">
+              Transparent, Milestone-Based Sprints
+            </h2>
+            <p className="text-sm text-ink-muted mt-1.5 font-sans">
               Every engagement is fixed-price. Zero hourly surprises, zero retainers until work is delivered.
             </p>
           </div>
@@ -132,73 +146,80 @@ export default function ServicesPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {engagementTiers.map((tier, idx) => (
                 <Reveal key={idx} delayMs={idx * 80}>
-                  <SpotlightCard
-                    accent={tier.popular ? 'amber' : 'cyan'}
-                    className={`rounded-2xl p-5 sm:p-8 flex flex-col justify-between transition-all relative h-full studio-card ${
+                  <Card
+                    variant={tier.popular ? 'elevated' : 'interactive'}
+                    className={`p-6 sm:p-8 flex flex-col justify-between relative h-full ${
                       tier.popular
-                        ? 'border-amber shadow-glow-amber/20 ring-1 ring-amber/50'
-                        : 'hover:border-cyan/40'
+                        ? 'border-emerald-500 ring-1 ring-emerald-500/30 dark:border-[#E8A33D] dark:ring-[#E8A33D]/40 bg-surface'
+                        : ''
                     }`}
                   >
                     {tier.popular && (
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-amber text-ink text-[11px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1 shadow-md">
-                        <Sparkles size={11} strokeWidth={1.75} aria-hidden="true" />
-                        <span>Most Popular</span>
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                        <Badge variant="solid" mono size="md" icon={<Sparkles className="w-3 h-3" />}>
+                          Most Popular
+                        </Badge>
                       </div>
                     )}
 
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      {tier.badge && (
-                        <span className="text-[11px] font-mono text-cyan bg-cyan/10 px-2 py-0.5 rounded border border-cyan/20">
-                          {tier.badge}
-                        </span>
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        {tier.badge && (
+                          <Badge variant="emerald" mono size="sm">
+                            {tier.badge}
+                          </Badge>
+                        )}
+                        {tier.timeline && (
+                          <span className="text-xs font-mono text-ink-muted flex items-center gap-1 ml-auto">
+                            <Clock className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                            {tier.timeline}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-display text-xl font-bold text-ink mb-2">{tier.name}</h3>
+                      {tier.target && (
+                        <p className="text-xs text-ink-muted leading-relaxed font-sans mb-5">
+                          {tier.target}
+                        </p>
                       )}
-                      {tier.timeline && (
-                        <span className="text-xs font-mono text-muted flex items-center gap-1">
-                          <Clock size={12} className="text-amber" />
-                          {tier.timeline}
-                        </span>
+
+                      {tier.price && (
+                        <div className="pb-5 mb-5 border-b border-border">
+                          <span className="font-mono text-xs text-ink-muted block">Fixed-Price Range</span>
+                          <span className="font-display text-2xl font-bold text-emerald-700 tabular-nums">
+                            {tier.price}
+                          </span>
+                        </div>
+                      )}
+
+                      {tier.features && tier.features.length > 0 && (
+                        <div className="space-y-2.5 mb-8">
+                          <p className="text-[11px] font-mono text-ink font-semibold uppercase tracking-wider">
+                            // Included Deliverables
+                          </p>
+                          {tier.features.map((feat, fIdx) => (
+                            <div key={fIdx} className="flex items-start gap-2 text-xs font-sans text-ink-muted">
+                              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                              <span>{feat}</span>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </div>
 
-                    <h3 className="font-display text-xl font-bold text-text mb-2">{tier.name}</h3>
-                    {tier.target && (
-                      <p className="text-xs text-muted leading-relaxed font-sans mb-5">{tier.target}</p>
-                    )}
-
-                    {tier.price && (
-                      <div className="pb-5 mb-5 border-b border-border/80">
-                        <span className="font-mono text-xs text-muted block">Fixed-Price Range</span>
-                        <span className="font-display text-2xl font-bold text-amber">{tier.price}</span>
-                      </div>
-                    )}
-
-                    {tier.features && tier.features.length > 0 && (
-                      <div className="space-y-2.5 mb-8">
-                        <p className="text-[11px] font-mono text-text font-semibold uppercase tracking-wider">// Included Deliverables:</p>
-                        {tier.features.map((feat, fIdx) => (
-                          <div key={fIdx} className="flex items-start gap-2 text-xs font-mono text-muted">
-                            <Check size={14} className="text-green shrink-0 mt-0.5" />
-                            <span>{feat}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <Link
-                    to={`/contact?service=${encodeURIComponent(tier.name)}&budget=${encodeURIComponent(tier.price || '')}`}
-                    className={`group w-full py-3 rounded-lg text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all btn-micro ${
-                      tier.popular
-                        ? 'bg-amber text-ink hover:bg-amber/90 shadow-md'
-                        : 'bg-surface2 border border-border text-text hover:border-cyan/50 hover:text-cyan'
-                    }`}
-                  >
-                    <span>{tier.ctaText || 'Inquire for Sprint'}</span>
-                    <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
-                  </Link>
-                  </SpotlightCard>
+                    <Button
+                      as={Link}
+                      to={`/contact?service=${encodeURIComponent(tier.name)}&budget=${encodeURIComponent(tier.price || '')}`}
+                      variant={tier.popular ? 'primary' : 'outline'}
+                      size="md"
+                      fullWidth
+                      rightIcon={<ArrowRight className="w-4 h-4 arrow-nudge-icon" />}
+                      className="group"
+                    >
+                      {tier.ctaText || 'Inquire for Sprint'}
+                    </Button>
+                  </Card>
                 </Reveal>
               ))}
             </div>
@@ -209,196 +230,241 @@ export default function ServicesPage() {
       {/* Services Detailed List */}
       <section className="mb-24">
         <div className="text-center max-w-2xl mx-auto mb-14">
-          <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-2">// Capabilities Catalog</p>
-          <h2 className="font-display text-3xl font-bold text-text">
-            {settings?.servicesCatalogTitle || "Specialized Engineering Modules"}
+          <p className="font-mono text-xs text-teal-700 font-semibold uppercase tracking-wider mb-2">
+            // Capabilities Catalog
+          </p>
+          <h2 className="font-display text-3xl font-bold text-ink tracking-tight">
+            {settings?.servicesCatalogTitle || 'Specialized Engineering Modules'}
           </h2>
-          <p className="text-xs sm:text-sm text-muted mt-1 font-sans">
-            {settings?.servicesCatalogSubtitle || "Modular services we assemble to create tailored, high-performance solutions for your platform."}
+          <p className="text-sm text-ink-muted mt-1.5 font-sans">
+            {settings?.servicesCatalogSubtitle ||
+              'Modular services we assemble to create tailored, high-performance solutions for your platform.'}
           </p>
         </div>
 
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-24">
-            {[1, 2, 3, 4].map((n) => <ServiceSkeleton key={n} />)}
+            {[1, 2, 3, 4].map((n) => (
+              <ServiceSkeleton key={n} />
+            ))}
           </div>
-        ) : services.length === 0 ? (
-          <div className="p-12 rounded-2xl border border-border bg-surface text-center space-y-3 font-mono text-xs">
-            <p className="text-text font-medium text-sm">No engineering services found in the database.</p>
-            <p className="text-muted">Use the administrative panel to publish new service modules.</p>
-          </div>
+        ) : enabledServices.length === 0 ? (
+          <EmptyState
+            icon={Layers}
+            title="No engineering services published yet"
+            description="Engineering capabilities configured in the studio settings will appear here."
+          />
         ) : (
-          <div className="space-y-12">
-            {services.filter(s => s.enabled !== false).map((service, index) => (
+          <div className="space-y-8">
+            {enabledServices.map((service, index) => (
               <Reveal key={service.id || index} delayMs={60}>
-                <SpotlightCard
-                  accent="cyan"
-                  className="rounded-2xl studio-card p-5 sm:p-8 lg:p-10 hover-lift relative"
-                >
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                  {/* Left Overview Column */}
-                  <div className="lg:col-span-6 space-y-4">
-                    <div className="flex items-center flex-wrap gap-3">
-                      <span className="font-mono text-xs text-amber font-semibold px-2.5 py-1 rounded bg-amber/10 border border-amber/30">
-                        // {service.code || `0${index + 1}`}
-                      </span>
-                      <span className="font-mono text-xs text-amber font-bold border border-amber/20 px-2 py-0.5 rounded">
-                        {service.priceLabel
-                          ? service.priceLabel
-                          : service.price > 0
-                          ? `${settings?.paymentDetails?.currencySymbol || '₹'}${Number(service.price).toLocaleString('en-IN')}`
-                          : 'Contact for pricing'}
-                      </span>
-                      {service.typicalTimeline && (
-                        <span className="font-mono text-xs text-muted flex items-center gap-1">
-                          <Clock size={12} className="text-amber" />
-                          <span>Timeline: {service.typicalTimeline}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
-                      {service.title}
-                    </h2>
-
-                    <p className="text-sm text-muted leading-relaxed font-sans">
-                      {service.overview || service.shortDescription}
-                    </p>
-
-                    {/* Tech stack */}
-                    {service.technologies && service.technologies.length > 0 && (
-                      <div className="pt-2">
-                        <p className="font-mono text-xs text-cyan mb-2">// Core Stack</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {service.technologies.map((t) => (
-                            <span
-                              key={t}
-                              className="px-2.5 py-1 rounded text-xs font-mono bg-surface2 border border-border text-text/90"
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </div>
+                <Card variant="interactive" className="p-6 sm:p-8 lg:p-10">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                    {/* Left Overview Column */}
+                    <div className="lg:col-span-6 space-y-4">
+                      <div className="flex items-center flex-wrap gap-2.5">
+                        <Badge variant="emerald" mono size="sm">
+                          // {service.code || `0${index + 1}`}
+                        </Badge>
+                        <Badge variant="mint" mono size="sm">
+                          {service.priceLabel
+                            ? service.priceLabel
+                            : service.price > 0
+                            ? `${settings?.paymentDetails?.currencySymbol || '₹'}${Number(service.price).toLocaleString('en-IN')}`
+                            : 'Contact for pricing'}
+                        </Badge>
+                        {service.typicalTimeline && (
+                          <span className="font-mono text-xs text-ink-muted flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                            <span>Timeline: {service.typicalTimeline}</span>
+                          </span>
+                        )}
                       </div>
-                    )}
 
-                    <div className="pt-4 flex flex-wrap items-center gap-3">
-                      <Link
-                        to={`/contact?service=${encodeURIComponent(service.title)}`}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm active:scale-95"
-                      >
-                        <span>Inquire About {service.title}</span>
-                        <ArrowRight size={14} />
-                      </Link>
-                      <Link
-                        to={`/services/${toSlug(service.title)}`}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-mono border border-border bg-surface2 text-cyan hover:border-cyan/60 transition-all"
-                      >
-                        <span>Service Details &amp; Case Studies</span>
-                        <ArrowRight size={13} />
-                      </Link>
-                    </div>
-                  </div>
-
-                  {/* Right Columns: Problems & Deliverables */}
-                  <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-6 bg-surface2/40 p-6 rounded-xl border border-border/60">
-                    {/* Problems We Solve */}
-                    <div>
-                      <h3 className="font-mono text-xs text-amber uppercase tracking-wider mb-3 font-semibold">
-                        Problems We Solve:
+                      <h3 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+                        {service.title}
                       </h3>
-                      <ul className="space-y-2 text-xs text-muted font-sans">
-                        {(service.problemsSolved || []).map((p, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="text-amber mt-0.5 font-bold">›</span>
-                            <span>{p}</span>
-                          </li>
-                        ))}
-                      </ul>
+
+                      <p className="text-sm text-ink-muted leading-relaxed font-sans">
+                        {service.overview || service.shortDescription}
+                      </p>
+
+                      {service.technologies && service.technologies.length > 0 && (
+                        <div className="pt-2">
+                          <p className="font-mono text-xs text-teal-700 font-semibold mb-2">// Core Stack</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {service.technologies.map((t) => (
+                              <span
+                                key={t}
+                                className="px-2.5 py-1 rounded-md text-xs font-mono bg-canvas-subtle border border-border text-ink"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="pt-4 flex flex-wrap items-center gap-3">
+                        <Button
+                          as={Link}
+                          to={`/contact?service=${encodeURIComponent(service.title)}`}
+                          variant="primary"
+                          size="md"
+                          rightIcon={<ArrowRight className="w-4 h-4" />}
+                        >
+                          Inquire About {service.title}
+                        </Button>
+                        <Button
+                          as={Link}
+                          to={`/services/${toSlug(service.title)}`}
+                          variant="outline"
+                          size="md"
+                          rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                        >
+                          Service Details &amp; Case Studies
+                        </Button>
+                      </div>
                     </div>
 
-                    {/* Deliverables */}
-                    <div>
-                      <h3 className="font-mono text-xs text-green uppercase tracking-wider mb-3 font-semibold">
-                        What We Deliver:
-                      </h3>
-                      <ul className="space-y-2 text-xs text-muted font-sans">
-                        {(service.deliverables || []).map((d, idx) => {
-                          const deliverableText = typeof d === 'string' ? d : d.text;
-                          if (!deliverableText) return null;
-                          return (
+                    {/* Right Columns: Problems & Deliverables */}
+                    <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-6 bg-canvas-subtle p-6 rounded-xl border border-border">
+                      <div>
+                        <h4 className="font-mono text-xs text-amber-700 uppercase tracking-wider mb-3 font-semibold">
+                          Problems We Solve
+                        </h4>
+                        <ul className="space-y-2.5 text-xs sm:text-sm text-ink-muted font-sans">
+                          {(service.problemsSolved || []).map((p, idx) => (
                             <li key={idx} className="flex items-start gap-2">
-                              <CheckCircle2 size={13} className="text-green shrink-0 mt-0.5" />
-                              <span>{deliverableText}</span>
+                              <span className="text-amber-700 mt-0.5 font-bold" aria-hidden="true">›</span>
+                              <span>{p}</span>
                             </li>
-                          );
-                        })}
-                      </ul>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h4 className="font-mono text-xs text-emerald-800 uppercase tracking-wider mb-3 font-semibold">
+                          What We Deliver
+                        </h4>
+                        <ul className="space-y-2.5 text-xs sm:text-sm text-ink-muted font-sans">
+                          {(service.deliverables || []).map((d, idx) => {
+                            const deliverableText = typeof d === 'string' ? d : d.text;
+                            if (!deliverableText) return null;
+                            return (
+                              <li key={idx} className="flex items-start gap-2">
+                                <CheckCircle2
+                                  className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                                <span>{deliverableText}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
                     </div>
                   </div>
-                </div>
-                </SpotlightCard>
+                </Card>
               </Reveal>
             ))}
           </div>
         )}
       </section>
 
-      {/* Interactive Project Cost & Timeline Estimator */}
+      {/* Interactive Scope Estimator & Roadmap Builder */}
       <section id="estimator" className="mb-24 scroll-mt-28">
-        <Suspense fallback={<div className="h-96 rounded-2xl border border-border bg-surface/60" />}>
-          <ProjectEstimator settings={settings} promoDiscount={settings?.discountPercentage ?? 10} />
-        </Suspense>
+        <Tabs value={plannerTab} onChange={setPlannerTab} ariaLabel="Interactive project planners">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <p className="font-mono text-xs text-emerald-700 font-semibold uppercase tracking-wider mb-1">
+                // Interactive Planning Tools
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+                Scope &amp; Timeline Calculators
+              </h2>
+            </div>
+            <TabList ariaLabel="Choose planner tool">
+              <Tab value="estimator" icon={<Calculator className="w-3.5 h-3.5" />}>
+                Cost Estimator
+              </Tab>
+              <Tab value="roadmap" icon={<Map className="w-3.5 h-3.5" />}>
+                MVP Roadmap Builder
+              </Tab>
+            </TabList>
+          </div>
+
+          <TabPanel value="estimator">
+            <Suspense fallback={<div className="h-96 rounded-2xl border border-border bg-surface skeleton-shimmer" />}>
+              <ProjectEstimator settings={settings} promoDiscount={settings?.discountPercentage ?? 10} />
+            </Suspense>
+          </TabPanel>
+
+          <TabPanel value="roadmap">
+            <Suspense fallback={<div className="h-80 rounded-2xl border border-border bg-surface skeleton-shimmer" />}>
+              <RoadmapBuilder />
+            </Suspense>
+          </TabPanel>
+        </Tabs>
       </section>
 
       {/* Admin-Managed Payment Details & Milestone Billing */}
       {settings?.paymentDetails?.enabled !== false && settings?.paymentDetails && (
         <section id="payment-details" className="mb-24 scroll-mt-28">
           <div className="max-w-2xl mb-10">
-            <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-2">
-              // Transparent Billing & Payment Channels
+            <p className="font-mono text-xs text-teal-700 font-semibold uppercase tracking-wider mb-2">
+              // Transparent Billing &amp; Payment Channels
             </p>
-            <h2 className="font-display text-3xl font-bold text-text">
-              Milestone Payment Schedule & Details
+            <h2 className="font-display text-3xl font-bold text-ink tracking-tight">
+              Milestone Payment Schedule &amp; Details
             </h2>
-            <p className="text-xs sm:text-sm text-muted mt-1 font-sans">
-              {settings.paymentDetails.paymentNotes || 'All milestone payments include an official invoice. 100% source code & IP ownership transfers upon final settlement.'}
+            <p className="text-sm text-ink-muted mt-1.5 font-sans">
+              {settings.paymentDetails.paymentNotes ||
+                'All milestone payments include an official invoice. 100% source code & IP ownership transfers upon final settlement.'}
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Milestone Breakdown */}
-            <div className="lg:col-span-6 p-6 rounded-2xl border border-border bg-surface space-y-5">
-              <div className="flex items-center justify-between border-b border-border/60 pb-3">
-                <h3 className="font-display font-bold text-lg text-text flex items-center gap-2">
-                  <Wallet size={18} className="text-amber" />
+            <Card padding="lg" className="lg:col-span-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <h3 className="font-display font-bold text-lg text-ink flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-emerald-700" aria-hidden="true" />
                   <span>Milestone Payment Split</span>
                 </h3>
-                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber/10 border border-amber/30 text-amber">
+                <Badge variant="emerald" mono size="sm">
                   {settings.paymentDetails.currencyCode || 'INR'} ({settings.paymentDetails.currencySymbol || '₹'})
-                </span>
+                </Badge>
               </div>
 
               <div className="space-y-3">
                 {(settings.paymentDetails.milestoneBreakdown || []).map((ms, idx) => (
-                  <div key={idx} className="p-3.5 rounded-xl border border-border bg-surface2/50 flex items-center justify-between gap-4">
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-xl border border-border bg-canvas-subtle flex items-center justify-between gap-4"
+                  >
                     <div>
-                      <p className="font-display font-semibold text-sm text-text">{ms.label}</p>
-                      {ms.note && <p className="text-xs text-muted mt-0.5">{ms.note}</p>}
+                      <p className="font-display font-semibold text-sm text-ink">{ms.label}</p>
+                      {ms.note && <p className="text-xs text-ink-muted mt-0.5">{ms.note}</p>}
                     </div>
-                    <span className="font-mono text-base font-bold text-amber px-3 py-1 rounded-lg bg-amber/10 border border-amber/30 shrink-0">
+                    <Badge variant="mint" mono size="md" className="font-bold tabular-nums shrink-0">
                       {ms.percentage}%
-                    </span>
+                    </Badge>
                   </div>
                 ))}
               </div>
 
               {(settings.paymentDetails.acceptedMethods || []).length > 0 && (
                 <div className="pt-2">
-                  <p className="text-[11px] font-mono text-cyan uppercase tracking-wider mb-2">Accepted Methods</p>
+                  <p className="text-[11px] font-mono text-teal-700 font-semibold uppercase tracking-wider mb-2">
+                    Accepted Methods
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {settings.paymentDetails.acceptedMethods.map((method, i) => (
-                      <span key={i} className="px-2.5 py-1 rounded-lg bg-surface2 border border-border text-xs font-mono text-text">
+                      <span
+                        key={i}
+                        className="px-2.5 py-1 rounded-lg bg-canvas-subtle border border-border text-xs font-mono text-ink"
+                      >
                         {method}
                       </span>
                     ))}
@@ -406,102 +472,128 @@ export default function ServicesPage() {
                 </div>
               )}
 
-              {(settings.paymentDetails.gstEnabled || settings.paymentDetails.gstNumber || settings.paymentDetails.billingEmail) && (
-                <div className="pt-3 border-t border-border/60 text-xs font-mono text-muted space-y-1">
+              {(settings.paymentDetails.gstEnabled ||
+                settings.paymentDetails.gstNumber ||
+                settings.paymentDetails.billingEmail) && (
+                <div className="pt-3 border-t border-border text-xs font-mono text-ink-muted space-y-1">
                   {settings.paymentDetails.gstEnabled && (
                     <p>
-                      Tax / GST: <span className="text-text font-semibold">{settings.paymentDetails.gstPercentage}% GST applicable</span>
+                      Tax / GST:{' '}
+                      <span className="text-ink font-semibold">
+                        {settings.paymentDetails.gstPercentage}% GST applicable
+                      </span>
                       {settings.paymentDetails.gstNumber ? ` • GSTIN: ${settings.paymentDetails.gstNumber}` : ''}
                     </p>
                   )}
                   {!settings.paymentDetails.gstEnabled && settings.paymentDetails.gstNumber && (
-                    <p>GSTIN: <span className="text-text">{settings.paymentDetails.gstNumber}</span></p>
+                    <p>
+                      GSTIN: <span className="text-ink">{settings.paymentDetails.gstNumber}</span>
+                    </p>
                   )}
                   {settings.paymentDetails.billingEmail && (
                     <p>
                       Billing Desk:{' '}
-                      <a href={`mailto:${settings.paymentDetails.billingEmail}`} className="text-cyan hover:underline">
+                      <a
+                        href={`mailto:${settings.paymentDetails.billingEmail}`}
+                        className="text-emerald-700 hover:underline font-semibold"
+                      >
                         {settings.paymentDetails.billingEmail}
                       </a>
                     </p>
                   )}
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Direct Payment Channels (UPI / QR / Bank / Link) */}
-            <div className="lg:col-span-6 p-6 rounded-2xl border border-border bg-surface space-y-5">
-              <div className="flex items-center justify-between border-b border-border/60 pb-3">
-                <h3 className="font-display font-bold text-lg text-text flex items-center gap-2">
-                  <CreditCard size={18} className="text-cyan" />
+            <Card padding="lg" className="lg:col-span-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <h3 className="font-display font-bold text-lg text-ink flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-emerald-700" aria-hidden="true" />
                   <span>Direct Payment Channels</span>
                 </h3>
                 {settings.paymentDetails.showPaymentLink !== false && settings.paymentDetails.paymentLink && (
-                  <SafeExternalLink
+                  <Button
+                    as={SafeExternalLink}
                     href={settings.paymentDetails.paymentLink}
-                    className="px-3 py-1.5 rounded-lg bg-amber text-ink font-mono text-xs font-bold hover:bg-amber/90 flex items-center gap-1.5"
+                    variant="primary"
+                    size="xs"
+                    rightIcon={<ExternalLink className="w-3 h-3" />}
                   >
-                    <span>Pay Online</span>
-                    <ExternalLink size={12} />
-                  </SafeExternalLink>
+                    Pay Online
+                  </Button>
                 )}
               </div>
 
               {/* UPI & QR */}
               {settings.paymentDetails.showUpiDetails !== false &&
                 (settings.paymentDetails.upiId || settings.paymentDetails.qrCodeImage) && (
-                  <div className="p-4 rounded-xl border border-border bg-surface2/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-1.5 text-xs font-mono text-cyan font-semibold">
-                        <QrCode size={14} />
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="space-y-2 min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-mono text-emerald-800 font-semibold">
+                        <QrCode className="w-4 h-4" aria-hidden="true" />
                         <span>UPI Instant Transfer</span>
                       </div>
                       {settings.paymentDetails.upiMerchantName && (
-                        <p className="text-xs text-muted">Payee: <span className="text-text">{settings.paymentDetails.upiMerchantName}</span></p>
+                        <p className="text-xs text-ink-muted">
+                          Payee: <span className="text-ink font-medium">{settings.paymentDetails.upiMerchantName}</span>
+                        </p>
                       )}
                       {settings.paymentDetails.upiId && (
                         <div className="space-y-2">
                           <div className="flex items-center gap-2">
-                            <code className="px-2.5 py-1 rounded bg-ink border border-border text-amber font-mono text-xs break-all">
+                            <code className="px-2.5 py-1 rounded-md bg-surface border border-border text-emerald-800 font-mono text-xs break-all font-semibold">
                               {settings.paymentDetails.upiId}
                             </code>
                             <button
                               type="button"
                               onClick={() => handleCopy(settings.paymentDetails.upiId, 'upi')}
-                              className="p-1.5 rounded bg-surface border border-border text-muted hover:text-text"
+                              aria-label="Copy UPI ID"
+                              className="p-1.5 rounded-md bg-surface border border-border text-ink-muted hover:text-ink hover:border-emerald-300 transition-colors"
                               title="Copy UPI ID"
                             >
-                              {copiedKey === 'upi' ? <Check size={13} className="text-green" /> : <Copy size={13} />}
+                              {copiedKey === 'upi' ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
                             </button>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <input
                               type="number"
                               min="0"
+                              aria-label="Optional UPI payment amount"
                               placeholder={`Amount (${settings.paymentDetails.currencySymbol || '₹'}) optional`}
                               value={upiAmountInput}
                               onChange={(e) => setUpiAmountInput(e.target.value)}
-                              className="w-36 px-2.5 py-1 rounded bg-ink border border-border text-[11px] font-mono text-text"
+                              className="w-40 px-2.5 py-1.5 rounded-lg bg-surface border border-border text-xs font-mono text-ink placeholder:text-ink-subtle focus:border-emerald-600 outline-none"
                             />
-                            <a
+                            <Button
+                              as="a"
                               href={buildUpiUri({
                                 upiId: settings.paymentDetails.upiId,
-                                payeeName: settings.paymentDetails.upiMerchantName || settings.companyName || 'Syntax Studio',
+                                payeeName:
+                                  settings.paymentDetails.upiMerchantName ||
+                                  settings.companyName ||
+                                  'Syntax Studio',
                                 amount: Number(upiAmountInput) || 0,
                                 currencyCode: settings.paymentDetails.currencyCode || 'INR',
-                                note: 'Syntax Studio Milestone Payment'
+                                note: 'Syntax Studio Milestone Payment',
                               })}
-                              className="px-2.5 py-1 rounded bg-cyan/15 border border-cyan/40 text-cyan font-mono text-[11px] font-semibold hover:bg-cyan/25 flex items-center gap-1"
+                              variant="soft"
+                              size="xs"
+                              rightIcon={<ExternalLink className="w-3 h-3" />}
+                              className="font-mono"
                             >
-                              <span>Pay via UPI App</span>
-                              <ExternalLink size={11} />
-                            </a>
+                              Pay via UPI App
+                            </Button>
                           </div>
                         </div>
                       )}
                     </div>
                     {settings.paymentDetails.qrCodeImage && (
-                      <div className="w-24 h-24 rounded-xl border border-border bg-white p-1 shrink-0 overflow-hidden">
+                      <div className="w-24 h-24 rounded-xl border border-border bg-white dark:bg-white p-1.5 shrink-0 overflow-hidden shadow-card">
                         <img
                           src={settings.paymentDetails.qrCodeImage}
                           alt="Studio Payment QR"
@@ -518,67 +610,85 @@ export default function ServicesPage() {
 
               {/* Bank Transfer Details */}
               {settings.paymentDetails.showBankDetails !== false &&
-                (settings.paymentDetails.accountNumber || settings.paymentDetails.bankName || settings.paymentDetails.ifscCode) && (
-                  <div className="p-4 rounded-xl border border-border bg-surface2/50 space-y-2.5 font-mono text-xs">
-                    <div className="flex items-center gap-1.5 text-amber font-semibold">
-                      <Landmark size={14} />
+                (settings.paymentDetails.accountNumber ||
+                  settings.paymentDetails.bankName ||
+                  settings.paymentDetails.ifscCode) && (
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-2.5 font-mono text-xs">
+                    <div className="flex items-center gap-1.5 text-emerald-800 font-semibold">
+                      <Landmark className="w-4 h-4" aria-hidden="true" />
                       <span>Bank Transfer (NEFT / IMPS / RTGS / Wire)</span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
                       {settings.paymentDetails.accountHolderName && (
                         <div>
-                          <span className="text-muted block">Account Name</span>
-                          <span className="text-text font-semibold">{settings.paymentDetails.accountHolderName}</span>
+                          <span className="text-ink-muted block">Account Name</span>
+                          <span className="text-ink font-semibold">
+                            {settings.paymentDetails.accountHolderName}
+                          </span>
                         </div>
                       )}
                       {settings.paymentDetails.bankName && (
                         <div>
-                          <span className="text-muted block">Bank</span>
-                          <span className="text-text font-semibold">{settings.paymentDetails.bankName}</span>
+                          <span className="text-ink-muted block">Bank</span>
+                          <span className="text-ink font-semibold">{settings.paymentDetails.bankName}</span>
                         </div>
                       )}
                       {settings.paymentDetails.accountNumber && (
-                        <div className="flex items-center justify-between gap-2 bg-ink/60 px-2.5 py-1.5 rounded border border-border/60">
-                          <div>
-                            <span className="text-muted block text-[10px]">Account No.</span>
-                            <span className="text-text font-semibold">{settings.paymentDetails.accountNumber}</span>
+                        <div className="flex items-center justify-between gap-2 bg-surface px-3 py-2 rounded-lg border border-border">
+                          <div className="min-w-0">
+                            <span className="text-ink-muted block text-[10px]">Account No.</span>
+                            <span className="text-ink font-semibold truncate block">
+                              {settings.paymentDetails.accountNumber}
+                            </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleCopy(settings.paymentDetails.accountNumber, 'acc')}
-                            className="text-muted hover:text-text"
+                            aria-label="Copy Account Number"
+                            className="text-ink-muted hover:text-ink p-1"
                             title="Copy Account Number"
                           >
-                            {copiedKey === 'acc' ? <Check size={12} className="text-green" /> : <Copy size={12} />}
+                            {copiedKey === 'acc' ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
                           </button>
                         </div>
                       )}
                       {settings.paymentDetails.ifscCode && (
-                        <div className="flex items-center justify-between gap-2 bg-ink/60 px-2.5 py-1.5 rounded border border-border/60">
-                          <div>
-                            <span className="text-muted block text-[10px]">IFSC Code</span>
-                            <span className="text-cyan font-semibold">{settings.paymentDetails.ifscCode}</span>
+                        <div className="flex items-center justify-between gap-2 bg-surface px-3 py-2 rounded-lg border border-border">
+                          <div className="min-w-0">
+                            <span className="text-ink-muted block text-[10px]">IFSC Code</span>
+                            <span className="text-emerald-800 font-semibold truncate block">
+                              {settings.paymentDetails.ifscCode}
+                            </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleCopy(settings.paymentDetails.ifscCode, 'ifsc')}
-                            className="text-muted hover:text-text"
+                            aria-label="Copy IFSC Code"
+                            className="text-ink-muted hover:text-ink p-1"
                             title="Copy IFSC"
                           >
-                            {copiedKey === 'ifsc' ? <Check size={12} className="text-green" /> : <Copy size={12} />}
+                            {copiedKey === 'ifsc' ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
                           </button>
                         </div>
                       )}
                       {settings.paymentDetails.branchName && (
                         <div>
-                          <span className="text-muted block">Branch</span>
-                          <span className="text-text">{settings.paymentDetails.branchName}</span>
+                          <span className="text-ink-muted block">Branch</span>
+                          <span className="text-ink">{settings.paymentDetails.branchName}</span>
                         </div>
                       )}
                       {settings.paymentDetails.swiftCode && (
                         <div>
-                          <span className="text-muted block">SWIFT / BIC</span>
-                          <span className="text-text">{settings.paymentDetails.swiftCode}</span>
+                          <span className="text-ink-muted block">SWIFT / BIC</span>
+                          <span className="text-ink">{settings.paymentDetails.swiftCode}</span>
                         </div>
                       )}
                     </div>
@@ -586,29 +696,31 @@ export default function ServicesPage() {
                 )}
 
               {!(
-                (settings.paymentDetails.showUpiDetails !== false && (settings.paymentDetails.upiId || settings.paymentDetails.qrCodeImage)) ||
-                (settings.paymentDetails.showBankDetails !== false && (settings.paymentDetails.accountNumber || settings.paymentDetails.bankName)) ||
+                (settings.paymentDetails.showUpiDetails !== false &&
+                  (settings.paymentDetails.upiId || settings.paymentDetails.qrCodeImage)) ||
+                (settings.paymentDetails.showBankDetails !== false &&
+                  (settings.paymentDetails.accountNumber || settings.paymentDetails.bankName)) ||
                 (settings.paymentDetails.showPaymentLink !== false && settings.paymentDetails.paymentLink)
               ) && (
-                <div className="p-5 rounded-xl border border-dashed border-border text-xs font-mono text-muted">
+                <div className="p-5 rounded-xl border border-dashed border-border text-xs font-mono text-ink-muted">
                   Direct payment instructions and invoice links are issued upon project scope approval.
                 </div>
               )}
-            </div>
+            </Card>
           </div>
         </section>
       )}
 
       {/* Client Questions & Answers */}
       <section className="mb-20">
-        <div className="max-w-2xl mb-12">
-          <p className="font-mono text-xs text-amber uppercase tracking-wider mb-2">
-            // Client Questions & Answers
+        <div className="max-w-2xl mb-10">
+          <p className="font-mono text-xs text-emerald-700 font-semibold uppercase tracking-wider mb-2">
+            // Client Questions &amp; Answers
           </p>
-          <h2 className="font-display text-3xl font-bold text-text">
+          <h2 className="font-display text-3xl font-bold text-ink tracking-tight">
             Frequently Asked Questions
           </h2>
-          <p className="text-xs sm:text-sm text-muted mt-1 font-sans">
+          <p className="text-sm text-ink-muted mt-1.5 font-sans">
             Clear, honest answers about our engineering process, milestones, and guarantees.
           </p>
         </div>
@@ -619,29 +731,33 @@ export default function ServicesPage() {
       </section>
 
       {/* Final Call to Action */}
-      <div className="p-8 sm:p-14 rounded-2xl border border-border bg-surface text-center space-y-5 relative overflow-hidden shadow-2xl">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-amber/5 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-cyan/5 rounded-full blur-3xl pointer-events-none"></div>
-
-        <h2 className="font-display text-3xl sm:text-4xl font-bold text-text">
-          {settings?.ctaTitle || "Ready to ship high-performance software?"}
+      <Card
+        variant="elevated"
+        className="p-8 sm:p-14 text-center space-y-5 relative overflow-hidden bg-gradient-to-br from-surface via-surface to-emerald-50/70 dark:to-[#1A2230]/80"
+      >
+        <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
+          {settings?.ctaTitle || 'Ready to ship high-performance software?'}
         </h2>
-        <p className="text-sm text-muted max-w-lg mx-auto font-sans">
-          {settings?.ctaDescription || "Skip the agency bureaucracy. Speak directly with the engineers who will architect and build your product from day one."}
+        <p className="text-sm sm:text-base text-ink-muted max-w-lg mx-auto font-sans leading-relaxed">
+          {settings?.ctaDescription ||
+            'Skip the agency bureaucracy. Speak directly with the engineers who will architect and build your product from day one.'}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
           <MagneticButton>
-            <Link
+            <Button
+              as={Link}
               viewTransition
               to="/contact"
-              className="group inline-flex items-center gap-2 px-7 py-3.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-md btn-micro"
+              variant="primary"
+              size="lg"
+              rightIcon={<ArrowRight className="w-4 h-4 arrow-nudge-icon" />}
+              className="group"
             >
-              <span>Request a Technical Proposal</span>
-              <ArrowRight size={15} className="arrow-nudge-icon" />
-            </Link>
+              Request a Technical Proposal
+            </Button>
           </MagneticButton>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

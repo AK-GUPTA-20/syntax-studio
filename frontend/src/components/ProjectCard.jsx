@@ -15,7 +15,7 @@ export default function ProjectCard({ project }) {
     technologies = [],
     liveUrl,
     coverImage,
-    accentColor = '#5FC8C8',
+    accentColor = '#059669',
   } = project;
 
   const hasLiveDeploy = Boolean(
@@ -45,14 +45,25 @@ export default function ProjectCard({ project }) {
   };
 
   return (
-    <article className="group rounded-xl bento-card overflow-hidden hover-lift flex flex-col justify-between transition-all duration-300 h-full">
+    <article className="group relative rounded-2xl bg-surface border border-border shadow-card hover:shadow-card-hover hover:border-emerald-300 dark:hover:border-[#5FC8C8]/45 overflow-hidden hover-lift flex flex-col justify-between transition-all duration-300 h-full">
+      {/* Subtle project accent strip */}
+      <div
+        aria-hidden="true"
+        className="h-[3px] w-full shrink-0"
+        style={{ background: `linear-gradient(90deg, ${accentColor || '#059669'}, transparent 85%)` }}
+      />
+
       {/* Top Header Bar */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-surface2/60 text-xs font-mono">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-canvas-subtle/80 text-xs font-mono">
         <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accentColor }} />
-          <span className="text-muted">{category}</span>
-          <span className="text-border">/</span>
-          <span className="text-muted">{year}</span>
+          <span
+            className="w-2.5 h-2.5 rounded-full shrink-0 ring-2 ring-white dark:ring-[#121821]"
+            style={{ backgroundColor: accentColor || '#059669' }}
+            aria-hidden="true"
+          />
+          <span className="text-ink font-medium">{category}</span>
+          <span className="text-border-strong">/</span>
+          <span className="text-ink-muted">{year}</span>
         </div>
 
         {/* Deploy Status Indicator (No GitHub URL) */}
@@ -60,22 +71,22 @@ export default function ProjectCard({ project }) {
           {hasLiveDeploy ? (
             <SafeExternalLink
               href={liveUrl}
-              className="text-muted hover:text-amber transition-colors flex items-center gap-1 font-semibold text-xs"
+              className="text-emerald-700 hover:text-emerald-900 dark:text-[#E8A33D] dark:hover:text-[#FFD182] transition-colors flex items-center gap-1 font-semibold text-xs"
               title="Open Live Website"
               onClick={(e) => e.stopPropagation()}
             >
-              <Globe size={13} className="text-amber" />
+              <Globe size={13} className="text-emerald-600 dark:text-[#E8A33D]" />
               <span>live ↗</span>
             </SafeExternalLink>
           ) : (
             <Link
               viewTransition
               to={unavailableUrl}
-              className="text-muted/70 hover:text-amber transition-colors flex items-center gap-1 text-[11px]"
+              className="text-ink-muted hover:text-amber-700 dark:hover:text-[#E8A33D] transition-colors flex items-center gap-1 text-[11px]"
               title="Deployment not publicly available (404)"
               onClick={(e) => e.stopPropagation()}
             >
-              <AlertTriangle size={12} className="text-amber/90" />
+              <AlertTriangle size={12} className="text-amber-600 dark:text-[#E8A33D]" />
               <span>deploy: 404</span>
             </Link>
           )}
@@ -87,7 +98,7 @@ export default function ProjectCard({ project }) {
         type="button"
         onClick={handleImageClick}
         aria-label={hasLiveDeploy ? `Launch ${title} live website` : `View ${title} deployment details`}
-        className="relative h-48 w-full overflow-hidden bg-surface2 cursor-pointer group/img border-b border-border/60 text-left block"
+        className="relative h-48 w-full overflow-hidden bg-canvas-subtle cursor-pointer group/img border-b border-border text-left block"
         title={hasLiveDeploy ? `Click to launch ${title} live website` : `${title} — Deployment Unavailable (Click for details)`}
       >
         <img
@@ -105,34 +116,34 @@ export default function ProjectCard({ project }) {
           className="w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover/img:scale-105"
         />
 
-        {/* Overlay with Launch or 404 Badge */}
-        <div className="absolute inset-0 bg-ink/50 opacity-0 group-hover/img:opacity-100 group-focus-visible/img:opacity-100 transition-opacity flex items-center justify-center p-4">
-          <div className="px-4 py-2 rounded-lg bg-ink/90 border border-amber/60 text-amber font-mono text-xs font-semibold flex items-center gap-2 shadow-2xl backdrop-blur-sm">
+        {/* Hover Reveal Overlay */}
+        <div className="absolute inset-0 bg-slate-950/35 dark:bg-[#0B0F14]/55 opacity-0 group-hover/img:opacity-100 group-focus-visible/img:opacity-100 transition-opacity flex items-center justify-center p-4">
+          <div className="px-4 py-2 rounded-xl bg-surface/95 dark:bg-[#121821]/95 border border-border dark:border-[#E8A33D]/60 text-ink dark:text-[#E8A33D] font-mono text-xs font-semibold flex items-center gap-2 shadow-elevated backdrop-blur-sm">
             {hasLiveDeploy ? (
               <>
-                <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+                <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" className="text-emerald-700 dark:text-[#E8A33D]" />
                 <span>Launch Live Website ↗</span>
               </>
             ) : (
               <>
-                <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" className="text-red" />
-                <span className="text-red">Deployment Not Available (404) ↗</span>
+                <AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" className="text-red-600 dark:text-[#EF6E6E]" />
+                <span className="text-red-700 dark:text-[#EF6E6E]">Deployment Not Available (404) ↗</span>
               </>
             )}
           </div>
         </div>
 
         {/* Direct Status Badge */}
-        <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-md bg-ink/80 border border-border text-[10px] font-mono text-cyan flex items-center gap-1.5 backdrop-blur-sm shadow-md">
+        <div className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-surface/90 dark:bg-[#0B0F14]/85 border border-border text-[10px] font-mono text-ink flex items-center gap-1.5 backdrop-blur-sm shadow-sm">
           {hasLiveDeploy ? (
             <>
-              <span className="w-1.5 h-1.5 rounded-full bg-green motion-safe:animate-pulse" />
-              <span>click to open site</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-[#6FCF97] motion-safe:animate-pulse" />
+              <span className="text-emerald-800 dark:text-[#5FC8C8] font-medium">click to open site</span>
             </>
           ) : (
             <>
-              <span className="w-1.5 h-1.5 rounded-full bg-amber/80" />
-              <span className="text-muted">private staging</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-[#E8A33D]" />
+              <span className="text-ink-muted">private staging</span>
             </>
           )}
         </div>
@@ -141,26 +152,26 @@ export default function ProjectCard({ project }) {
       {/* Main Body */}
       <div className="p-6 flex-1 flex flex-col justify-between">
         <div>
-          <h3 className="font-display text-xl font-bold text-text group-hover:text-amber transition-colors mb-2.5">
+          <h3 className="font-display text-xl font-bold text-ink group-hover:text-emerald-700 dark:group-hover:text-[#E8A33D] transition-colors mb-2.5 tracking-tight">
             <Link viewTransition to={`/projects/${slug}`} onClick={handleCaseStudyTransition}>
               {title}
             </Link>
           </h3>
-          <p className="text-sm text-muted leading-relaxed line-clamp-3 mb-4">{shortDescription}</p>
+          <p className="text-sm text-ink-muted leading-relaxed line-clamp-3 mb-4">{shortDescription}</p>
 
           {project.customerRating && (
-            <div className="mb-4 p-2 rounded-lg bg-surface2/60 border border-border/50 flex items-center justify-between text-xs font-mono">
-              <div className="flex items-center gap-1 text-amber">
+            <div className="mb-4 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 dark:bg-[#E8A33D]/10 dark:border-[#E8A33D]/30 flex items-center justify-between text-xs font-mono">
+              <div className="flex items-center gap-1 text-amber-600 dark:text-[#E8A33D]">
                 {[...Array(Math.min(5, Math.max(1, Math.floor(project.customerRating))))].map((_, i) => (
-                  <Star key={i} size={11} fill="#E8A33D" stroke="#E8A33D" />
+                  <Star key={i} size={11} className="fill-amber-600 text-amber-600 dark:fill-[#E8A33D] dark:text-[#E8A33D]" aria-hidden="true" />
                 ))}
-                <span className="text-[10px] text-text font-semibold ml-1 truncate max-w-[130px]">
+                <span className="text-[11px] text-ink font-semibold ml-1 truncate max-w-[130px]">
                   {project.customerName || 'Verified Client'}
                 </span>
               </div>
-              <span className="text-[10px] text-green font-semibold inline-flex items-center gap-1">
+              <span className="text-[11px] text-emerald-800 dark:text-[#6FCF97] font-semibold inline-flex items-center gap-1">
                 <span>{project.customerRating}</span>
-                <Star size={10} strokeWidth={1.75} className="text-amber fill-amber" aria-hidden="true" />
+                <Star size={10} strokeWidth={1.75} className="text-amber-600 fill-amber-600 dark:text-[#E8A33D] dark:fill-[#E8A33D]" aria-hidden="true" />
               </span>
             </div>
           )}
@@ -172,28 +183,28 @@ export default function ProjectCard({ project }) {
             {technologies.slice(0, 5).map((tech) => (
               <span
                 key={tech}
-                className="px-2 py-0.5 rounded text-[11px] font-mono bg-surface2 border border-border text-text/80"
+                className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-canvas-subtle border border-border text-ink-muted"
               >
                 {tech}
               </span>
             ))}
             {technologies.length > 5 && (
-              <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-surface2 border border-border text-muted">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-canvas-subtle border border-border text-ink-subtle">
                 +{technologies.length - 5}
               </span>
             )}
           </div>
 
-          {/* Card Footer: Case Study Link (No Author) */}
-          <div className="pt-4 border-t border-border/60 flex items-center justify-between text-xs font-mono">
-            <span className="text-[11px] text-muted">
+          {/* Card Footer: Case Study Link */}
+          <div className="pt-4 border-t border-border flex items-center justify-between text-xs font-mono">
+            <span className="text-[11px] text-ink-muted">
               {hasLiveDeploy ? 'Production Verified' : 'VPC / Internal Staging'}
             </span>
             <Link
               viewTransition
               to={`/projects/${slug}`}
               onClick={handleCaseStudyTransition}
-              className="flex items-center gap-1 text-cyan hover:text-amber transition-colors font-semibold ml-auto"
+              className="flex items-center gap-1 text-emerald-700 hover:text-emerald-900 dark:text-[#5FC8C8] dark:hover:text-[#E8A33D] transition-colors font-semibold ml-auto"
             >
               <span>case_study()</span>
               <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />

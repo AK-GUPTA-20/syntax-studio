@@ -1,30 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
-  ArrowLeft,
   ArrowUpRight,
   Github,
   Linkedin,
-  Mail,
   Phone,
   FileText,
-  Award,
   BookOpen,
-  Code2,
-  Terminal,
-  ExternalLink,
   Check,
   Copy,
-  ChevronRight,
   MapPin,
   Sparkles,
-  Clock
+  Clock,
+  User,
 } from 'lucide-react';
 import { getTeamMemberBySlug, getProjects } from '../api/client';
 import { SafeExternalLink } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { optimizeImageUrl } from '../utils/seoHelpers';
-import { Reveal, AnimatedMetric, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { Reveal, AnimatedMetric, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { Badge, Breadcrumbs, Button, Card, EmptyState, SkeletonCard } from '../components/ui';
 
 export default function MemberPortfolioPage() {
   const { slug } = useParams();
@@ -33,14 +28,17 @@ export default function MemberPortfolioPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Typewriter effect state for roles
   const [typewriterIndex, setTypewriterIndex] = useState(0);
   const [currentText, setCurrentText] = useState('');
-  const [typingState, setTypingState] = useState('typing'); // typing, pausing, deleting
-
-  // Category filter for projects
-  const [projectFilter, setProjectFilter] = useState('all');
+  const [typingState, setTypingState] = useState('typing');
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     async function loadMember() {
@@ -49,13 +47,14 @@ export default function MemberPortfolioPage() {
       try {
         const [memberData, allProjects] = await Promise.all([
           getTeamMemberBySlug(slug),
-          getProjects()
+          getProjects(),
         ]);
         setMember(memberData);
 
-        // Filter projects authored by this member
         const authored = (allProjects || []).filter(
-          (p) => p.authorSlug === slug || (memberData?.name && p.author?.includes(memberData.name.split(' ')[0]))
+          (p) =>
+            p.authorSlug === slug ||
+            (memberData?.name && p.author?.includes(memberData.name.split(' ')[0]))
         );
         setMemberProjects(authored);
       } catch (err) {
@@ -72,10 +71,17 @@ export default function MemberPortfolioPage() {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }, [slug]);
 
-  // Typewriter ticker
   useEffect(() => {
     if (!member?.rolesTypewriter || member.rolesTypewriter.length === 0) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     const fullText = member.rolesTypewriter[typewriterIndex % member.rolesTypewriter.length];
+
+    if (prefersReducedMotion) {
+      setCurrentText(fullText);
+      return undefined;
+    }
 
     let timer;
     if (typingState === 'typing') {
@@ -103,42 +109,43 @@ export default function MemberPortfolioPage() {
 
   const copyEmail = () => {
     if (!member?.contact?.email) return;
-    navigator.clipboard.writeText(member.contact.email);
+    navigator.clipboard?.writeText?.(member.contact.email);
     setCopiedEmail(true);
-    setTimeout(() => setCopiedEmail(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedEmail(false), 2000);
   };
 
   if (loading) {
     return (
-      <div className="pt-[116px] sm:pt-32 pb-28 max-w-4xl mx-auto px-5 sm:px-8 flex items-center justify-center gap-2 font-mono text-sm text-muted">
-        <Clock size={15} strokeWidth={1.75} aria-hidden="true" className="text-amber motion-safe:animate-spin" />
-        <span>loading_portfolio({slug})...</span>
+      <div className="pt-[116px] sm:pt-32 pb-28 max-w-4xl mx-auto px-5 sm:px-8 space-y-6">
+        <div className="flex items-center justify-center gap-2 font-mono text-sm text-ink-muted">
+          <Clock className="w-4 h-4 text-emerald-700 motion-safe:animate-spin" aria-hidden="true" />
+          <span>loading_portfolio({slug})...</span>
+        </div>
+        <SkeletonCard />
       </div>
     );
   }
 
   if (error || !member) {
     return (
-      <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-5 sm:px-8 text-center space-y-4">
+      <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-5 sm:px-8">
         <SEO
           title="Founder Profile Not Found"
           description="The requested team profile could not be found on Syntax Studio."
           path={`/team/${slug}`}
           noindex
         />
-        <p className="font-mono text-xs text-red">// 404</p>
-        <h1 className="font-display text-2xl font-bold text-text">Founder profile not found</h1>
-        <Link
-          to="/team"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface border border-border text-xs font-mono text-amber hover:bg-surface2"
-        >
-          <ArrowLeft size={14} /> Back to Team
-        </Link>
+        <EmptyState
+          icon={User}
+          title="Founder profile not found"
+          description={error || 'The requested team member profile could not be loaded.'}
+          action={{ label: 'Back to Team', to: '/team' }}
+        />
       </div>
     );
   }
 
-  const isAkshat = slug.includes('akshat');
   const personSchema = {
     '@context': 'https://schema.org',
     '@type': 'Person',
@@ -165,30 +172,33 @@ export default function MemberPortfolioPage() {
         type="profile"
         structuredData={personSchema}
       />
+
       {/* Top Breadcrumb & Studio Tag */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-muted mb-8 pb-4 border-b border-border">
-        <div className="flex items-center gap-2">
-          <Link to="/team" className="hover:text-text flex items-center gap-1">
-            <ArrowLeft size={13} />
-            <span>~/team</span>
-          </Link>
-          <span className="text-border">/</span>
-          <span className="text-amber font-semibold truncate max-w-[180px] sm:max-w-none">{member.name.toLowerCase().replace(' ', '.')}</span>
-        </div>
-        <span className="text-cyan px-2.5 py-0.5 rounded bg-cyan/10 border border-cyan/30 text-[11px] shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-8 pb-4 border-b border-border">
+        <Breadcrumbs
+          items={[
+            { label: 'Home', to: '/' },
+            { label: 'Team', to: '/team' },
+            { label: member.name },
+          ]}
+        />
+        <Badge variant="emerald" mono size="sm">
           Syntax Studio Partner
-        </span>
+        </Badge>
       </div>
 
       {/* Hero Section */}
       <section className="mb-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          {/* Avatar & Pulse */}
           <div className="lg:col-span-4 flex flex-col items-center sm:items-start">
             <div className="relative">
-              <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-2 border-border bg-surface2 profile-pulse shadow-2xl">
+              <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-2 border-emerald-200 bg-canvas-subtle profile-pulse shadow-elevated">
                 <img
-                  src={optimizeImageUrl(member.profileImage || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80", { width: 320, height: 320, quality: 80 })}
+                  src={optimizeImageUrl(
+                    member.profileImage ||
+                      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80',
+                    { width: 320, height: 320, quality: 80 }
+                  )}
                   alt={member.name}
                   width={160}
                   height={160}
@@ -196,171 +206,179 @@ export default function MemberPortfolioPage() {
                   {...{ fetchpriority: 'high' }}
                   className="w-full h-full object-cover"
                   onError={(e) => {
-                    e.target.src = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80";
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src =
+                      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80';
                   }}
                 />
               </div>
-              <div className="absolute -bottom-2 -right-2 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase bg-amber text-ink shadow-md">
+              <Badge
+                variant="solid"
+                mono
+                size="sm"
+                className="absolute -bottom-2 -right-2 uppercase shadow-md"
+              >
                 Co-Founder
-              </div>
+              </Badge>
             </div>
 
-            {/* Location & Status */}
-            <div className="mt-5 space-y-1.5 text-xs font-mono text-muted text-center sm:text-left">
+            <div className="mt-5 space-y-1.5 text-xs font-mono text-ink-muted text-center sm:text-left">
               <div className="flex items-center gap-1.5 justify-center sm:justify-start">
-                <MapPin size={13} className="text-cyan" />
-                <span>{member.contact?.location || "Uttar Pradesh, India"}</span>
+                <MapPin className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                <span>{member.contact?.location || 'Uttar Pradesh, India'}</span>
               </div>
-              <div className="flex items-center gap-1.5 justify-center sm:justify-start text-green">
-                <span className="w-2 h-2 rounded-full bg-green animate-pulse"></span>
+              <div className="flex items-center gap-1.5 justify-center sm:justify-start text-emerald-700 font-semibold">
+                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
                 <span>Active on Studio Projects</span>
               </div>
             </div>
           </div>
 
-          {/* Bio & Typewriter Headline */}
           <div className="lg:col-span-8 space-y-4">
-            <h1 className="font-display text-4xl sm:text-6xl font-bold text-text">
+            <h1 className="font-display text-4xl sm:text-6xl font-bold text-ink tracking-tight">
               <KineticText text={member.name} />
             </h1>
 
-            {/* Typewriter role */}
-            <div className="min-h-[2.25rem] font-mono text-lg sm:text-2xl text-cyan flex flex-wrap items-center break-words">
+            <div className="min-h-[2.25rem] font-mono text-lg sm:text-2xl text-emerald-700 dark:text-[#5FC8C8] font-semibold flex flex-wrap items-center break-words">
               <span>{currentText}</span>
-              <span className="text-amber cursor-blink ml-0.5">_</span>
+              <span className="text-emerald-600 dark:text-[#E8A33D] cursor-blink ml-0.5" aria-hidden="true">_</span>
             </div>
 
-            <p className="text-sm sm:text-base text-muted leading-relaxed max-w-2xl font-sans">
+            <p className="text-sm sm:text-base text-ink-muted leading-relaxed max-w-2xl font-sans">
               {member.bio}
             </p>
 
-            {/* Quick Action Links */}
-            <div className="flex flex-wrap items-center gap-3 pt-3">
+            <div className="flex flex-wrap items-center gap-2.5 pt-3">
               {member.contact?.resumeUrl && member.contact.resumeUrl !== '#' && (
-                <SafeExternalLink
+                <Button
+                  as={SafeExternalLink}
                   href={member.contact.resumeUrl}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm"
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<FileText className="w-3.5 h-3.5" />}
                 >
-                  <FileText size={14} />
-                  <span>resume.pdf</span>
-                </SafeExternalLink>
+                  resume.pdf
+                </Button>
               )}
               {member.contact?.github && (
-                <SafeExternalLink
+                <Button
+                  as={SafeExternalLink}
                   href={member.contact.github}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-surface border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Github className="w-3.5 h-3.5" />}
                 >
-                  <Github size={14} />
-                  <span>GitHub Profile</span>
-                </SafeExternalLink>
+                  GitHub Profile
+                </Button>
               )}
               {member.contact?.linkedin && (
-                <SafeExternalLink
+                <Button
+                  as={SafeExternalLink}
                   href={member.contact.linkedin}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-surface border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Linkedin className="w-3.5 h-3.5" />}
                 >
-                  <Linkedin size={14} />
-                  <span>LinkedIn</span>
-                </SafeExternalLink>
+                  LinkedIn
+                </Button>
               )}
-              <Link
+              <Button
+                as={Link}
                 to={`/contact?founder=${encodeURIComponent(member.name)}`}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-surface2 border border-border text-amber hover:border-amber transition-all"
+                variant="soft"
+                size="sm"
+                rightIcon={<ArrowUpRight className="w-3.5 h-3.5" />}
               >
-                <span>Hire {member.name.split(' ')[0]}</span>
-                <ArrowUpRight size={14} />
-              </Link>
+                Hire {member.name.split(' ')[0]}
+              </Button>
             </div>
           </div>
         </div>
       </section>
 
       {/* Stats Counter Bar */}
-      <Reveal>
-        <section className="mb-16 p-4 sm:p-6 rounded-xl bento-card grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
-          {member.stats?.map((stat, i) => (
-            <div key={i} className="p-3">
-              <div className="font-display text-2xl sm:text-3xl font-bold text-amber">
-                <AnimatedMetric value={`${stat.value}${stat.suffix || ''}`} />
+      {member.stats?.length > 0 && (
+        <Reveal>
+          <Card
+            as="section"
+            padding="md"
+            className="mb-16 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center"
+          >
+            {member.stats.map((stat, i) => (
+              <div key={i} className="p-3">
+                <div className="font-display text-2xl sm:text-3xl font-bold text-emerald-700 tabular-nums">
+                  <AnimatedMetric value={`${stat.value}${stat.suffix || ''}`} />
+                </div>
+                <div className="text-xs font-mono text-ink-muted mt-1">{stat.label}</div>
               </div>
-              <div className="text-xs font-mono text-muted mt-1">
-                {stat.label}
-              </div>
-            </div>
-          ))}
-        </section>
-      </Reveal>
+            ))}
+          </Card>
+        </Reveal>
+      )}
 
       {/* Academic Background & Philosophy */}
       <section className="mb-16 grid grid-cols-1 md:grid-cols-2 gap-6">
         {member.education && (
-          <div className="p-6 sm:p-7 rounded-xl border border-border bg-surface space-y-3">
-            <div className="flex items-center gap-2 text-xs font-mono text-cyan uppercase tracking-wider">
-              <BookOpen size={15} />
-              <span>// Education & Credentials</span>
+          <Card padding="lg" className="space-y-3">
+            <div className="flex items-center gap-2 text-xs font-mono text-teal-700 font-semibold uppercase tracking-wider">
+              <BookOpen className="w-4 h-4" aria-hidden="true" />
+              <span>// Education &amp; Credentials</span>
             </div>
-            <h3 className="font-display text-lg font-bold text-text">
-              {member.education.degree}
-            </h3>
-            <p className="text-sm text-text font-medium">
-              {member.education.institution}
-            </p>
-            <div className="flex items-center gap-4 text-xs font-mono text-muted pt-1">
-              <span className="px-2 py-0.5 rounded bg-surface2 border border-border text-amber">
+            <h3 className="font-display text-lg font-bold text-ink">{member.education.degree}</h3>
+            <p className="text-sm text-ink font-medium">{member.education.institution}</p>
+            <div className="flex items-center gap-3 text-xs font-mono text-ink-muted pt-1">
+              <Badge variant="emerald" mono size="sm">
                 {member.education.score}
-              </span>
+              </Badge>
               <span>{member.education.duration}</span>
             </div>
-          </div>
+          </Card>
         )}
 
         {member.quote && (
-          <div className="p-6 sm:p-7 rounded-xl border border-border bg-surface flex flex-col justify-between">
+          <Card variant="mint" padding="lg" className="flex flex-col justify-between">
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-xs font-mono text-amber uppercase tracking-wider">
-                <Sparkles size={15} />
+              <div className="flex items-center gap-2 text-xs font-mono text-emerald-800 font-semibold uppercase tracking-wider">
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
                 <span>// Engineering Philosophy</span>
               </div>
-              <p className="text-sm sm:text-base text-text/90 italic leading-relaxed pt-1">
-                "{member.quote}"
+              <p className="text-sm sm:text-base text-ink italic leading-relaxed pt-1">
+                &ldquo;{member.quote}&rdquo;
               </p>
             </div>
-            <p className="text-xs font-mono text-muted pt-3">
-              — {member.name}
-            </p>
-          </div>
+            <p className="text-xs font-mono text-ink-muted pt-3">— {member.name}</p>
+          </Card>
         )}
       </section>
 
       {/* Skills Matrix */}
       <section className="mb-16">
         <div className="mb-8">
-          <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-1">// Skill Set</p>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
-            Technical Stack & Tooling
+          <p className="font-mono text-xs text-emerald-700 font-semibold uppercase tracking-wider mb-1">
+            // Skill Set
+          </p>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+            Technical Stack &amp; Tooling
           </h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {member.skills?.map((categoryGroup, idx) => (
-            <div
-              key={idx}
-              className="p-5 rounded-xl border border-border bg-surface hover-lift"
-            >
-              <h3 className="font-mono text-xs font-bold text-amber uppercase tracking-wider mb-3">
+            <Card key={idx} variant="interactive" padding="md">
+              <h3 className="font-mono text-xs font-bold text-emerald-800 uppercase tracking-wider mb-3">
                 // {categoryGroup.category}
               </h3>
               <div className="flex flex-wrap gap-1.5">
                 {categoryGroup.items.map((skill) => (
                   <span
                     key={skill}
-                    className="px-2.5 py-1 rounded text-xs font-mono bg-surface2 border border-border text-text hover:border-cyan/40 transition-colors"
+                    className="px-2.5 py-1 rounded-md text-xs font-mono bg-canvas-subtle border border-border text-ink"
                   >
                     {skill}
                   </span>
                 ))}
               </div>
-            </div>
+            </Card>
           ))}
         </div>
       </section>
@@ -369,40 +387,47 @@ export default function MemberPortfolioPage() {
       <section className="mb-16">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <p className="font-mono text-xs text-amber uppercase tracking-wider mb-1">// Built by {member.name.split(' ')[0]}</p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
-              Projects & Engineering Deliveries
+            <p className="font-mono text-xs text-emerald-700 font-semibold uppercase tracking-wider mb-1">
+              // Built by {member.name.split(' ')[0]}
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+              Projects &amp; Engineering Deliveries
             </h2>
           </div>
           <Link
             to="/projects"
-            className="text-xs font-mono text-cyan hover:underline flex items-center gap-1"
+            className="text-xs font-mono text-emerald-700 font-semibold hover:underline flex items-center gap-1"
           >
             <span>view_all_agency_projects()</span>
-            <ArrowUpRight size={13} />
+            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         </div>
 
         {memberProjects.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {memberProjects.map((project) => (
-              <div
+              <Card
                 key={project.id}
-                className="rounded-xl border border-border bg-surface p-6 flex flex-col justify-between hover-lift"
+                variant="interactive"
+                padding="lg"
+                className="flex flex-col justify-between"
               >
                 <div>
                   <div className="flex justify-between items-center mb-3">
-                    <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-cyan/10 border border-cyan/30 text-cyan">
+                    <Badge variant="emerald" mono size="sm">
                       {project.category}
-                    </span>
-                    <span className="text-xs font-mono text-muted">{project.year}</span>
+                    </Badge>
+                    <span className="text-xs font-mono text-ink-muted tabular-nums">{project.year}</span>
                   </div>
-                  <h3 className="font-display text-lg font-bold text-text mb-2">
-                    <Link to={`/projects/${project.slug}`} className="hover:text-amber transition-colors">
+                  <h3 className="font-display text-lg font-bold text-ink mb-2">
+                    <Link
+                      to={`/projects/${project.slug}`}
+                      className="hover:text-emerald-700 transition-colors"
+                    >
                       {project.title}
                     </Link>
                   </h3>
-                  <p className="text-xs text-muted leading-relaxed line-clamp-3 mb-4">
+                  <p className="text-xs sm:text-sm text-ink-muted leading-relaxed line-clamp-3 mb-4">
                     {project.shortDescription}
                   </p>
                 </div>
@@ -410,27 +435,41 @@ export default function MemberPortfolioPage() {
                 <div>
                   <div className="flex flex-wrap gap-1 mb-4">
                     {(project.technologies || []).slice(0, 4).map((tech) => (
-                      <span key={tech} className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface2 border border-border text-muted">
+                      <span
+                        key={tech}
+                        className="px-2 py-0.5 rounded text-[11px] font-mono bg-canvas-subtle border border-border text-ink-muted"
+                      >
                         {tech}
                       </span>
                     ))}
                   </div>
-                  <div className="flex items-center justify-between pt-3 border-t border-border/60 text-xs font-mono">
+                  <div className="flex items-center justify-between pt-3 border-t border-border text-xs font-mono">
                     {project.githubUrl && (
-                      <SafeExternalLink href={project.githubUrl} className="text-muted hover:text-text flex items-center gap-1">
-                        <Github size={13} /> Source
+                      <SafeExternalLink
+                        href={project.githubUrl}
+                        className="text-ink-muted hover:text-ink flex items-center gap-1"
+                      >
+                        <Github className="w-3.5 h-3.5" aria-hidden="true" /> Source
                       </SafeExternalLink>
                     )}
-                    <Link to={`/projects/${project.slug}`} className="text-amber hover:underline flex items-center gap-1 font-semibold ml-auto">
-                      Case Study <ArrowUpRight size={13} />
+                    <Link
+                      to={`/projects/${project.slug}`}
+                      className="text-emerald-700 hover:underline flex items-center gap-1 font-semibold ml-auto"
+                    >
+                      Case Study <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         ) : (
-          <p className="text-sm font-mono text-muted">No isolated projects found.</p>
+          <EmptyState
+            compact
+            title="No isolated projects found"
+            description="Explore the full studio portfolio to see joint engineering deliveries."
+            action={{ label: 'Browse All Projects', to: '/projects' }}
+          />
         )}
       </section>
 
@@ -438,77 +477,98 @@ export default function MemberPortfolioPage() {
       {member.journey && member.journey.length > 0 && (
         <section className="mb-16">
           <div className="mb-8">
-            <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-1">// Career & Milestones</p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
+            <p className="font-mono text-xs text-teal-700 font-semibold uppercase tracking-wider mb-1">
+              // Career &amp; Milestones
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
               Engineering Journey
             </h2>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             {member.journey.map((item, idx) => (
-              <div
+              <Card
                 key={idx}
-                className="p-5 rounded-xl border border-border bg-surface flex flex-col sm:flex-row items-start sm:items-center gap-4"
+                padding="md"
+                className="flex flex-col sm:flex-row items-start sm:items-center gap-4"
               >
-                <div className="px-3 py-1 rounded bg-amber/15 border border-amber/30 text-amber font-mono text-xs font-bold shrink-0">
+                <Badge variant="emerald" mono size="md" className="font-bold shrink-0">
                   {item.year}
-                </div>
+                </Badge>
                 <div>
-                  <h3 className="font-display font-semibold text-text text-base">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-muted mt-0.5">
+                  <h3 className="font-display font-semibold text-ink text-base">{item.title}</h3>
+                  <p className="text-xs sm:text-sm text-ink-muted mt-0.5 leading-relaxed">
                     {item.description}
                   </p>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         </section>
       )}
 
       {/* Direct Contact Card */}
-      <section className="p-5 sm:p-8 lg:p-10 rounded-2xl border border-border bg-surface text-center space-y-4">
-        <h3 className="font-display text-2xl font-bold text-text">
+      <Card
+        as="section"
+        variant="elevated"
+        className="p-6 sm:p-8 lg:p-10 text-center space-y-4 bg-gradient-to-br from-surface via-surface to-emerald-50/60 dark:to-[#1A2230]/80"
+      >
+        <h3 className="font-display text-2xl font-bold text-ink tracking-tight">
           Connect directly with {member.name}
         </h3>
-        <p className="text-xs sm:text-sm text-muted max-w-lg mx-auto">
+        <p className="text-sm text-ink-muted max-w-lg mx-auto leading-relaxed">
           Need direct consulting, technical advisory, or want to discuss full-stack contract work? Reach out directly.
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           {member.contact?.email && (
-            <button
+            <Button
+              type="button"
               onClick={copyEmail}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-mono bg-surface2 border border-border text-amber hover:border-amber transition-all max-w-full"
+              variant="outline"
+              size="md"
+              leftIcon={
+                copiedEmail ? (
+                  <Check className="w-4 h-4 text-emerald-700" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )
+              }
+              className="font-mono max-w-full"
             >
-              {copiedEmail ? <Check size={14} className="text-green shrink-0" /> : <Copy size={14} className="shrink-0" />}
-              <span className="break-all">{copiedEmail ? "Email copied!" : member.contact.email}</span>
-            </button>
+              <span className="break-all">
+                {copiedEmail ? 'Email copied!' : member.contact.email}
+              </span>
+            </Button>
           )}
 
           {member.contact?.phone && (
-            <a
+            <Button
+              as="a"
               href={`tel:${member.contact.phone.replace(/\s+/g, '')}`}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-mono bg-surface2 border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all"
+              variant="outline"
+              size="md"
+              leftIcon={<Phone className="w-4 h-4" />}
+              className="font-mono"
             >
-              <Phone size={14} />
-              <span>{member.contact.phone}</span>
-            </a>
+              {member.contact.phone}
+            </Button>
           )}
 
-          <MagneticButton strength={0.18}>
-            <Link
+          <MagneticButton strength={0.14}>
+            <Button
+              as={Link}
               viewTransition
               to={`/contact?founder=${encodeURIComponent(member.name)}`}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-md btn-micro"
+              variant="primary"
+              size="md"
+              rightIcon={<ArrowUpRight className="w-4 h-4" />}
             >
-              <span>Book Discovery Call</span>
-              <ArrowUpRight size={14} />
-            </Link>
+              Book Discovery Call
+            </Button>
           </MagneticButton>
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

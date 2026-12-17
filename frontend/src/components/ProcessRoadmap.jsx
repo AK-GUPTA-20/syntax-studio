@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { RoadmapSkeleton } from './SkeletonLoader';
 import { SNAPPY_SPRING, tabPanelVariants } from '../motion/variants';
+import { Badge } from './ui';
 
 const ICON_MAP = {
   Compass,
@@ -48,27 +49,29 @@ export default function ProcessRoadmap({ steps = [], loading = false }) {
   const progressPercent = steps.length > 1 ? (safeIndex / (steps.length - 1)) * 100 : 100;
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-6 sm:p-10 shadow-2xl relative overflow-hidden">
-      {/* Subtle top aurora accent */}
+    <div className="rounded-3xl border border-border bg-surface p-6 sm:p-10 shadow-card relative overflow-hidden">
+      {/* Subtle top glow accent */}
       <div
         aria-hidden="true"
-        className="absolute -top-24 -right-24 w-72 h-72 bg-amber/8 rounded-full blur-3xl pointer-events-none"
+        className="absolute -top-24 -right-24 w-72 h-72 bg-emerald-100/60 dark:bg-[#E8A33D]/10 rounded-full blur-3xl pointer-events-none"
       />
 
       <div className="max-w-2xl mb-10 relative z-10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-amber/30 bg-amber/10 text-amber font-mono text-xs mb-3">
-          <Clock size={13} />
-          <span>The Engineering Blueprint</span>
+        <div className="mb-3">
+          <Badge variant="amber" size="md" mono icon={<Clock size={13} />}>
+            The Engineering Blueprint
+          </Badge>
         </div>
-        <h2 className="font-display text-3xl sm:text-4xl font-bold text-text mb-3">
-          How We Take Your Project From <span className="text-amber">Idea to Production</span>
+        <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink mb-3 tracking-tight">
+          How We Take Your Project From{' '}
+          <span className="text-emerald-700 dark:text-[#E8A33D]">Idea to Production</span>
         </h2>
-        <p className="text-sm text-muted font-sans">
+        <p className="text-sm text-ink-muted font-sans leading-relaxed">
           A disciplined, battle-tested {steps.length}-stage roadmap designed for transparency, speed, and zero wasted hours.
         </p>
       </div>
 
-      {/* Animated SVG Workflow Connection Line (Desktop) */}
+      {/* Animated SVG Workflow Connection Line (Desktop, theme-responsive via currentColor) */}
       <div className="hidden lg:block relative mb-3 px-8" aria-hidden="true">
         <svg viewBox="0 0 1000 18" className="w-full h-4 overflow-visible" preserveAspectRatio="none">
           <line
@@ -76,7 +79,8 @@ export default function ProcessRoadmap({ steps = [], loading = false }) {
             y1="9"
             x2="1000"
             y2="9"
-            stroke="#26303F"
+            stroke="currentColor"
+            className="text-border-strong"
             strokeWidth="2"
             strokeDasharray="6 6"
             data-gsap-draw="true"
@@ -86,7 +90,8 @@ export default function ProcessRoadmap({ steps = [], loading = false }) {
             y1="9"
             x2="1000"
             y2="9"
-            stroke="#E8A33D"
+            stroke="currentColor"
+            className="text-emerald-600 dark:text-[#E8A33D]"
             strokeWidth="2.5"
             strokeLinecap="round"
             initial={false}
@@ -97,7 +102,11 @@ export default function ProcessRoadmap({ steps = [], loading = false }) {
       </div>
 
       {/* Step Navigation Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-8 relative z-10" role="tablist" aria-label="Engineering process stages">
+      <div
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-8 relative z-10"
+        role="tablist"
+        aria-label="Engineering process stages"
+      >
         {steps.map((st, idx) => {
           const Icon = (typeof st.icon === 'string' ? ICON_MAP[st.icon] : st.icon) || Terminal;
           const isActive = safeIndex === idx;
@@ -112,35 +121,49 @@ export default function ProcessRoadmap({ steps = [], loading = false }) {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveStep(idx)}
-              className={`relative p-3.5 rounded-xl border text-left transition-colors btn-micro ${
+              className={`relative p-3.5 rounded-2xl border text-left transition-colors btn-micro ${
                 isActive
-                  ? 'border-amber/70 text-text'
+                  ? 'border-emerald-300 dark:border-[#E8A33D]/60 text-ink shadow-card'
                   : isCompleted
-                  ? 'bg-surface2/60 border-cyan/30 text-text hover:border-cyan/60'
-                  : 'bg-surface2/40 border-border text-muted hover:border-border/80 hover:text-text'
+                  ? 'bg-emerald-50/50 border-emerald-200 dark:bg-canvas-subtle dark:border-[#5FC8C8]/35 text-ink hover:border-emerald-300 dark:hover:border-[#5FC8C8]/60'
+                  : 'bg-canvas-subtle/70 border-border text-ink-muted hover:border-border-strong hover:text-ink'
               }`}
             >
               {isActive && (
                 <motion.span
                   layoutId="roadmap-active-pill"
                   transition={SNAPPY_SPRING}
-                  className="absolute inset-0 rounded-xl bg-amber/12 border border-amber/60 shadow-glow-amber/15 -z-0"
+                  className="absolute inset-0 rounded-2xl bg-emerald-50 border border-emerald-300 dark:bg-[#E8A33D]/15 dark:border-[#E8A33D]/60 -z-0"
                 />
               )}
               <div className="relative z-10">
                 <div className="flex items-center justify-between mb-2">
                   <span
                     className={`font-mono text-xs font-bold ${
-                      isActive ? 'text-amber' : isCompleted ? 'text-cyan' : 'text-muted'
+                      isActive
+                        ? 'text-emerald-800 dark:text-[#E8A33D]'
+                        : isCompleted
+                        ? 'text-teal-700 dark:text-[#5FC8C8]'
+                        : 'text-ink-muted'
                     }`}
                   >
                     {displayNum}
                   </span>
-                  <Icon size={14} className={isActive ? 'text-amber' : 'text-cyan'} />
+                  <Icon
+                    size={14}
+                    className={
+                      isActive
+                        ? 'text-emerald-700 dark:text-[#E8A33D]'
+                        : 'text-teal-700 dark:text-[#5FC8C8]'
+                    }
+                    aria-hidden="true"
+                  />
                 </div>
-                <p className="font-display text-xs font-semibold truncate text-text">{displayTitle}</p>
+                <p className="font-display text-xs font-semibold truncate text-ink">{displayTitle}</p>
                 {st.timeframe && (
-                  <span className="text-[10px] font-mono text-muted block truncate mt-0.5">{st.timeframe}</span>
+                  <span className="text-[10px] font-mono text-ink-muted block truncate mt-0.5">
+                    {st.timeframe}
+                  </span>
                 )}
               </div>
             </button>
@@ -149,7 +172,7 @@ export default function ProcessRoadmap({ steps = [], loading = false }) {
       </div>
 
       {/* Active Step Showcase */}
-      <div className="rounded-xl border border-border/80 bg-surface2/60 p-6 sm:p-8 relative z-10 min-h-[220px]">
+      <div className="rounded-2xl border border-border bg-canvas-subtle/70 p-6 sm:p-8 relative z-10 min-h-[220px]">
         <AnimatePresence mode="wait">
           <motion.div
             key={safeIndex}
@@ -162,25 +185,31 @@ export default function ProcessRoadmap({ steps = [], loading = false }) {
             {/* Left Summary */}
             <div className="lg:col-span-6 space-y-4">
               <div className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-xl bg-amber/10 border border-amber/30 text-amber flex items-center justify-center font-display font-bold text-base shrink-0">
+                <span className="w-10 h-10 rounded-xl bg-emerald-700 text-white dark:bg-[#E8A33D] dark:text-[#0B0F14] flex items-center justify-center font-display font-bold text-base shrink-0 shadow-emerald-sm dark:shadow-none">
                   {current.num || `0${safeIndex + 1}`}
                 </span>
                 <div>
                   {current.timeframe && (
-                    <span className="font-mono text-xs text-amber font-semibold block">{current.timeframe}</span>
+                    <span className="font-mono text-xs text-emerald-700 dark:text-[#E8A33D] font-semibold block">
+                      {current.timeframe}
+                    </span>
                   )}
-                  <h3 className="font-display text-xl sm:text-2xl font-bold text-text">{current.title}</h3>
+                  <h3 className="font-display text-xl sm:text-2xl font-bold text-ink tracking-tight">
+                    {current.title}
+                  </h3>
                 </div>
               </div>
 
               {current.tagline && (
-                <p className="text-sm text-text/90 font-sans leading-relaxed">{current.tagline}</p>
+                <p className="text-sm text-ink-muted font-sans leading-relaxed">{current.tagline}</p>
               )}
 
               {current.clientAction && (
-                <div className="p-4 rounded-lg bg-surface border border-border/80 text-xs font-mono">
-                  <span className="text-cyan block mb-1 font-semibold">// Client Touchpoint:</span>
-                  <p className="text-muted font-sans">{current.clientAction}</p>
+                <div className="p-4 rounded-xl bg-surface border border-border text-xs font-mono">
+                  <span className="text-emerald-800 dark:text-[#5FC8C8] block mb-1 font-semibold">
+                    // Client Touchpoint:
+                  </span>
+                  <p className="text-ink-muted font-sans leading-relaxed">{current.clientAction}</p>
                 </div>
               )}
             </div>
@@ -188,16 +217,20 @@ export default function ProcessRoadmap({ steps = [], loading = false }) {
             {/* Right Deliverables Checklist */}
             {current.deliverables && current.deliverables.length > 0 && (
               <div className="lg:col-span-6 space-y-3">
-                <p className="font-mono text-xs text-green uppercase tracking-wider font-semibold">
+                <p className="font-mono text-xs text-emerald-800 dark:text-[#6FCF97] uppercase tracking-wider font-semibold">
                   Stage Deliverables &amp; Outputs:
                 </p>
                 <div className="space-y-2.5">
                   {current.deliverables.map((item, idx) => (
                     <div
                       key={idx}
-                      className="flex items-start gap-2.5 p-3 rounded-lg bg-surface border border-border/60 text-xs font-mono text-text"
+                      className="flex items-start gap-2.5 p-3 rounded-xl bg-surface border border-border text-xs font-mono text-ink shadow-sm"
                     >
-                      <CheckCircle2 size={15} className="text-green shrink-0 mt-0.5" />
+                      <CheckCircle2
+                        size={15}
+                        className="text-emerald-600 dark:text-[#6FCF97] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
                       <span>{item}</span>
                     </div>
                   ))}

@@ -1,307 +1,364 @@
-import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
-import { SNAPPY_SPRING } from '../../motion/variants';
+import React, { useMemo, useState } from 'react';
 import {
-  ShieldCheck,
   ShieldAlert,
   Activity,
   RefreshCw,
-  Search,
-  Filter,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
-  Clock,
-  Terminal,
   Server,
   Lock,
-  ChevronDown,
-  ChevronUp
+  Eye,
+  Terminal,
+  Download,
 } from 'lucide-react';
+import { Badge, Button, Card, CardContent, DataTable, Modal } from '../ui';
 
-export default function AdminAuditLogs({ auditLogs = [], healthData, onRefresh, loading }) {
-  const [filterType, setFilterType] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [expandedLogId, setExpandedLogId] = useState(null);
+function getEventBadgeMeta(eventType, status) {
+  if (status === 'BLOCKED' || status === 'FAILURE') {
+    return { variant: 'red', icon: ShieldAlert };
+  }
+  if (eventType?.startsWith('AUTH_')) {
+    return { variant: 'teal', icon: Lock };
+  }
+  if (['RATE_LIMIT_HIT', 'CSRF_VIOLATION', 'SSRF_ATTEMPT_BLOCKED'].includes(eventType)) {
+    return { variant: 'amber', icon: AlertTriangle };
+  }
+  if (
+    [
+      'PROJECT_CREATED',
+      'PROJECT_UPDATED',
+      'PROJECT_DELETED',
+      'TEAM_MODIFIED',
+      'SERVICE_MODIFIED',
+      'SETTINGS_UPDATED',
+      'FILE_UPLOADED',
+    ].includes(eventType)
+  ) {
+    return { variant: 'emerald', icon: Server };
+  }
+  return { variant: 'emerald', icon: CheckCircle2 };
+}
 
-  const filteredLogs = useMemo(() => {
-    return auditLogs.filter((log) => {
-      // Event type filter
-      if (filterType === 'AUTH' && !log.eventType?.startsWith('AUTH_')) return false;
-      if (filterType === 'SECURITY' && !['SECURITY_VIOLATION', 'CSRF_VIOLATION', 'RATE_LIMIT_HIT', 'SSRF_ATTEMPT_BLOCKED', 'ACCESS_DENIED'].includes(log.eventType)) return false;
-      if (filterType === 'MUTATION' && !['PROJECT_CREATED', 'PROJECT_UPDATED', 'PROJECT_DELETED', 'TEAM_MODIFIED', 'SERVICE_MODIFIED', 'SETTINGS_UPDATED', 'FILE_UPLOADED'].includes(log.eventType)) return false;
-      if (filterType === 'INQUIRIES' && !['INQUIRY_RECEIVED', 'INQUIRY_DELETED', 'VERIFICATION_ATTEMPT'].includes(log.eventType)) return false;
+export default function AdminAuditLogs({
+  auditLogs = [],
+  healthData,
+  onRefresh,
+  loading = false,
+  onLoadMore,
+  hasMore = false,
+  loadingMore = false,
+}) {
+  const [selectedLog, setSelectedLog] = useState(null);
 
-      // Status filter
-      if (statusFilter !== 'ALL' && log.status !== statusFilter) return false;
+  const filters = useMemo(
+    () => [
+      {
+        key: 'category',
+        label: 'Category',
+        options: [
+          { label: 'Auth Events', value: 'AUTH' },
+          { label: 'Security Alerts', value: 'SECURITY' },
+          { label: 'Admin Mutations', value: 'MUTATION' },
+          { label: 'Inquiries & OTP', value: 'INQUIRIES' },
+        ],
+        match: (log, val) => {
+          if (val === 'AUTH') return Boolean(log.eventType?.startsWith('AUTH_'));
+          if (val === 'SECURITY') {
+            return [
+              'SECURITY_VIOLATION',
+              'CSRF_VIOLATION',
+              'RATE_LIMIT_HIT',
+              'SSRF_ATTEMPT_BLOCKED',
+              'ACCESS_DENIED',
+            ].includes(log.eventType);
+          }
+          if (val === 'MUTATION') {
+            return [
+              'PROJECT_CREATED',
+              'PROJECT_UPDATED',
+              'PROJECT_DELETED',
+              'TEAM_MODIFIED',
+              'SERVICE_MODIFIED',
+              'SETTINGS_UPDATED',
+              'FILE_UPLOADED',
+            ].includes(log.eventType);
+          }
+          if (val === 'INQUIRIES') {
+            return ['INQUIRY_RECEIVED', 'INQUIRY_DELETED', 'VERIFICATION_ATTEMPT'].includes(
+              log.eventType
+            );
+          }
+          return true;
+        },
+      },
+      {
+        key: 'status',
+        label: 'Severity',
+        options: [
+          { label: 'Success Only', value: 'SUCCESS' },
+          { label: 'Blocked Only', value: 'BLOCKED' },
+          { label: 'Failures Only', value: 'FAILURE' },
+        ],
+        match: (log, val) => log.status === val,
+      },
+    ],
+    []
+  );
 
-      // Search query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesActor = log.actor?.toLowerCase().includes(query);
-        const matchesIp = log.ip?.toLowerCase().includes(query);
-        const matchesType = log.eventType?.toLowerCase().includes(query);
-        const matchesDetails = JSON.stringify(log.details || {}).toLowerCase().includes(query);
-        return matchesActor || matchesIp || matchesType || matchesDetails;
-      }
+  const columns = useMemo(
+    () => [
+      {
+        key: 'eventType',
+        header: 'Event Type',
+        sortable: true,
+        render: (log) => {
+          const meta = getEventBadgeMeta(log.eventType, log.status);
+          const Icon = meta.icon;
+          return (
+            <Badge variant={meta.variant} size="sm" mono icon={<Icon className="w-3 h-3" />}>
+              {log.eventType || 'UNKNOWN'}
+            </Badge>
+          );
+        },
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        sortable: true,
+        render: (log) => {
+          const isAlert = log.status === 'BLOCKED' || log.status === 'FAILURE';
+          return (
+            <Badge variant={isAlert ? 'red' : 'emerald'} size="sm" dot mono>
+              {log.status || 'SUCCESS'}
+            </Badge>
+          );
+        },
+      },
+      {
+        key: 'actor',
+        header: 'Actor',
+        sortable: true,
+        render: (log) => (
+          <span className="font-mono text-xs text-ink truncate block max-w-[180px]">
+            {log.actor || 'anonymous'}
+          </span>
+        ),
+      },
+      {
+        key: 'ip',
+        header: 'IP Address',
+        sortable: true,
+        render: (log) => (
+          <span className="font-mono text-xs text-teal-700 dark:text-[#5FC8C8] truncate block max-w-[140px]">
+            {log.ip || '::1'}
+          </span>
+        ),
+      },
+      {
+        key: 'timestamp',
+        header: 'Timestamp',
+        sortable: true,
+        sortType: 'date',
+        render: (log) => (
+          <span className="font-mono text-xs text-ink-muted whitespace-nowrap">
+            {log.timestamp ? new Date(log.timestamp).toLocaleString() : 'N/A'}
+          </span>
+        ),
+      },
+      {
+        key: 'actions',
+        header: 'Details',
+        align: 'right',
+        searchable: false,
+        render: (log) => (
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-label={`Inspect audit event ${log.eventType || log.id}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedLog(log);
+            }}
+            leftIcon={<Eye className="w-3.5 h-3.5" />}
+          >
+            Inspect
+          </Button>
+        ),
+      },
+    ],
+    []
+  );
 
-      return true;
-    });
-  }, [auditLogs, filterType, statusFilter, searchQuery]);
-
-  const getEventBadge = (eventType, status) => {
-    if (status === 'BLOCKED' || status === 'FAILURE') {
-      return {
-        bg: 'bg-red/10 border-red/30 text-red',
-        icon: ShieldAlert
-      };
-    }
-    if (eventType?.startsWith('AUTH_')) {
-      return {
-        bg: 'bg-cyan/10 border-cyan/30 text-cyan',
-        icon: Lock
-      };
-    }
-    if (['RATE_LIMIT_HIT', 'CSRF_VIOLATION', 'SSRF_ATTEMPT_BLOCKED'].includes(eventType)) {
-      return {
-        bg: 'bg-amber/10 border-amber/30 text-amber',
-        icon: AlertTriangle
-      };
-    }
-    if (['PROJECT_CREATED', 'PROJECT_UPDATED', 'TEAM_MODIFIED', 'SETTINGS_UPDATED', 'FILE_UPLOADED'].includes(eventType)) {
-      return {
-        bg: 'bg-purple/10 border-purple/30 text-purple',
-        icon: Server
-      };
-    }
-    return {
-      bg: 'bg-green/10 border-green/30 text-green',
-      icon: CheckCircle2
-    };
-  };
+  const oldestCursor = auditLogs.length > 0 ? auditLogs[auditLogs.length - 1]?.timestamp : null;
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      {/* Top Header & Refresh */}
+    <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-2xl font-bold text-text">Security & Audit Center</h2>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-cyan/15 text-cyan border border-cyan/30">
-              Live Monitor
-            </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-display text-2xl font-bold text-ink tracking-tight">
+              Security &amp; Audit Center
+            </h2>
+            <Badge variant="emerald" size="sm" dot mono>
+              Live Trail ({auditLogs.length})
+            </Badge>
           </div>
-          <p className="text-xs font-mono text-muted mt-1">
-            Real-time immutable audit trail for logins, rate limits, access control, and system operations
+          <p className="text-sm text-ink-muted mt-1">
+            Immutable audit trail for authentication, MFA step-up, rate limits, and admin mutations.
           </p>
         </div>
 
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={onRefresh}
-          disabled={loading}
-          className="self-start sm:self-center inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface2 border border-border text-xs font-mono text-cyan hover:border-cyan disabled:opacity-50 transition-all active:scale-95"
+          loading={loading}
+          leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
         >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-          <span>refresh_logs()</span>
-        </button>
+          Sync Logs
+        </Button>
       </div>
 
-      {/* System Health Status Card */}
+      {/* System Health Summary */}
       {healthData && (
-        <div className="p-5 rounded-2xl border border-border/80 bg-surface/90 backdrop-blur-md shadow-lg grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-green/10 border border-green/30 flex items-center justify-center text-green shrink-0">
-              <Activity size={18} className="animate-pulse" />
+        <Card>
+          <CardContent className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 dark:bg-[#6FCF97]/15 dark:border-[#6FCF97]/30 dark:text-[#6FCF97] shrink-0">
+                <Activity className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <div className="text-xs font-mono text-ink-muted">Backend Service</div>
+                <div className="text-sm font-semibold text-ink capitalize">
+                  {healthData.status || 'Healthy'}
+                </div>
+              </div>
             </div>
+
+            <div className="border-t sm:border-t-0 sm:border-l border-border pt-3 sm:pt-0 sm:pl-4">
+              <div className="text-xs font-mono text-ink-muted">API Service</div>
+              <div className="text-sm font-mono font-semibold text-teal-700 dark:text-[#5FC8C8] truncate">
+                {healthData.service || 'Syntax Studio API'}
+              </div>
+            </div>
+
+            <div className="border-t lg:border-t-0 lg:border-l border-border pt-3 lg:pt-0 lg:pl-4">
+              <div className="text-xs font-mono text-ink-muted">Version</div>
+              <div className="text-sm font-mono font-semibold text-amber-700 dark:text-[#E8A33D]">
+                v{healthData.version || '1.0.0'}
+              </div>
+            </div>
+
+            <div className="border-t lg:border-t-0 lg:border-l border-border pt-3 lg:pt-0 lg:pl-4">
+              <div className="text-xs font-mono text-ink-muted">Server Time</div>
+              <div className="text-sm font-mono text-ink truncate">
+                {healthData.timestamp ? new Date(healthData.timestamp).toLocaleTimeString() : 'Online'}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Searchable, Filterable, Sortable DataTable */}
+      <DataTable
+        data={auditLogs}
+        columns={columns}
+        keyField={(row, idx) => row.id || `${row.timestamp}-${idx}`}
+        caption="Security audit log events"
+        searchable
+        searchPlaceholder="Search IP, actor, event type, or details..."
+        searchKeys={['eventType', 'status', 'actor', 'ip', 'userAgent']}
+        filters={filters}
+        defaultSort={{ key: 'timestamp', direction: 'descending' }}
+        pageSize={15}
+        pageSizeOptions={[15, 30, 50]}
+        loading={loading && auditLogs.length === 0}
+        onRowClick={(log) => setSelectedLog(log)}
+        emptyState={{
+          icon: Terminal,
+          title: 'No audit log events found',
+          description: 'No events match your current search query or severity filters.',
+        }}
+        toolbarRight={
+          hasMore && onLoadMore && oldestCursor ? (
+            <Button
+              variant="outline"
+              size="sm"
+              loading={loadingMore}
+              onClick={() => onLoadMore(oldestCursor)}
+              leftIcon={<Download className="w-3.5 h-3.5" />}
+            >
+              Load Older Events
+            </Button>
+          ) : null
+        }
+      />
+
+      {/* Event Details Modal */}
+      <Modal
+        open={Boolean(selectedLog)}
+        onClose={() => setSelectedLog(null)}
+        title={selectedLog?.eventType || 'Audit Event Details'}
+        description={
+          selectedLog?.timestamp
+            ? `Recorded ${new Date(selectedLog.timestamp).toLocaleString()}`
+            : 'Security audit record'
+        }
+        size="lg"
+        footer={
+          <Button variant="secondary" size="sm" onClick={() => setSelectedLog(null)}>
+            Close
+          </Button>
+        }
+      >
+        {selectedLog && (
+          <div className="space-y-4 text-xs font-mono">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-canvas-subtle border border-border">
+              <div>
+                <span className="text-ink-muted block mb-1">STATUS</span>
+                <Badge
+                  variant={
+                    selectedLog.status === 'BLOCKED' || selectedLog.status === 'FAILURE'
+                      ? 'red'
+                      : 'emerald'
+                  }
+                  dot
+                  mono
+                >
+                  {selectedLog.status || 'SUCCESS'}
+                </Badge>
+              </div>
+              <div>
+                <span className="text-ink-muted block mb-1">LOG ID</span>
+                <span className="text-ink break-all">{selectedLog.id || 'N/A'}</span>
+              </div>
+              <div>
+                <span className="text-ink-muted block mb-1">ACTOR</span>
+                <span className="text-ink break-all">{selectedLog.actor || 'anonymous'}</span>
+              </div>
+              <div>
+                <span className="text-ink-muted block mb-1">IP ADDRESS</span>
+                <span className="text-teal-700 dark:text-[#5FC8C8]">{selectedLog.ip || '::1'}</span>
+              </div>
+            </div>
+
             <div>
-              <div className="text-[11px] font-mono text-muted">Backend Service</div>
-              <div className="text-sm font-bold text-text capitalize">{healthData.status || 'Healthy'}</div>
+              <span className="text-ink-muted block mb-1">USER AGENT</span>
+              <div className="p-3 rounded-xl bg-canvas-subtle border border-border text-ink break-words">
+                {selectedLog.userAgent || 'Unknown'}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-ink-muted block mb-1">EVENT METADATA</span>
+              <pre className="p-4 rounded-xl bg-canvas-subtle border border-border text-ink overflow-x-auto leading-relaxed">
+                {JSON.stringify(selectedLog.details || {}, null, 2)}
+              </pre>
             </div>
           </div>
-
-          <div className="border-t sm:border-t-0 sm:border-l border-border/60 sm:pl-4">
-            <div className="text-[11px] font-mono text-muted">API Service</div>
-            <div className="text-xs font-mono text-cyan font-semibold truncate">{healthData.service || 'Syntax Studio API'}</div>
-          </div>
-
-          <div className="border-t sm:border-t-0 sm:border-l border-border/60 sm:pl-4">
-            <div className="text-[11px] font-mono text-muted">Version</div>
-            <div className="text-xs font-mono text-amber font-semibold">v{healthData.version || '1.0.0'}</div>
-          </div>
-
-          <div className="border-t sm:border-t-0 sm:border-l border-border/60 sm:pl-4">
-            <div className="text-[11px] font-mono text-muted">Server Time</div>
-            <div className="text-[11px] font-mono text-text truncate">
-              {healthData.timestamp ? new Date(healthData.timestamp).toLocaleTimeString() : 'Online'}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Filter and Search Bar */}
-      <div className="p-4 rounded-xl border border-border/80 bg-surface/80 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div className="relative flex-1">
-          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by IP, actor, event type, or details..."
-            className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface2 border border-border text-xs text-text placeholder-muted focus:outline-none focus:border-cyan"
-          />
-        </div>
-
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-          {['ALL', 'AUTH', 'SECURITY', 'MUTATION', 'INQUIRIES'].map((t) => {
-            const active = filterType === t;
-            return (
-              <button
-                key={t}
-                onClick={() => setFilterType(t)}
-                className={`relative px-2.5 py-1.5 rounded-lg border transition-colors ${
-                  active
-                    ? 'text-ink font-semibold border-amber'
-                    : 'bg-surface2 text-muted border-border hover:text-text'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="audit-filter-pill"
-                    transition={SNAPPY_SPRING}
-                    className="absolute inset-0 rounded-lg bg-amber"
-                  />
-                )}
-                <span className="relative z-10">{t}</span>
-              </button>
-            );
-          })}
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-surface2 border border-border text-xs font-mono text-text focus:outline-none"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="SUCCESS">Success Only</option>
-            <option value="BLOCKED">Blocked Only</option>
-            <option value="FAILURE">Failures Only</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Logs Table / Stream */}
-      {loading && auditLogs.length === 0 ? (
-        <div className="space-y-2 rounded-2xl border border-border bg-surface p-4">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <div key={n} className="h-11 rounded-lg bg-surface2 skeleton-shimmer" />
-          ))}
-        </div>
-      ) : filteredLogs.length === 0 ? (
-        <div className="text-center py-16 border border-border/70 rounded-2xl bg-surface/50 font-mono text-xs text-muted">
-          <Terminal size={32} className="mx-auto text-muted mb-2 opacity-60" />
-          <p>No audit log events match the current filter criteria.</p>
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-border/80 bg-surface/90 overflow-hidden shadow-xl">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-mono">
-              <thead className="bg-surface2/80 text-muted uppercase tracking-wider text-[10px] border-b border-border/80">
-                <tr>
-                  <th className="py-3 px-4">Event Type</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Actor</th>
-                  <th className="py-3 px-4">IP Address</th>
-                  <th className="py-3 px-4">Timestamp</th>
-                  <th className="py-3 px-4 text-right">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {filteredLogs.map((log) => {
-                  const badge = getEventBadge(log.eventType, log.status);
-                  const Icon = badge.icon;
-                  const isExpanded = expandedLogId === log.id;
-
-                  return (
-                    <React.Fragment key={log.id}>
-                      <tr
-                        className={`hover:bg-surface2/40 transition-colors cursor-pointer ${
-                          isExpanded ? 'bg-surface2/60' : ''
-                        }`}
-                        onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                      >
-                        <td className="py-3 px-4 font-semibold text-text">
-                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] ${badge.bg}`}>
-                            <Icon size={12} />
-                            <span>{log.eventType}</span>
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] uppercase font-bold ${
-                              log.status === 'BLOCKED' || log.status === 'FAILURE'
-                                ? 'bg-red/15 text-red border border-red/30'
-                                : 'bg-green/15 text-green border border-green/30'
-                            }`}
-                          >
-                            {log.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-muted truncate max-w-[150px]">
-                          {log.actor || 'anonymous'}
-                        </td>
-                        <td className="py-3 px-4 text-cyan truncate max-w-[120px]">
-                          {log.ip || '::1'}
-                        </td>
-                        <td className="py-3 px-4 text-muted whitespace-nowrap">
-                          {log.timestamp ? new Date(log.timestamp).toLocaleString() : 'N/A'}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setExpandedLogId(isExpanded ? null : log.id);
-                            }}
-                            className="p-1 rounded text-muted hover:text-text"
-                          >
-                            {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                          </button>
-                        </td>
-                      </tr>
-
-                      {/* Expandable Details Row */}
-                      {isExpanded && (
-                        <tr className="bg-ink/80 border-b border-border">
-                          <td colSpan={6} className="p-4">
-                            <div className="space-y-2 text-[11px]">
-                              <div className="text-muted">
-                                <span className="text-cyan font-semibold">User Agent:</span> {log.userAgent || 'Unknown'}
-                              </div>
-                              <div className="text-muted">
-                                <span className="text-amber font-semibold">Log ID:</span> {log.id}
-                              </div>
-                              {log.details && (
-                                <div className="mt-2">
-                                  <span className="text-green font-semibold">Metadata:</span>
-                                  <pre className="mt-1 p-3 rounded-lg bg-surface2/90 border border-border text-text overflow-x-auto">
-                                    {JSON.stringify(log.details, null, 2)}
-                                  </pre>
-                                </div>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

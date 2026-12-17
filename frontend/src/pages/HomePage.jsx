@@ -7,13 +7,12 @@ import {
   Calculator,
   Layers,
   ShieldCheck,
-  Terminal,
 } from 'lucide-react';
 import { getProjects, getTeam, getTestimonials, getSettings } from '../api/client';
 import ProjectCard from '../components/ProjectCard';
 import TeamCard from '../components/TeamCard';
 import TestimonialCard from '../components/TestimonialCard';
-import TerminalBox from '../components/TerminalBox';
+import HeroArchitectureCanvas from '../components/HeroArchitectureCanvas';
 import {
   ProjectSkeleton,
   TestimonialSkeleton,
@@ -30,13 +29,63 @@ import {
   KineticText,
 } from '../components/MotionPrimitives';
 import { useGsapScrollChoreography } from '../motion/useSmoothScrollAndGsap';
+import { Badge, Button } from '../components/ui';
 
 const AgencyComparison = lazy(() => import('../components/AgencyComparison'));
 const ProcessRoadmap = lazy(() => import('../components/ProcessRoadmap'));
 const FaqAccordion = lazy(() => import('../components/FaqAccordion'));
 const TechStackTicker = lazy(() => import('../components/TechStackTicker'));
 const UnlockableCaseStudy = lazy(() => import('../components/cro/UnlockableCaseStudy'));
-const HeroArchitectureCanvas = lazy(() => import('../components/HeroArchitectureCanvas'));
+
+const STAT_ACCENTS = [
+  {
+    spotlight: 'emerald',
+    bar: 'from-emerald-600 to-teal-500 dark:from-[#E8A33D] dark:to-[#FFD182]',
+    value: 'text-emerald-700 dark:text-[#E8A33D]',
+  },
+  {
+    spotlight: 'teal',
+    bar: 'from-teal-600 to-emerald-500 dark:from-[#5FC8C8] dark:to-[#6FCF97]',
+    value: 'text-teal-700 dark:text-[#5FC8C8]',
+  },
+  {
+    spotlight: 'amber',
+    bar: 'from-amber-600 to-emerald-500 dark:from-[#6FCF97] dark:to-[#5FC8C8]',
+    value: 'text-amber-700 dark:text-[#6FCF97]',
+  },
+  {
+    spotlight: 'emerald',
+    bar: 'from-violet-600 to-teal-500 dark:from-[#9B8EC4] dark:to-[#5FC8C8]',
+    value: 'text-purple dark:text-[#9B8EC4]',
+  },
+];
+
+const BENTO_ACCENTS = [
+  {
+    spotlight: 'emerald',
+    strip: 'from-emerald-600 via-emerald-500 to-teal-500 dark:from-[#E8A33D] dark:to-[#FFD182]',
+    badgeBg: 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-[#E8A33D]/15 dark:border-[#E8A33D]/35 dark:text-[#E8A33D]',
+    glow: 'bg-emerald-100/60 dark:bg-[#E8A33D]/10',
+  },
+  {
+    spotlight: 'teal',
+    strip: 'from-teal-600 via-teal-500 to-emerald-500 dark:from-[#5FC8C8] dark:to-[#6FCF97]',
+    badgeBg: 'bg-teal-50 border-teal-200 text-teal-800 dark:bg-[#5FC8C8]/15 dark:border-[#5FC8C8]/35 dark:text-[#5FC8C8]',
+    glow: 'bg-teal-100/60 dark:bg-[#5FC8C8]/10',
+  },
+  {
+    spotlight: 'amber',
+    strip: 'from-amber-600 via-amber-500 to-emerald-500 dark:from-[#6FCF97] dark:to-[#5FC8C8]',
+    badgeBg: 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-[#6FCF97]/15 dark:border-[#6FCF97]/35 dark:text-[#6FCF97]',
+    glow: 'bg-amber-100/60 dark:bg-[#6FCF97]/10',
+  },
+  {
+    spotlight: 'emerald',
+    strip: 'from-violet-600 via-purple-500 to-teal-500 dark:from-[#9B8EC4] dark:to-[#5FC8C8]',
+    badgeBg: 'bg-violet-50 border-violet-200 text-violet-800 dark:bg-[#9B8EC4]/15 dark:border-[#9B8EC4]/35 dark:text-[#9B8EC4]',
+    glow: 'bg-violet-100/60 dark:bg-[#9B8EC4]/10',
+  },
+];
 
 /**
  * Computes balanced asymmetric Bento Grid column spans on 6-col desktop grids
@@ -47,13 +96,11 @@ function getBentoColSpan(idx, total) {
   if (total === 2) return 'lg:col-span-3';
   if (total === 3) return idx === 0 ? 'lg:col-span-6' : 'lg:col-span-3';
   if (total === 4) {
-    // 4-2 / 2-4 editorial asymmetry
     return idx === 0 || idx === 3 ? 'lg:col-span-4' : 'lg:col-span-2';
   }
   if (total === 5) {
     return idx < 2 ? 'lg:col-span-3' : 'lg:col-span-2';
   }
-  // 6+ items: first 2 wide hero capabilities (3 cols each), next 3 standard (2 cols each), then 3/2 alternating
   if (idx < 2) return 'lg:col-span-3';
   const rem = total - 2;
   if (rem % 3 === 0) return 'lg:col-span-2';
@@ -67,21 +114,7 @@ export default function HomePage() {
   const [testimonials, setTestimonials] = useState([]);
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [mount3D, setMount3D] = useState(false);
   const pageRef = useRef(null);
-
-  // Defer 3D chunk fetch until browser is idle on desktop so LCP is uncontested
-  useEffect(() => {
-    if (typeof window === 'undefined' || window.innerWidth < 768) return undefined;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return undefined;
-
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(() => setMount3D(true), { timeout: 1200 });
-      return () => window.cancelIdleCallback?.(id);
-    }
-    const timer = setTimeout(() => setMount3D(true), 450);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     async function loadHomeData() {
@@ -175,7 +208,7 @@ export default function HomePage() {
     settings?.tagline || 'We build websites & APIs that move businesses forward.';
 
   return (
-    <div ref={pageRef} className="relative">
+    <div ref={pageRef} className="relative bg-canvas text-ink">
       <SEO
         title="Syntax Studio — Custom Web Development, MERN Stack & Scalable APIs"
         description="Custom website development, MERN stack web apps, e-commerce platforms & scalable Node.js APIs built by founders Akshat Gupta & Vasu Singhal. Get a free quote."
@@ -185,216 +218,267 @@ export default function HomePage() {
         structuredData={homeSchema}
       />
 
-      {/* 1. HERO SECTION WITH ARCHITECTURAL GRID, AURORA GLOW & 3D DEPTH */}
-      <section className="relative pt-[116px] pb-16 sm:pt-28 md:pt-32 md:pb-24 overflow-hidden">
+      {/* 1. HERO SECTION: DUAL-THEME EDITORIAL + INTERACTIVE SVG ARCHITECTURE */}
+      <section className="relative pt-[118px] pb-16 sm:pt-32 md:pt-36 md:pb-24 overflow-hidden">
         <div
           aria-hidden="true"
-          className="tech-grid absolute inset-x-0 top-0 h-[580px] opacity-35 pointer-events-none"
+          className="tech-grid absolute inset-x-0 top-0 h-[620px] opacity-65 pointer-events-none"
           style={{
-            maskImage: 'radial-gradient(ellipse 80% 70% at 50% 20%, black, transparent)',
-            WebkitMaskImage: 'radial-gradient(ellipse 80% 70% at 50% 20%, black, transparent)',
+            maskImage: 'radial-gradient(ellipse 85% 75% at 50% 20%, black, transparent)',
+            WebkitMaskImage: 'radial-gradient(ellipse 85% 75% at 50% 20%, black, transparent)',
           }}
         />
         <div
           aria-hidden="true"
-          data-gsap-parallax="-32"
-          className="aurora-glow absolute -top-6 left-1/2 -translate-x-1/2 w-[340px] sm:w-[760px] h-[260px] sm:h-[380px] rounded-full pointer-events-none"
+          data-gsap-parallax="-28"
+          className="aurora-glow absolute -top-6 left-1/2 -translate-x-1/2 w-[340px] sm:w-[780px] h-[260px] sm:h-[380px] rounded-full pointer-events-none"
         />
 
         <div className="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
           {/* Top Announcement Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-2 text-xs font-mono mb-6 text-cyan shadow-sm min-h-[30px] max-w-full overflow-hidden">
-            <span className="w-2 h-2 rounded-full bg-cyan motion-safe:animate-pulse shrink-0" aria-hidden="true" />
-            <span className="truncate">
-              // {settings?.heroAnnouncement || '2-person engineering studio • Galgotias & ABES co-founders'}
-            </span>
+          <div className="mb-6">
+            <Badge
+              variant="emerald"
+              size="md"
+              dot
+              mono
+              className="max-w-full overflow-hidden shadow-sm bg-surface/90 dark:bg-[#121821]/90"
+            >
+              <span className="truncate">
+                {settings?.heroAnnouncement || '2-person engineering studio • Galgotias & ABES co-founders'}
+              </span>
+            </Badge>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left Headline & CTA */}
             <div className="lg:col-span-7 space-y-6">
-              <div className="space-y-6 min-h-[245px] sm:min-h-[290px] lg:min-h-[310px]">
-                <h1 className="font-display text-4xl sm:text-6xl lg:text-[4.25rem] font-bold tracking-tight text-text leading-[1.06]">
+              <div className="space-y-5">
+                <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.9rem] font-bold tracking-tight text-ink leading-[1.06]">
                   <KineticText
                     text={heroTitleText}
-                    highlightWords={['move', 'businesses', 'scalable', 'architecture']}
-                    highlightClassName="gradient-text-amber"
+                    highlightWords={['move', 'businesses', 'scalable', 'architecture', 'forward.']}
+                    highlightClassName="gradient-text-emerald"
                     stagger={0.035}
                   />
                 </h1>
 
-                <p className="text-base sm:text-lg text-muted leading-relaxed max-w-2xl font-sans">
+                <p className="text-base sm:text-lg text-ink-muted leading-relaxed max-w-2xl font-sans">
                   {settings?.subtagline ||
                     'We engineer custom web applications, e-commerce platforms, and resilient backend systems. Built for speed, scale, and clean architecture.'}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <MagneticButton>
-                  <Link
+                  <Button
+                    as={Link}
                     viewTransition
                     to="/contact"
-                    className="group flex items-center gap-2 px-6 py-3.5 rounded-lg text-sm font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-md btn-micro"
+                    variant="primary"
+                    size="lg"
+                    className="group font-semibold"
+                    rightIcon={
+                      <ArrowRight
+                        size={16}
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                        className="arrow-nudge-icon"
+                      />
+                    }
                   >
-                    <span>Start a Project</span>
-                    <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
-                  </Link>
+                    Start a Project
+                  </Button>
                 </MagneticButton>
 
                 <MagneticButton strength={0.18}>
-                  <Link
+                  <Button
+                    as={Link}
                     viewTransition
                     to="/projects"
-                    className="group flex items-center gap-2 px-6 py-3.5 rounded-lg text-sm font-mono font-semibold bg-surface border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all btn-micro"
+                    variant="outline"
+                    size="lg"
+                    className="group font-semibold"
+                    rightIcon={
+                      <ArrowUpRight
+                        size={16}
+                        strokeWidth={1.8}
+                        aria-hidden="true"
+                        className="arrow-nudge-icon"
+                      />
+                    }
                   >
-                    <span>Explore Case Studies</span>
-                    <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
-                  </Link>
+                    Explore Case Studies
+                  </Button>
                 </MagneticButton>
 
-                <Link
+                <Button
+                  as={Link}
                   viewTransition
                   to="/services#estimator"
-                  className="flex items-center gap-2 px-5 py-3.5 rounded-lg text-sm font-mono font-semibold bg-surface2/90 border border-amber/40 text-amber hover:border-amber hover:bg-amber/10 transition-all btn-micro shadow-sm"
+                  variant="soft"
+                  size="lg"
+                  className="font-mono text-xs sm:text-sm font-semibold"
+                  leftIcon={<Calculator size={15} strokeWidth={1.8} aria-hidden="true" />}
                 >
-                  <Calculator size={15} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Estimate Cost &amp; Scope</span>
-                </Link>
+                  Estimate Cost &amp; Scope
+                </Button>
               </div>
 
-              {/* Quick Trust Highlights (Reserve height while loading to prevent CLS) */}
+              {/* Quick Trust Highlights with staggered Reveal + rotating color accents */}
               {loading ? (
-                <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-border/60">
+                <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-3.5 border-t border-border">
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="p-2.5 h-[72px] rounded-lg bg-surface/50 border border-border/40 skeleton-shimmer"
+                      className="p-3 h-[76px] rounded-2xl bg-surface border border-border skeleton-shimmer"
                     />
                   ))}
                 </div>
               ) : (
                 displayedStats.length > 0 && (
-                  <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-border/60 font-mono text-xs text-muted">
-                    {displayedStats.map((stat, i) => (
-                      <SpotlightCard key={i} accent="amber" className="p-3.5 rounded-xl bento-card hover-lift">
-                        <AnimatedMetric
-                          value={stat.value}
-                          className="font-display text-xl sm:text-2xl font-bold text-amber block"
-                        />
-                        <span className="text-[11px] text-muted">{stat.label}</span>
-                      </SpotlightCard>
-                    ))}
+                  <div className="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-3.5 border-t border-border">
+                    {displayedStats.map((stat, i) => {
+                      const accent = STAT_ACCENTS[i % STAT_ACCENTS.length];
+                      return (
+                        <Reveal key={i} variant="fade-up" delayMs={i * 75}>
+                          <SpotlightCard
+                            accent={accent.spotlight}
+                            className="p-4 rounded-2xl bg-surface border border-border shadow-card hover-lift overflow-hidden h-full"
+                          >
+                            <div
+                              aria-hidden="true"
+                              className={`absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r ${accent.bar}`}
+                            />
+                            <AnimatedMetric
+                              value={stat.value}
+                              className={`font-display text-xl sm:text-2xl font-bold block ${accent.value}`}
+                            />
+                            <span className="text-[11px] font-mono text-ink-muted block mt-0.5">
+                              {stat.label}
+                            </span>
+                          </SpotlightCard>
+                        </Reveal>
+                      );
+                    })}
                   </div>
                 )
               )}
             </div>
 
-            {/* Right Terminal Interactive Showcase + Lazy 3D Architectural Canvas Backdrop */}
-            <div className="lg:col-span-5 relative">
-              {mount3D && (
-                <div
-                  aria-hidden="true"
-                  className="hidden md:block absolute -inset-x-6 -top-10 h-64 pointer-events-none opacity-80 -z-10"
-                >
-                  <Suspense fallback={null}>
-                    <HeroArchitectureCanvas />
-                  </Suspense>
-                </div>
-              )}
-              <div className="relative z-10">
-                <TerminalBox settings={settings} />
-              </div>
+            {/* Right Interactive System Architecture SVG */}
+            <div className="lg:col-span-5">
+              <Reveal variant="fade-scale" delayMs={100}>
+                <HeroArchitectureCanvas />
+              </Reveal>
             </div>
           </div>
         </div>
       </section>
 
       {/* TECH STACK & ARCHITECTURE MARQUEE */}
-      <TechStackTicker />
+      <Suspense fallback={<div className="h-14 border-y border-border bg-surface/80" />}>
+        <TechStackTicker />
+      </Suspense>
 
       {/* 2. BENTO GRID CAPABILITIES SECTION (Dynamic from settings.capabilities) */}
       {(loading || displayedCapabilities.length > 0) && (
-        <section className="py-20 border-y border-border/80 bg-surface/30 relative overflow-hidden">
+        <section className="py-20 sm:py-24 border-b border-border bg-canvas-subtle/60 relative overflow-hidden">
           <div className="max-w-7xl mx-auto px-5 sm:px-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+            <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
               <div>
-                <p className="font-mono text-xs text-amber uppercase tracking-wider mb-2">
+                <p className="font-mono text-xs text-emerald-700 dark:text-[#E8A33D] font-semibold uppercase tracking-wider mb-2">
                   {settings?.capabilitiesBadge || '// Full-Cycle Capabilities'}
                 </p>
-                <h2 className="font-display text-3xl sm:text-4xl font-bold text-text">
+                <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
                   {settings?.capabilitiesTitle || 'Full-cycle web engineering capabilities.'}
                 </h2>
               </div>
-              <p className="text-sm text-muted max-w-md font-sans">
+              <p className="text-sm text-ink-muted max-w-md font-sans leading-relaxed">
                 {settings?.capabilitiesSubtitle ||
                   'We cover the entire product lifecycle — from custom website development and e-commerce builds to MERN stack web applications.'}{' '}
                 <Link
                   viewTransition
                   to="/services"
-                  className="text-cyan hover:text-amber underline underline-offset-2 font-mono text-xs whitespace-nowrap"
+                  className="text-emerald-700 hover:text-emerald-900 dark:text-[#5FC8C8] dark:hover:text-[#E8A33D] underline underline-offset-2 font-mono text-xs font-semibold whitespace-nowrap"
                 >
                   View all engineering services →
                 </Link>
               </p>
-            </div>
+            </Reveal>
 
-            {/* Asymmetric Bento Grid */}
-            <div
-              data-gsap-stagger="true"
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4"
-            >
+            {/* Asymmetric Bento Grid with staggered fade-up Reveal + multi-hue accents */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
               {displayedCapabilities.map((cap, i) => {
                 const spanClass = getBentoColSpan(i, displayedCapabilities.length);
-                const isWide = spanClass.includes('col-span-3') || spanClass.includes('col-span-4') || spanClass.includes('col-span-6');
+                const isWide =
+                  spanClass.includes('col-span-3') ||
+                  spanClass.includes('col-span-4') ||
+                  spanClass.includes('col-span-6');
+                const accent = BENTO_ACCENTS[i % BENTO_ACCENTS.length];
                 return (
-                  <div key={cap.id || i} data-gsap-item="true" className={spanClass}>
+                  <Reveal
+                    key={cap.id || i}
+                    variant="fade-up"
+                    delayMs={Math.min(i * 70, 350)}
+                    className={spanClass}
+                  >
                     <SpotlightCard
-                      accent={i % 2 === 0 ? 'cyan' : 'amber'}
-                      className={`p-6 rounded-2xl bento-card hover-lift flex flex-col justify-between h-full overflow-hidden ${
+                      accent={accent.spotlight}
+                      className={`group p-6 rounded-2xl bg-surface border border-border shadow-card hover-lift flex flex-col justify-between h-full overflow-hidden ${
                         isWide ? 'sm:p-7' : ''
                       }`}
                     >
+                      <div
+                        aria-hidden="true"
+                        className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${accent.strip} opacity-85 group-hover:opacity-100 transition-opacity`}
+                      />
                       {isWide && (
                         <div
                           aria-hidden="true"
-                          className={`absolute -top-16 -right-16 w-44 h-44 rounded-full blur-3xl pointer-events-none ${
-                            i % 2 === 0 ? 'bg-cyan/8' : 'bg-amber/8'
-                          }`}
+                          className={`absolute -top-12 -right-12 w-36 h-36 rounded-full ${accent.glow} blur-2xl pointer-events-none`}
                         />
                       )}
                       <div className="relative z-10">
                         <div className="flex items-center justify-between mb-4">
-                          <div className="w-9 h-9 rounded-xl bg-surface2 border border-border flex items-center justify-center text-cyan font-mono text-xs font-bold shadow-sm">
+                          <div
+                            className={`w-9 h-9 rounded-xl border flex items-center justify-center font-mono text-xs font-bold ${accent.badgeBg}`}
+                          >
                             0{i + 1}
                           </div>
                           <div className="flex items-center gap-2">
                             {isWide && (
-                              <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-cyan px-2 py-0.5 rounded-full bg-cyan/10 border border-cyan/25">
-                                <Layers size={10} /> Core Architecture
-                              </span>
+                              <Badge
+                                variant={i % 2 === 0 ? 'emerald' : 'teal'}
+                                size="sm"
+                                icon={<Layers size={10} />}
+                                className="hidden sm:inline-flex"
+                              >
+                                Core Architecture
+                              </Badge>
                             )}
                             {cap.priority && (
-                              <span className="font-mono text-[10px] text-muted px-1.5 py-0.5 rounded bg-surface2 border border-border/70">
+                              <span className="font-mono text-[10px] text-ink-muted px-2 py-0.5 rounded-full bg-canvas-subtle border border-border">
                                 P{cap.priority}
                               </span>
                             )}
                           </div>
                         </div>
-                        <h3 className={`font-display font-bold text-text mb-2 ${isWide ? 'text-lg sm:text-xl' : 'text-base'}`}>
+                        <h3 className={`font-display font-bold text-ink mb-2 ${isWide ? 'text-lg sm:text-xl' : 'text-base'}`}>
                           {cap.title}
                         </h3>
-                        <p className="text-xs sm:text-[13px] text-muted leading-relaxed font-sans">{cap.desc}</p>
+                        <p className="text-xs sm:text-[13px] text-ink-muted leading-relaxed font-sans">{cap.desc}</p>
                       </div>
 
                       {isWide && (
-                        <div className="relative z-10 mt-5 pt-4 border-t border-border/50 flex items-center justify-between text-[11px] font-mono text-muted">
-                          <span className="inline-flex items-center gap-1.5 text-green">
-                            <ShieldCheck size={12} /> Production Hardened
+                        <div className="relative z-10 mt-5 pt-4 border-t border-border flex items-center justify-between text-[11px] font-mono text-ink-muted">
+                          <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-[#6FCF97] font-medium">
+                            <ShieldCheck size={13} /> Production Hardened
                           </span>
                           <Link
                             viewTransition
                             to="/services"
-                            className="text-cyan hover:text-amber transition-colors inline-flex items-center gap-1"
+                            className="text-emerald-700 hover:text-emerald-900 dark:text-[#5FC8C8] dark:hover:text-[#E8A33D] font-semibold transition-colors inline-flex items-center gap-1"
                           >
                             <span>explore_scope()</span>
                             <ArrowRight size={11} />
@@ -402,7 +486,7 @@ export default function HomePage() {
                         </div>
                       )}
                     </SpotlightCard>
-                  </div>
+                  </Reveal>
                 );
               })}
             </div>
@@ -411,21 +495,21 @@ export default function HomePage() {
       )}
 
       {/* FEATURED PROJECTS SECTION (Top 4 Priority Projects) */}
-      <section className="py-16 sm:py-24">
+      <section className="py-16 sm:py-24 bg-canvas">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 sm:mb-14">
             <div>
-              <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-2">
+              <p className="font-mono text-xs text-emerald-700 dark:text-[#5FC8C8] font-semibold uppercase tracking-wider mb-2">
                 {settings?.featuredProjectsBadge || '// Featured Projects'}
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-text">
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
                 {settings?.featuredProjectsTitle || 'Work engineered to deliver results.'}
               </h2>
             </div>
             <Link
               viewTransition
               to="/projects"
-              className="group inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-amber hover:text-cyan transition-colors"
+              className="group inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-emerald-700 hover:text-emerald-900 dark:text-[#E8A33D] dark:hover:text-[#5FC8C8] transition-colors"
             >
               <span>view_all_projects({projects.length})</span>
               <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
@@ -439,24 +523,24 @@ export default function HomePage() {
               ))}
             </div>
           ) : (
-            <div data-gsap-stagger="true" className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
-              {top4PriorityProjects.map((project) => (
-                <div key={project.id} data-gsap-item="true">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
+              {top4PriorityProjects.map((project, i) => (
+                <Reveal key={project.id} variant="fade-up" delayMs={i * 90}>
                   <ProjectCard project={project} />
-                </div>
+                </Reveal>
               ))}
             </div>
           )}
 
           {/* CRO: Unlockable Premium Case Study */}
-          <Suspense fallback={<div className="h-64 rounded-2xl border border-border bg-surface/60 skeleton-shimmer" />}>
+          <Suspense fallback={<div className="h-64 rounded-2xl border border-border bg-surface skeleton-shimmer" />}>
             <UnlockableCaseStudy settings={settings} />
           </Suspense>
         </div>
       </section>
 
       {/* 5. WHY FOUNDERS CHOOSE US (Agency Comparison Matrix) */}
-      <section className="py-24 border-t border-border bg-surface/20 below-fold-section">
+      <section className="py-20 sm:py-24 border-t border-border bg-canvas-subtle/60 below-fold-section">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <Suspense fallback={<ComparisonSkeleton />}>
             <AgencyComparison comparisons={settings?.comparisonData} loading={loading} />
@@ -465,7 +549,7 @@ export default function HomePage() {
       </section>
 
       {/* 6. 6-STAGE PROCESS ROADMAP */}
-      <section className="py-24 border-t border-border below-fold-section">
+      <section className="py-20 sm:py-24 border-t border-border bg-canvas below-fold-section">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <Suspense fallback={<RoadmapSkeleton />}>
             <ProcessRoadmap steps={settings?.processSteps} loading={loading} />
@@ -474,28 +558,28 @@ export default function HomePage() {
       </section>
 
       {/* TEAM PREVIEW SECTION */}
-      <section className="py-24 border-t border-border bg-surface/30 below-fold-section">
+      <section className="py-20 sm:py-24 border-t border-border bg-canvas-subtle/60 below-fold-section">
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-14">
+          <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
             <div>
-              <p className="font-mono text-xs text-amber uppercase tracking-wider mb-2">
+              <p className="font-mono text-xs text-emerald-700 dark:text-[#E8A33D] font-semibold uppercase tracking-wider mb-2">
                 {settings?.teamSectionBadge || '// The Studio Founders'}
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-text">
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
                 {settings?.teamSectionTitle || 'Two dedicated engineers. One unified studio.'}
               </h2>
             </div>
-            <p className="text-sm text-muted max-w-md">
+            <p className="text-sm text-ink-muted max-w-md leading-relaxed">
               {settings?.teamSectionSubtitle ||
                 "We don't outsource your project to junior contractors. You communicate directly with the two engineers writing your code."}
             </p>
-          </div>
+          </Reveal>
 
-          <div data-gsap-stagger="true" className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {team.map((member) => (
-              <div key={member.id} data-gsap-item="true">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {team.map((member, i) => (
+              <Reveal key={member.id} variant="fade-up" delayMs={i * 100}>
                 <TeamCard member={member} compact={true} />
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -503,29 +587,29 @@ export default function HomePage() {
 
       {/* 10. TESTIMONIALS (Dynamic from Firestore) */}
       {(loading || testimonials.length > 0) && (
-        <section className="py-24 border-t border-border bg-surface/20">
+        <section className="py-20 sm:py-24 border-t border-border bg-canvas">
           <div className="max-w-7xl mx-auto px-5 sm:px-8">
-            <div className="text-center max-w-2xl mx-auto mb-14">
-              <p className="font-mono text-xs text-amber uppercase tracking-wider mb-2">
+            <Reveal className="text-center max-w-2xl mx-auto mb-12">
+              <p className="font-mono text-xs text-emerald-700 dark:text-[#E8A33D] font-semibold uppercase tracking-wider mb-2">
                 {settings?.testimonialsSectionBadge || '// Client Feedback'}
               </p>
-              <h2 className="font-display text-3xl font-bold text-text mb-3">
+              <h2 className="font-display text-3xl font-bold text-ink mb-3 tracking-tight">
                 {settings?.testimonialsSectionTitle || 'What collaborators say about working with us.'}
               </h2>
-              <p className="text-xs text-muted">
+              <p className="text-sm text-ink-muted">
                 {settings?.testimonialsSectionSubtitle ||
                   'Feedback from beta trials, campus organizations, and project collaborations.'}
               </p>
-            </div>
+            </Reveal>
 
             {loading ? (
               <TestimonialSkeleton />
             ) : (
-              <div data-gsap-stagger="true" className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {testimonials.map((test) => (
-                  <div key={test.id} data-gsap-item="true">
-                    <TestimonialCard testimonial={test} />
-                  </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {testimonials.map((test, i) => (
+                  <Reveal key={test.id} variant="fade-up" delayMs={i * 90}>
+                    <TestimonialCard testimonial={test} index={i} />
+                  </Reveal>
                 ))}
               </div>
             )}
@@ -534,19 +618,19 @@ export default function HomePage() {
       )}
 
       {/* 11. FAQ ACCORDION */}
-      <section className="py-24 border-t border-border below-fold-section">
+      <section className="py-20 sm:py-24 border-t border-border bg-canvas-subtle/60 below-fold-section">
         <div className="max-w-4xl mx-auto px-5 sm:px-8">
-          <div className="text-center mb-14">
-            <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-2">
+          <Reveal className="text-center mb-12">
+            <p className="font-mono text-xs text-emerald-700 dark:text-[#5FC8C8] font-semibold uppercase tracking-wider mb-2">
               // Client Questions Answered
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-text mb-3">
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink mb-3 tracking-tight">
               Everything You Need To Know Before Kickoff
             </h2>
-            <p className="text-sm text-muted font-sans">
+            <p className="text-sm text-ink-muted font-sans">
               Have a question that isn't answered here? Reach out directly to Akshat or Vasu.
             </p>
-          </div>
+          </Reveal>
 
           <Suspense fallback={<FaqSkeleton />}>
             <FaqAccordion customFaqs={settings?.faqs} loading={loading} />
@@ -555,62 +639,79 @@ export default function HomePage() {
       </section>
 
       {/* 12. STRONG FINAL CTA WITH GUARANTEE */}
-      <section className="py-24 border-t border-border">
+      <section className="py-20 sm:py-24 border-t border-border bg-canvas">
         <Reveal variant="fade-scale" className="max-w-5xl mx-auto px-5 sm:px-8 text-center">
-          <SpotlightCard accent="amber" className="p-8 sm:p-14 rounded-2xl bento-card shadow-2xl overflow-hidden">
+          <SpotlightCard
+            accent="emerald"
+            className="p-8 sm:p-14 rounded-3xl bg-surface border border-border shadow-elevated overflow-hidden"
+          >
             <div
               aria-hidden="true"
-              className="aurora-glow absolute inset-0 opacity-40 pointer-events-none"
+              className="aurora-glow absolute inset-0 opacity-60 pointer-events-none"
             />
             <div className="relative z-10">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-green/30 bg-green/10 text-green font-mono text-xs mb-4">
-                <span className="w-1.5 h-1.5 rounded-full bg-green motion-safe:animate-pulse" aria-hidden="true" />
-                <span>Accepting New Client Sprints for Q4</span>
+              <div className="mb-4">
+                <Badge variant="emerald" size="md" dot mono>
+                  Accepting New Client Sprints
+                </Badge>
               </div>
 
-              <h2 className="font-display text-3xl sm:text-5xl font-bold text-text mb-5 leading-tight">
+              <h2 className="font-display text-3xl sm:text-5xl font-bold text-ink mb-5 leading-tight tracking-tight">
                 {settings?.ctaTitle || (
                   <>
                     Have an ambitious project in mind?
                     <br />
-                    <span className="gradient-text-amber">Let's build something exceptional.</span>
+                    <span className="gradient-text-emerald">Let's build something exceptional.</span>
                   </>
                 )}
               </h2>
-              <p className="text-sm sm:text-base text-muted max-w-xl mx-auto mb-8 font-sans">
+              <p className="text-sm sm:text-base text-ink-muted max-w-xl mx-auto mb-8 font-sans leading-relaxed">
                 {settings?.ctaDescription ||
                   'Share your requirements, business goals, or technical challenges. Our founders review inquiries within 24 hours with architectural scope and milestone estimates.'}
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-4">
+              <div className="flex flex-wrap items-center justify-center gap-3.5">
                 <MagneticButton>
-                  <Link
+                  <Button
+                    as={Link}
                     viewTransition
                     to="/contact"
-                    className="group px-8 py-4 rounded-lg text-sm font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-md btn-micro flex items-center gap-2"
+                    variant="primary"
+                    size="lg"
+                    className="group px-7 py-3.5 font-semibold"
+                    rightIcon={
+                      <ArrowRight
+                        size={16}
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                        className="arrow-nudge-icon"
+                      />
+                    }
                   >
-                    <span>Start a Project with Us</span>
-                    <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
-                  </Link>
+                    Start a Project with Us
+                  </Button>
                 </MagneticButton>
-                <Link
+                <Button
+                  as={Link}
                   viewTransition
                   to="/services"
-                  className="px-6 py-4 rounded-lg text-sm font-mono font-semibold bg-surface2 border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all btn-micro"
+                  variant="outline"
+                  size="lg"
+                  className="px-6 py-3.5 font-semibold"
                 >
                   Explore Engineering Services
-                </Link>
+                </Button>
               </div>
 
-              <div className="mt-8 pt-6 border-t border-border/60 flex flex-wrap items-center justify-center gap-6 text-xs font-mono text-muted">
-                <span className="flex items-center gap-1.5 text-green">
-                  <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden="true" /> Direct Founder Communication
+              <div className="mt-8 pt-6 border-t border-border flex flex-wrap items-center justify-center gap-6 text-xs font-mono text-ink-muted">
+                <span className="flex items-center gap-1.5 text-emerald-700 dark:text-[#6FCF97] font-medium">
+                  <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" /> Direct Founder Communication
                 </span>
-                <span className="flex items-center gap-1.5 text-cyan">
-                  <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden="true" /> 100% IP &amp; Repo Ownership
+                <span className="flex items-center gap-1.5 text-teal-700 dark:text-[#5FC8C8] font-medium">
+                  <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" /> 100% IP &amp; Repo Ownership
                 </span>
-                <span className="flex items-center gap-1.5 text-amber">
-                  <CheckCircle2 size={13} strokeWidth={1.75} aria-hidden="true" /> 14-Day Free Bug Warranty
+                <span className="flex items-center gap-1.5 text-emerald-800 dark:text-[#E8A33D] font-medium">
+                  <CheckCircle2 size={14} strokeWidth={1.75} aria-hidden="true" /> 14-Day Free Bug Warranty
                 </span>
               </div>
             </div>

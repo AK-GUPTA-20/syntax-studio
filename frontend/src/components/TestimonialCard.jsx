@@ -1,7 +1,14 @@
 import React from 'react';
 import { Star, ShieldCheck, Quote } from 'lucide-react';
+import { Badge } from './ui';
 
-export default function TestimonialCard({ testimonial }) {
+const TOP_BARS = [
+  'from-emerald-600 to-teal-500 dark:from-[#E8A33D] dark:to-[#FFD182]',
+  'from-teal-600 to-emerald-500 dark:from-[#5FC8C8] dark:to-[#6FCF97]',
+  'from-amber-600 to-emerald-500 dark:from-[#9B8EC4] dark:to-[#5FC8C8]',
+];
+
+export default function TestimonialCard({ testimonial, index = 0 }) {
   const {
     clientName,
     role,
@@ -9,51 +16,68 @@ export default function TestimonialCard({ testimonial }) {
     content,
     rating = 5,
     projectRef,
-    verified = true
+    verified = true,
   } = testimonial;
 
+  const topBar = TOP_BARS[index % TOP_BARS.length];
+
   return (
-    <div className="rounded-2xl studio-card p-6 sm:p-7 flex flex-col justify-between hover-lift relative overflow-hidden group shadow-lg">
+    <div className="rounded-2xl bg-surface border border-border shadow-card hover:shadow-card-hover hover:border-emerald-300 dark:hover:border-[#5FC8C8]/45 p-6 sm:p-7 flex flex-col justify-between hover-lift relative overflow-hidden group transition-all h-full">
+      <div
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${topBar} opacity-85`}
+      />
+
       {/* Decorative background watermark */}
-      <div className="absolute -top-3 -right-3 text-surface2/50 group-hover:text-amber/10 transition-colors pointer-events-none">
-        <Quote size={80} strokeWidth={1.5} aria-hidden="true" />
+      <div className="absolute -top-2 -right-2 text-emerald-100/80 dark:text-[#1A2230] group-hover:text-emerald-200/80 dark:group-hover:text-[#E8A33D]/15 transition-colors pointer-events-none">
+        <Quote size={76} strokeWidth={1.5} aria-hidden="true" />
       </div>
 
       <div className="relative z-10">
         {/* Rating and Verification Status */}
         <div className="flex items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-1 text-amber" aria-label={`${rating} out of 5 stars`}>
+          <div className="flex items-center gap-1 text-amber-600 dark:text-[#E8A33D]" aria-label={`${rating} out of 5 stars`}>
             {[...Array(rating)].map((_, i) => (
-              <Star key={i} size={13} strokeWidth={1.75} fill="#E8A33D" stroke="#E8A33D" aria-hidden="true" />
+              <Star
+                key={i}
+                size={13}
+                strokeWidth={1.75}
+                className="fill-amber-600 text-amber-600 dark:fill-[#E8A33D] dark:text-[#E8A33D]"
+                aria-hidden="true"
+              />
             ))}
           </div>
           {verified && (
-            <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-green/10 border border-green/30 text-green flex items-center gap-1 shadow-sm">
-              <ShieldCheck size={11} strokeWidth={1.75} aria-hidden="true" />
-              <span>Verified Client</span>
-            </span>
+            <Badge
+              variant="emerald"
+              size="sm"
+              mono
+              icon={<ShieldCheck size={11} />}
+              className="uppercase tracking-wider"
+            >
+              Verified Client
+            </Badge>
           )}
         </div>
 
         {/* Quote text */}
-        <p className="text-sm text-text/90 leading-relaxed font-sans italic mb-6">
-          "{content}"
+        <p className="text-sm text-ink leading-relaxed font-sans mb-6">
+          &ldquo;{content}&rdquo;
         </p>
       </div>
 
-      <div className="pt-4 border-t border-border/60 relative z-10">
-        <div className="flex items-center justify-between">
+      <div className="pt-4 border-t border-border relative z-10">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-display font-semibold text-text text-sm">
-              {clientName}
-            </h3>
-            <p className="text-xs text-muted font-sans">
-              {role}{company ? `, ${company}` : ''}
+            <h3 className="font-display font-semibold text-ink text-sm">{clientName}</h3>
+            <p className="text-xs text-ink-muted font-sans">
+              {role}
+              {company ? `, ${company}` : ''}
             </p>
           </div>
           {projectRef && (
-            <div className="text-right">
-              <span className="font-mono text-[11px] text-cyan block bg-surface2 px-2 py-0.5 rounded border border-border/50">
+            <div className="text-right shrink-0">
+              <span className="font-mono text-[11px] text-emerald-800 dark:text-[#5FC8C8] block bg-canvas-subtle px-2 py-0.5 rounded-md border border-border">
                 // {projectRef}
               </span>
             </div>

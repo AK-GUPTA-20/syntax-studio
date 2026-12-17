@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Search,
   ChevronLeft,
@@ -12,24 +12,25 @@ import {
   Cpu,
   X,
   ArrowDownUp,
-  Dot,
+  Check,
   ChevronsLeft,
   ChevronsRight,
   Star,
   Eye,
   Code2,
-  Rocket
+  Rocket,
+  FolderSearch,
 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getProjects, getSettings } from '../api/client';
 import ProjectCard from '../components/ProjectCard';
 import { ProjectSkeleton } from '../components/SkeletonLoader';
-import { Link, useSearchParams } from 'react-router-dom';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
-import { Reveal, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
-import { SNAPPY_SPRING, STUDIO_EASE } from '../motion/variants';
+import { KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { SNAPPY_SPRING } from '../motion/variants';
 import { useGsapScrollChoreography } from '../motion/useSmoothScrollAndGsap';
+import { Badge, Button, Card, EmptyState } from '../components/ui';
 
-// ─── Sort options ─────────────────────────────────────────────────────────────
 const SORT_OPTIONS = [
   { value: 'priority', label: 'Featured First' },
   { value: 'year_desc', label: 'Newest First' },
@@ -39,11 +40,9 @@ const SORT_OPTIONS = [
 
 const PER_PAGE_OPTIONS = [6, 9, 12, 18];
 
-// ─── Pagination Component ─────────────────────────────────────────────────────
 function Pagination({ currentPage, totalPages, onPageChange, totalItems, startIdx, endIdx }) {
   if (totalPages <= 1) return null;
 
-  // Build smart page number list with ellipsis
   const buildPages = () => {
     if (totalPages <= 7) return [...Array(totalPages)].map((_, i) => i + 1);
     const pages = [];
@@ -60,57 +59,59 @@ function Pagination({ currentPage, totalPages, onPageChange, totalItems, startId
   const pages = buildPages();
 
   return (
-    <div className="mt-12 pt-8 border-t border-border">
-      {/* Info row */}
+    <nav aria-label="Projects pagination" className="mt-12 pt-8 border-t border-border">
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-        <p className="text-xs font-mono text-muted">
-          Showing{' '}
-          <span className="text-text font-bold">{startIdx + 1}–{endIdx}</span>{' '}
-          of{' '}
-          <span className="text-text font-bold">{totalItems}</span>{' '}
-          projects
+        <p className="text-xs font-mono text-ink-muted tabular-nums">
+          Showing <span className="text-ink font-semibold">{startIdx + 1}–{endIdx}</span> of{' '}
+          <span className="text-ink font-semibold">{totalItems}</span> projects
         </p>
-        <p className="text-xs font-mono text-muted">
-          Page <span className="text-amber font-bold">{currentPage}</span> of <span className="text-text font-bold">{totalPages}</span>
+        <p className="text-xs font-mono text-ink-muted tabular-nums">
+          Page <span className="text-emerald-700 font-semibold">{currentPage}</span> of{' '}
+          <span className="text-ink font-semibold">{totalPages}</span>
         </p>
       </div>
 
-      {/* Controls row */}
       <div className="flex items-center justify-center gap-1.5 flex-wrap">
-        {/* First page */}
         <button
+          type="button"
           onClick={() => onPageChange(1)}
           disabled={currentPage === 1}
-          className="w-8 h-8 rounded-lg border border-border bg-surface text-muted hover:text-text hover:border-cyan/40 disabled:opacity-25 disabled:cursor-not-allowed transition-all flex items-center justify-center"
-          title="First page"
+          aria-label="First page"
+          className="w-8 h-8 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-emerald-300 disabled:opacity-35 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
         >
-          <ChevronsLeft size={14} />
+          <ChevronsLeft className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
 
-        {/* Previous */}
         <button
+          type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="h-8 px-3 rounded-lg border border-border bg-surface text-muted hover:text-text hover:border-cyan/40 disabled:opacity-25 disabled:cursor-not-allowed transition-all flex items-center gap-1 text-xs font-mono"
+          aria-label="Previous page"
+          className="h-8 px-3 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-emerald-300 disabled:opacity-35 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs font-mono"
         >
-          <ChevronLeft size={13} /> Prev
+          <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" /> Prev
         </button>
 
-        {/* Page numbers */}
         <div className="flex items-center gap-1">
           {pages.map((p, idx) =>
             p === '…' ? (
-              <span key={`ellipsis-${idx}`} className="w-8 h-8 flex items-center justify-center text-muted text-xs font-mono select-none">
+              <span
+                key={`ellipsis-${idx}`}
+                className="w-8 h-8 flex items-center justify-center text-ink-subtle text-xs font-mono select-none"
+              >
                 ···
               </span>
             ) : (
               <button
                 key={p}
+                type="button"
                 onClick={() => onPageChange(p)}
-                className={`w-8 h-8 rounded-lg border text-xs font-mono font-bold transition-all flex items-center justify-center ${
+                aria-label={`Page ${p}`}
+                aria-current={currentPage === p ? 'page' : undefined}
+                className={`w-8 h-8 rounded-lg border text-xs font-mono font-semibold transition-colors flex items-center justify-center tabular-nums ${
                   currentPage === p
-                    ? 'border-amber bg-amber text-ink shadow-glow-amber'
-                    : 'border-border bg-surface text-muted hover:text-text hover:border-cyan/50 hover:bg-surface2'
+                    ? 'border-emerald-700 bg-emerald-700 text-white dark:border-[#E8A33D] dark:bg-[#E8A33D] dark:text-[#0B0F14] shadow-emerald-sm'
+                    : 'border-border bg-surface text-ink-muted hover:text-ink hover:border-emerald-300 dark:hover:border-[#5FC8C8]/40 hover:bg-canvas-subtle'
                 }`}
               >
                 {p}
@@ -119,70 +120,69 @@ function Pagination({ currentPage, totalPages, onPageChange, totalItems, startId
           )}
         </div>
 
-        {/* Next */}
         <button
+          type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="h-8 px-3 rounded-lg border border-border bg-surface text-muted hover:text-text hover:border-cyan/40 disabled:opacity-25 disabled:cursor-not-allowed transition-all flex items-center gap-1 text-xs font-mono"
+          aria-label="Next page"
+          className="h-8 px-3 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-emerald-300 disabled:opacity-35 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs font-mono"
         >
-          Next <ChevronRight size={13} />
+          Next <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
 
-        {/* Last page */}
         <button
+          type="button"
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage === totalPages}
-          className="w-8 h-8 rounded-lg border border-border bg-surface text-muted hover:text-text hover:border-cyan/40 disabled:opacity-25 disabled:cursor-not-allowed transition-all flex items-center justify-center"
-          title="Last page"
+          aria-label="Last page"
+          className="w-8 h-8 rounded-lg border border-border bg-surface text-ink-muted hover:text-ink hover:border-emerald-300 disabled:opacity-35 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
         >
-          <ChevronsRight size={14} />
+          <ChevronsRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Progress bar */}
-      <div className="mt-6 h-1 rounded-full bg-surface2 overflow-hidden">
+      <div className="mt-6 h-1.5 rounded-full bg-canvas-subtle border border-border overflow-hidden">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-cyan to-amber transition-all duration-500"
+          className="h-full rounded-full bg-emerald-600 dark:bg-gradient-to-r dark:from-[#5FC8C8] dark:to-[#E8A33D] transition-all duration-500"
           style={{ width: `${(currentPage / totalPages) * 100}%` }}
         />
       </div>
-    </div>
+    </nav>
   );
 }
 
-// ─── Stats strip data ─────────────────────────────────────────────────────────
 const GUARANTEE_BADGES = [
-  { icon: Zap,        color: 'text-amber', title: '95+ Lighthouse',    sub: 'Core Web Vitals' },
-  { icon: Cpu,        color: 'text-cyan',  title: '<100ms Latency',    sub: 'Optimized APIs' },
-  { icon: ShieldCheck,color: 'text-green', title: '100% Clean Code',   sub: 'Zero Theme Bloat' },
-  { icon: Globe,      color: 'text-amber', title: '100% IP Hand-Off',  sub: 'Day-1 Repo Ownership' },
+  { icon: Zap, title: '95+ Lighthouse', sub: 'Core Web Vitals' },
+  { icon: Cpu, title: '<100ms Latency', sub: 'Optimized APIs' },
+  { icon: ShieldCheck, title: '100% Clean Code', sub: 'Zero Theme Bloat' },
+  { icon: Globe, title: '100% IP Hand-Off', sub: 'Day-1 Repo Ownership' },
 ];
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
 export default function ProjectsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [projects, setProjects]     = useState([]);
-  const [settings, setSettings]     = useState(null);
+  const shouldReduceMotion = useReducedMotion();
+  const [projects, setProjects] = useState([]);
+  const [settings, setSettings] = useState(null);
   const [activeCategory, setActiveCategory] = useState(() => searchParams.get('category') || 'All');
-  const [searchQuery, setSearchQuery]       = useState(() => searchParams.get('q') || '');
-  const [onlyLiveDemos, setOnlyLiveDemos]   = useState(() => searchParams.get('live') === '1');
-  const [sortBy, setSortBy]                 = useState(() => {
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '');
+  const [onlyLiveDemos, setOnlyLiveDemos] = useState(() => searchParams.get('live') === '1');
+  const [sortBy, setSortBy] = useState(() => {
     const s = searchParams.get('sort');
-    return SORT_OPTIONS.some(o => o.value === s) ? s : 'priority';
+    return SORT_OPTIONS.some((o) => o.value === s) ? s : 'priority';
   });
-  const [itemsPerPage, setItemsPerPage]     = useState(() => {
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
     const n = Number(searchParams.get('perPage'));
     return PER_PAGE_OPTIONS.includes(n) ? n : 6;
   });
-  const [currentPage, setCurrentPage]       = useState(() => {
+  const [currentPage, setCurrentPage] = useState(() => {
     const p = parseInt(searchParams.get('page') || '1', 10);
     return Number.isFinite(p) && p > 0 ? p : 1;
   });
-  const [loading, setLoading]               = useState(true);
-  const [showSortMenu, setShowSortMenu]     = useState(false);
-  const sortMenuRef                         = useRef(null);
-  const gridRef                             = useRef(null);
-  const pageRef                             = useRef(null);
+  const [loading, setLoading] = useState(true);
+  const [showSortMenu, setShowSortMenu] = useState(false);
+  const sortMenuRef = useRef(null);
+  const gridRef = useRef(null);
+  const pageRef = useRef(null);
 
   useGsapScrollChoreography(pageRef, [loading]);
 
@@ -200,7 +200,6 @@ export default function ProjectsPage() {
     }
   }, [activeCategory, searchQuery, onlyLiveDemos, sortBy, itemsPerPage, currentPage, searchParams, setSearchParams]);
 
-  // Close sort dropdown on outside click or Escape
   useEffect(() => {
     const handler = (e) => {
       if (sortMenuRef.current && !sortMenuRef.current.contains(e.target)) setShowSortMenu(false);
@@ -221,7 +220,7 @@ export default function ProjectsPage() {
       try {
         const [projData, settData] = await Promise.all([
           getProjects(),
-          getSettings().catch(() => null)
+          getSettings().catch(() => null),
         ]);
         setProjects(projData || []);
         setSettings(settData || null);
@@ -234,62 +233,92 @@ export default function ProjectsPage() {
     loadData();
   }, []);
 
-  // Derived categories
-  const rawCategories = Array.from(new Set(projects.map(p => p.category).filter(Boolean)));
+  const rawCategories = Array.from(new Set(projects.map((p) => p.category).filter(Boolean)));
   const categories = ['All', ...rawCategories];
 
   const resetPage = () => setCurrentPage(1);
 
-  const handleCategoryChange = (cat) => { setActiveCategory(cat); resetPage(); };
-  const handleSearchChange   = (val) => { setSearchQuery(val);    resetPage(); };
-  const handleToggleLive     = ()    => { setOnlyLiveDemos(p => !p); resetPage(); };
-  const handleSortChange     = (val) => { setSortBy(val); setShowSortMenu(false); resetPage(); };
-  const handlePerPageChange  = (val) => { setItemsPerPage(val); resetPage(); };
-
-  const resetAllFilters = () => {
-    setActiveCategory('All'); setSearchQuery(''); setOnlyLiveDemos(false);
-    setSortBy('priority'); resetPage();
+  const handleCategoryChange = (cat) => {
+    setActiveCategory(cat);
+    resetPage();
+  };
+  const handleSearchChange = (val) => {
+    setSearchQuery(val);
+    resetPage();
+  };
+  const handleToggleLive = () => {
+    setOnlyLiveDemos((p) => !p);
+    resetPage();
+  };
+  const handleSortChange = (val) => {
+    setSortBy(val);
+    setShowSortMenu(false);
+    resetPage();
+  };
+  const handlePerPageChange = (val) => {
+    setItemsPerPage(val);
+    resetPage();
   };
 
-  // Filter
-  const filteredProjects = useMemo(() => projects.filter(proj => {
-    const matchesCategory = activeCategory === 'All' || proj.category?.toLowerCase() === activeCategory.toLowerCase();
-    const matchesSearch   = searchQuery.trim() === '' ||
-      proj.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      proj.shortDescription?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (proj.technologies || []).some(t => t.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesLive = !onlyLiveDemos || (
-      Boolean(proj.liveUrl) && proj.liveUrl.trim() !== '' && proj.liveUrl !== '#' && !proj.liveUrl.includes('github.com')
-    );
-    return matchesCategory && matchesSearch && matchesLive;
-  }), [projects, activeCategory, searchQuery, onlyLiveDemos]);
+  const resetAllFilters = () => {
+    setActiveCategory('All');
+    setSearchQuery('');
+    setOnlyLiveDemos(false);
+    setSortBy('priority');
+    resetPage();
+  };
 
-  // Sort
+  const filteredProjects = useMemo(
+    () =>
+      projects.filter((proj) => {
+        const matchesCategory =
+          activeCategory === 'All' || proj.category?.toLowerCase() === activeCategory.toLowerCase();
+        const matchesSearch =
+          searchQuery.trim() === '' ||
+          proj.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          proj.shortDescription?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (proj.technologies || []).some((t) =>
+            t.toLowerCase().includes(searchQuery.toLowerCase())
+          );
+        const matchesLive =
+          !onlyLiveDemos ||
+          (Boolean(proj.liveUrl) &&
+            proj.liveUrl.trim() !== '' &&
+            proj.liveUrl !== '#' &&
+            !proj.liveUrl.includes('github.com'));
+        return matchesCategory && matchesSearch && matchesLive;
+      }),
+    [projects, activeCategory, searchQuery, onlyLiveDemos]
+  );
+
   const sortedProjects = useMemo(() => {
     const arr = [...filteredProjects];
     switch (sortBy) {
-      case 'year_desc':  return arr.sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
-      case 'year_asc':   return arr.sort((a, b) => (Number(a.year) || 0) - (Number(b.year) || 0));
-      case 'title_asc':  return arr.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
-      default:           return arr.sort((a, b) => (Number(a.priority) || 999) - (Number(b.priority) || 999));
+      case 'year_desc':
+        return arr.sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
+      case 'year_asc':
+        return arr.sort((a, b) => (Number(a.year) || 0) - (Number(b.year) || 0));
+      case 'title_asc':
+        return arr.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+      default:
+        return arr.sort((a, b) => (Number(a.priority) || 999) - (Number(b.priority) || 999));
     }
   }, [filteredProjects, sortBy]);
 
-  // Paginate
-  const totalPages   = Math.max(1, Math.ceil(sortedProjects.length / itemsPerPage));
-  const safePage     = Math.min(currentPage, totalPages);
-  const startIndex   = (safePage - 1) * itemsPerPage;
-  const endIndex     = Math.min(startIndex + itemsPerPage, sortedProjects.length);
+  const totalPages = Math.max(1, Math.ceil(sortedProjects.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * itemsPerPage;
+  const endIndex = Math.min(startIndex + itemsPerPage, sortedProjects.length);
   const pageProjects = sortedProjects.slice(startIndex, endIndex);
 
   const handlePageChange = (newPage) => {
     if (newPage < 1 || newPage > totalPages) return;
     setCurrentPage(newPage);
-    gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    gridRef.current?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'start' });
   };
 
   const isFiltered = activeCategory !== 'All' || searchQuery.trim() !== '' || onlyLiveDemos;
-  const activeSortLabel = SORT_OPTIONS.find(o => o.value === sortBy)?.label || 'Sort';
+  const activeSortLabel = SORT_OPTIONS.find((o) => o.value === sortBy)?.label || 'Sort';
   const projectsSchema = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -316,78 +345,95 @@ export default function ProjectsPage() {
         imageAlt="Syntax Studio — Production Web Apps & Case Studies Portfolio"
         structuredData={projectsSchema}
       />
-      {/* Ambient aurora glows */}
+
+      {/* Ambient aurora glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div data-gsap-parallax="-26" className="aurora-glow absolute top-12 left-1/2 -translate-x-1/2 w-[320px] sm:w-[700px] h-[280px] rounded-full" />
+        <div
+          data-gsap-parallax="-26"
+          className="aurora-glow absolute top-12 left-1/2 -translate-x-1/2 w-[320px] sm:w-[700px] h-[280px] rounded-full"
+        />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-        {/* ── Page Header ──────────────────────────────────────────────────── */}
-        <div className="max-w-4xl mb-14">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-2 text-[11px] font-mono mb-5 text-cyan">
-            <Sparkles size={12} className="text-cyan motion-safe:animate-pulse" />
-            <span>{settings?.projectsPageBadge || '// Case Studies & Production Portfolio'}</span>
-          </div>
-          <h1 className="font-display text-4xl sm:text-6xl font-bold text-text mb-4 tracking-tight leading-tight">
+        {/* Page Header */}
+        <div className="max-w-4xl mb-12">
+          <Badge
+            variant="emerald"
+            mono
+            size="md"
+            icon={<Sparkles className="w-3.5 h-3.5" />}
+            className="mb-5"
+          >
+            {settings?.projectsPageBadge || '// Case Studies & Production Portfolio'}
+          </Badge>
+          <h1 className="font-display text-4xl sm:text-6xl font-bold text-ink mb-4 tracking-tight leading-tight">
             <KineticText
               text={`${settings?.projectsPageTitle || 'Selected Projects &'} Case Studies`}
               highlightWords={['Case', 'Studies']}
-              highlightClassName="gradient-text-amber"
+              highlightClassName="gradient-text-emerald"
             />
           </h1>
-          <p className="text-base sm:text-lg text-muted leading-relaxed max-w-2xl mb-10">
-            {settings?.projectsPageSubtitle || 'Explore real-world software, web applications, high-concurrency systems, and e-commerce platforms engineered by our full-stack studio.'}
+          <p className="text-base sm:text-lg text-ink-muted leading-relaxed max-w-2xl mb-10">
+            {settings?.projectsPageSubtitle ||
+              'Explore real-world software, web applications, high-concurrency systems, and e-commerce platforms engineered by our full-stack studio.'}
           </p>
 
           {/* Guarantee badges */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
-            {GUARANTEE_BADGES.map(({ icon: Icon, color, title, sub }) => (
-              <div key={title} className="p-3 rounded-xl border border-border bg-surface/80 backdrop-blur-sm flex items-center gap-2.5 hover:border-border/60 transition-colors">
-                <Icon size={16} className={`${color} shrink-0`} />
-                <div>
-                  <div className="font-bold text-text">{title}</div>
-                  <div className="text-[10px] text-muted">{sub}</div>
+            {GUARANTEE_BADGES.map(({ icon: Icon, title, sub }) => (
+              <div
+                key={title}
+                className="p-3.5 rounded-xl border border-border bg-surface shadow-card flex items-center gap-3 hover:border-emerald-300 transition-colors"
+              >
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-semibold text-ink truncate">{title}</div>
+                  <div className="text-[11px] text-ink-muted truncate">{sub}</div>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* ── Filter / Search / Sort Bar ───────────────────────────────────── */}
-        <div className="rounded-2xl border border-border bg-surface/80 backdrop-blur-md mb-10 shadow-glass overflow-hidden">
-          {/* Top row: Categories + controls */}
+        {/* Filter / Search / Sort Bar */}
+        <Card variant="default" className="mb-10 overflow-visible">
           <div className="px-5 pt-5 pb-4 space-y-4">
             <div className="flex flex-col lg:flex-row items-stretch lg:items-start justify-between gap-4">
-
               {/* Category pills */}
-              <div className="flex flex-wrap items-center gap-2">
-                {categories.map(cat => {
-                  const count = cat === 'All'
-                    ? projects.length
-                    : projects.filter(p => p.category?.toLowerCase() === cat.toLowerCase()).length;
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by category">
+                {categories.map((cat) => {
+                  const count =
+                    cat === 'All'
+                      ? projects.length
+                      : projects.filter((p) => p.category?.toLowerCase() === cat.toLowerCase()).length;
                   const isActive = activeCategory === cat;
                   return (
                     <button
                       key={cat}
+                      type="button"
+                      aria-pressed={isActive}
                       onClick={() => handleCategoryChange(cat)}
-                      className={`relative px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium transition-colors flex items-center gap-1.5 ${
+                      className={`relative px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium transition-colors flex items-center gap-1.5 border ${
                         isActive
-                          ? 'text-ink font-semibold'
-                          : 'bg-surface2/60 border border-border text-muted hover:text-text hover:border-border/60'
+                          ? 'border-emerald-700 text-white dark:border-[#E8A33D] dark:text-[#0B0F14] font-semibold'
+                          : 'bg-canvas-subtle border-border text-ink-muted hover:text-ink hover:border-border-strong'
                       }`}
                     >
                       {isActive && (
                         <motion.span
                           layoutId="projects-cat-pill"
-                          transition={SNAPPY_SPRING}
-                          className="absolute inset-0 rounded-lg bg-amber shadow-glow-amber"
+                          transition={shouldReduceMotion ? { duration: 0 } : SNAPPY_SPRING}
+                          className="absolute inset-0 rounded-lg bg-emerald-700 dark:bg-[#E8A33D] shadow-emerald-sm dark:shadow-glow-amber"
                         />
                       )}
                       <span className="relative z-10">{cat}</span>
-                      <span className={`relative z-10 text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                        isActive ? 'bg-ink/20 text-ink' : 'bg-surface3 text-muted'
-                      }`}>
+                      <span
+                        className={`relative z-10 text-[10px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+                          isActive ? 'bg-white/20 text-white dark:bg-[#0B0F14]/20 dark:text-[#0B0F14]' : 'bg-surface border border-border text-ink-muted'
+                        }`}
+                      >
                         {count}
                       </span>
                     </button>
@@ -397,17 +443,22 @@ export default function ProjectsPage() {
 
               {/* Right controls */}
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-
                 {/* Live-only toggle */}
                 <button
+                  type="button"
+                  aria-pressed={onlyLiveDemos}
                   onClick={handleToggleLive}
-                  className={`h-8 px-3 rounded-lg text-xs font-mono transition-all flex items-center gap-2 border ${
+                  className={`h-8 px-3 rounded-lg text-xs font-mono transition-colors flex items-center gap-2 border ${
                     onlyLiveDemos
-                      ? 'border-green/50 bg-green/10 text-green font-semibold'
-                      : 'border-border bg-surface2/60 text-muted hover:text-text'
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold'
+                      : 'border-border bg-canvas-subtle text-ink-muted hover:text-ink hover:border-border-strong'
                   }`}
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${onlyLiveDemos ? 'bg-green animate-pulse' : 'bg-muted'}`} />
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      onlyLiveDemos ? 'bg-emerald-600 animate-pulse' : 'bg-ink-subtle'
+                    }`}
+                  />
                   Live Only
                 </button>
 
@@ -415,54 +466,73 @@ export default function ProjectsPage() {
                 <div className="relative" ref={sortMenuRef}>
                   <button
                     type="button"
+                    aria-label="Sort projects"
                     aria-expanded={showSortMenu}
                     aria-haspopup="listbox"
-                    onClick={() => setShowSortMenu(p => !p)}
-                    className="h-8 px-3 rounded-lg text-xs font-mono border border-border bg-surface2/60 text-muted hover:text-text transition-all flex items-center gap-1.5"
+                    onClick={() => setShowSortMenu((p) => !p)}
+                    className="h-8 px-3 rounded-lg text-xs font-mono border border-border bg-canvas-subtle text-ink-muted hover:text-ink hover:border-border-strong transition-colors flex items-center gap-1.5"
                   >
-                    <ArrowDownUp size={12} />
+                    <ArrowDownUp className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{activeSortLabel}</span>
-                    <ChevronRight size={11} className={`transition-transform ${showSortMenu ? 'rotate-90' : ''}`} />
+                    <ChevronRight
+                      className={`w-3 h-3 transition-transform ${showSortMenu ? 'rotate-90' : ''}`}
+                      aria-hidden="true"
+                    />
                   </button>
                   <AnimatePresence>
                     {showSortMenu && (
                       <motion.div
-                        initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                        role="listbox"
+                        aria-label="Sort options"
+                        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.97 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -4, scale: 0.97 }}
-                        transition={{ duration: 0.16 }}
-                        className="absolute right-0 top-10 z-50 w-44 rounded-xl border border-border bg-surface shadow-2xl overflow-hidden"
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.97 }}
+                        transition={{ duration: 0.14 }}
+                        className="absolute right-0 top-10 z-50 w-48 rounded-xl border border-border bg-surface shadow-elevated overflow-hidden py-1"
                       >
-                        {SORT_OPTIONS.map(opt => (
-                          <button
-                            key={opt.value}
-                            onClick={() => handleSortChange(opt.value)}
-                            className={`w-full px-4 py-2.5 text-xs font-mono text-left flex items-center gap-2 transition-colors ${
-                              sortBy === opt.value
-                                ? 'bg-amber/10 text-amber font-semibold'
-                                : 'text-muted hover:text-text hover:bg-surface2'
-                            }`}
-                          >
-                            {sortBy === opt.value && <Dot size={14} className="text-amber shrink-0" />}
-                            <span className={sortBy === opt.value ? '' : 'ml-4'}>{opt.label}</span>
-                          </button>
-                        ))}
+                        {SORT_OPTIONS.map((opt) => {
+                          const isSelected = sortBy === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => handleSortChange(opt.value)}
+                              className={`w-full px-3.5 py-2 text-xs font-mono text-left flex items-center gap-2 transition-colors ${
+                                isSelected
+                                  ? 'bg-emerald-50 text-emerald-800 font-semibold'
+                                  : 'text-ink-muted hover:text-ink hover:bg-canvas-subtle'
+                              }`}
+                            >
+                              {isSelected ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                              ) : (
+                                <span className="w-3.5 shrink-0" aria-hidden="true" />
+                              )}
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
                       </motion.div>
                     )}
                   </AnimatePresence>
                 </div>
 
                 {/* Per-page selector */}
-                <div className="flex items-center gap-1 h-8 px-2 rounded-lg border border-border bg-surface2/60">
-                  <span className="text-[10px] font-mono text-muted mr-1 hidden sm:inline">Per page:</span>
-                  {PER_PAGE_OPTIONS.map(n => (
+                <div className="flex items-center gap-1 h-8 px-2 rounded-lg border border-border bg-canvas-subtle">
+                  <span className="text-[11px] font-mono text-ink-muted mr-1 hidden sm:inline">Per page:</span>
+                  {PER_PAGE_OPTIONS.map((n) => (
                     <button
                       key={n}
+                      type="button"
+                      aria-label={`Show ${n} projects per page`}
+                      aria-pressed={itemsPerPage === n}
                       onClick={() => handlePerPageChange(n)}
-                      className={`w-7 h-6 rounded text-[10px] font-mono font-bold transition-all ${
+                      className={`w-7 h-6 rounded text-[11px] font-mono font-semibold transition-colors ${
                         itemsPerPage === n
-                          ? 'bg-amber text-ink'
-                          : 'text-muted hover:text-text'
+                          ? 'bg-emerald-700 text-white dark:bg-[#E8A33D] dark:text-[#0B0F14]'
+                          : 'text-ink-muted hover:text-ink'
                       }`}
                     >
                       {n}
@@ -472,20 +542,26 @@ export default function ProjectsPage() {
 
                 {/* Search */}
                 <div className="relative">
-                  <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                  <Search
+                    className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
-                    type="text"
+                    type="search"
+                    aria-label="Search projects by stack or title"
                     value={searchQuery}
-                    onChange={e => handleSearchChange(e.target.value)}
+                    onChange={(e) => handleSearchChange(e.target.value)}
                     placeholder="Search stack, title…"
-                    className="h-8 pl-8 pr-7 rounded-lg bg-surface2 border border-border text-xs font-mono text-text placeholder:text-muted/60 focus:border-cyan outline-none transition-colors w-48"
+                    className="h-8 pl-8 pr-7 rounded-lg bg-surface border border-border text-xs font-mono text-ink placeholder:text-ink-subtle focus:border-emerald-600 dark:focus:border-[#5FC8C8] outline-none transition-colors w-48"
                   />
                   {searchQuery && (
                     <button
+                      type="button"
+                      aria-label="Clear search query"
                       onClick={() => handleSearchChange('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-text"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
                     >
-                      <X size={12} />
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -493,69 +569,63 @@ export default function ProjectsPage() {
                 {/* Reset */}
                 {isFiltered && (
                   <button
+                    type="button"
                     onClick={resetAllFilters}
-                    className="h-8 px-2.5 text-xs font-mono text-amber hover:text-amber/80 flex items-center gap-1 transition-colors"
+                    className="h-8 px-2.5 rounded-lg text-xs font-mono text-emerald-700 hover:bg-emerald-50 font-semibold flex items-center gap-1 transition-colors"
                   >
-                    <X size={12} /> Reset
+                    <X className="w-3.5 h-3.5" aria-hidden="true" /> Reset
                   </button>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Bottom row: results summary + page info */}
-          <div className="px-5 py-3 border-t border-border/50 bg-surface2/30 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-muted">
+          {/* Bottom row: results summary */}
+          <div className="px-5 py-3 border-t border-border bg-canvas-subtle/60 rounded-b-2xl flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-ink-muted">
             <div className="flex items-center gap-4">
-              <span>
-                <span className="text-text font-semibold">{filteredProjects.length}</span> of <span className="text-text font-semibold">{projects.length}</span> projects
-                {isFiltered && <span className="text-amber ml-1.5">(filtered)</span>}
+              <span className="tabular-nums">
+                <span className="text-ink font-semibold">{filteredProjects.length}</span> of{' '}
+                <span className="text-ink font-semibold">{projects.length}</span> projects
+                {isFiltered && <span className="text-emerald-700 font-semibold ml-1.5">(filtered)</span>}
               </span>
               {onlyLiveDemos && (
-                <span className="text-green flex items-center gap-1">
-                  <CheckCircle2 size={11} /> Live filter on
+                <span className="text-emerald-700 flex items-center gap-1 font-medium">
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Live filter on
                 </span>
               )}
             </div>
             {totalPages > 1 && (
-              <span className="text-muted">
-                Page <span className="text-amber font-bold">{safePage}</span> / <span className="text-text font-bold">{totalPages}</span>
-                {' — '}
-                <span className="text-text font-semibold">{startIndex + 1}–{endIndex}</span> shown
+              <span className="text-ink-muted tabular-nums">
+                Page <span className="text-emerald-700 font-semibold">{safePage}</span> /{' '}
+                <span className="text-ink font-semibold">{totalPages}</span> —{' '}
+                <span className="text-ink font-semibold">
+                  {startIndex + 1}–{endIndex}
+                </span>{' '}
+                shown
               </span>
             )}
           </div>
-        </div>
+        </Card>
 
-        {/* ── Projects Grid ────────────────────────────────────────────────── */}
+        {/* Projects Grid */}
         <div ref={gridRef}>
           <h2 className="sr-only">Published Engineering Case Studies</h2>
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {Array.from({ length: itemsPerPage }).map((_, n) => <ProjectSkeleton key={n} />)}
+              {Array.from({ length: itemsPerPage }).map((_, n) => (
+                <ProjectSkeleton key={n} />
+              ))}
             </div>
           ) : pageProjects.length > 0 ? (
             <>
-              <motion.div
-                layout
-                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-              >
-                <AnimatePresence mode="popLayout">
-                  {pageProjects.map((project, idx) => (
-                    <motion.div
-                      key={project.id}
-                      layout
-                      initial={{ opacity: 0, y: 14, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      transition={{ duration: 0.28, delay: Math.min((idx % 3) * 0.04, 0.12), ease: STUDIO_EASE }}
-                    >
-                      <ProjectCard project={project} />
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </motion.div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {pageProjects.map((project) => (
+                  <div key={project.id || project.slug} className="h-full">
+                    <ProjectCard project={project} />
+                  </div>
+                ))}
+              </div>
 
-              {/* ── Pagination ──────────────────────────────────────────── */}
               <Pagination
                 currentPage={safePage}
                 totalPages={totalPages}
@@ -566,38 +636,29 @@ export default function ProjectsPage() {
               />
             </>
           ) : (
-            /* Empty state */
-            <div className="text-center py-24 border border-border rounded-2xl bg-surface/50">
-              <div className="w-16 h-16 rounded-2xl bg-surface2 border border-border mx-auto flex items-center justify-center mb-5">
-                <Search size={24} className="text-muted" />
-              </div>
-              <p className="font-display text-xl font-bold text-text mb-2">No matching projects</p>
-              <p className="text-sm text-muted mb-8 max-w-sm mx-auto">
-                No projects match your current search or filter. Try adjusting the category, search term, or live demo filter.
-              </p>
-              <button
-                onClick={resetAllFilters}
-                className="px-6 py-2.5 rounded-xl bg-surface2 border border-amber/40 text-xs font-mono text-amber hover:bg-surface3 transition-all shadow-sm"
-              >
-                reset_all_filters()
-              </button>
-            </div>
+            <EmptyState
+              icon={FolderSearch}
+              title="No matching projects"
+              description="No projects match your current search or filter. Try adjusting the category, search term, or live demo filter."
+              action={{ label: 'Reset All Filters', onClick: resetAllFilters }}
+            />
           )}
         </div>
 
-        {/* ── Quick Nav: Jump to page ───────────────────────────────────── */}
+        {/* Quick Nav: Jump to page */}
         {!loading && totalPages > 3 && (
-          <div className="mt-8 flex items-center justify-center gap-3">
-            <span className="text-xs font-mono text-muted">Jump to page:</span>
-            <div className="flex items-center gap-1.5">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
+          <div className="mt-8 flex items-center justify-center gap-3 flex-wrap">
+            <span className="text-xs font-mono text-ink-muted">Jump to page:</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                 <button
                   key={p}
+                  type="button"
                   onClick={() => handlePageChange(p)}
-                  className={`w-7 h-7 rounded-lg text-[10px] font-mono font-bold transition-all ${
+                  className={`w-7 h-7 rounded-lg text-[11px] font-mono font-semibold transition-colors ${
                     safePage === p
-                      ? 'bg-amber text-ink'
-                      : 'bg-surface2 border border-border text-muted hover:text-text hover:border-cyan/40'
+                      ? 'bg-emerald-700 text-white dark:bg-[#E8A33D] dark:text-[#0B0F14]'
+                      : 'bg-surface border border-border text-ink-muted hover:text-ink hover:border-emerald-300 dark:hover:border-[#5FC8C8]/40'
                   }`}
                 >
                   {p}
@@ -607,25 +668,23 @@ export default function ProjectsPage() {
           </div>
         )}
 
-        {/* ── CTA Banner ───────────────────────────────────────────────────── */}
-        <div className="mt-20 rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-surface2/50 relative overflow-hidden shadow-2xl">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-amber/5 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-60 h-60 bg-cyan/5 rounded-full blur-3xl pointer-events-none" />
-
+        {/* CTA Banner */}
+        <Card
+          variant="elevated"
+          className="mt-20 relative overflow-hidden bg-gradient-to-br from-surface via-surface to-emerald-50/60 dark:to-[#1A2230]/80"
+        >
           <div className="relative p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
             <div className="max-w-xl space-y-3">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-amber">
-                <Sparkles size={13} />
-                <span>Ready for your own production deployment?</span>
-              </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
+              <Badge variant="emerald" mono size="sm" icon={<Sparkles className="w-3 h-3" />}>
+                Ready for your own production deployment?
+              </Badge>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
                 Need a high-performance system engineered for your company?
               </h2>
-              <p className="text-xs sm:text-sm text-muted leading-relaxed">
-                Get an architectural blueprint, transparent scope breakdown, and upfront timeline directly from Akshat & Vasu within 24 hours.
+              <p className="text-sm text-ink-muted leading-relaxed">
+                Get an architectural blueprint, transparent scope breakdown, and upfront timeline directly from Akshat &amp; Vasu within 24 hours.
               </p>
 
-              {/* mini stat pills */}
               <div className="flex flex-wrap gap-2 pt-1">
                 {[
                   { icon: Rocket, label: `${projects.length || 0}+ shipped` },
@@ -634,42 +693,40 @@ export default function ProjectsPage() {
                     label: (() => {
                       const rated = projects.filter((p) => Number(p.customerRating) > 0);
                       if (!rated.length) return '5.0 client rating';
-                      const avg = rated.reduce((s, p) => s + Number(p.customerRating), 0) / rated.length;
+                      const avg =
+                        rated.reduce((s, p) => s + Number(p.customerRating), 0) / rated.length;
                       return `${avg.toFixed(1)} avg rating`;
-                    })()
+                    })(),
                   },
                   { icon: Eye, label: '<24h response' },
                   { icon: Code2, label: 'Day-1 repo transfer' },
                 ].map(({ icon: Icon, label }) => (
-                  <span key={label} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-surface2/60 text-[10px] font-mono text-muted">
-                    <Icon size={11} className="text-amber" />{label}
-                  </span>
+                  <Badge
+                    key={label}
+                    variant="outline"
+                    mono
+                    size="sm"
+                    icon={<Icon className="w-3 h-3 text-emerald-700" />}
+                  >
+                    {label}
+                  </Badge>
                 ))}
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
               <MagneticButton>
-                <Link
-                  viewTransition
-                  to="/contact"
-                  className="px-6 py-3 rounded-xl text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all text-center shadow-glow-amber btn-micro block"
-                >
+                <Button as={Link} viewTransition to="/contact" variant="primary" size="lg">
                   Discuss Your Architecture →
-                </Link>
+                </Button>
               </MagneticButton>
-              <Link
-                viewTransition
-                to="/services"
-                className="px-5 py-3 rounded-xl text-xs font-mono text-muted hover:text-text border border-border bg-surface2 text-center transition-colors btn-micro"
-              >
+              <Button as={Link} viewTransition to="/services" variant="outline" size="lg">
                 Explore Services
-              </Link>
+              </Button>
             </div>
           </div>
-        </div>
-
-      </div>{/* /container */}
+        </Card>
+      </div>
     </div>
   );
 }

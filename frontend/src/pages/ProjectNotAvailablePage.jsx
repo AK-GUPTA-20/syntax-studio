@@ -2,11 +2,19 @@ import React from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { ShieldAlert, ArrowLeft, Layers, Mail } from 'lucide-react';
 import SEO from '../components/SEO';
+import { Badge, Breadcrumbs, Button, Card } from '../components/ui';
 
 export default function ProjectNotAvailablePage() {
   const [searchParams] = useSearchParams();
   const projectSlug = searchParams.get('project') || '';
   const projectTitle = searchParams.get('title') || 'Requested Project';
+
+  let displayTitle = projectTitle;
+  try {
+    displayTitle = decodeURIComponent(projectTitle);
+  } catch {
+    displayTitle = projectTitle;
+  }
 
   return (
     <div className="relative pt-[116px] sm:pt-28 pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-clip">
@@ -16,96 +24,108 @@ export default function ProjectNotAvailablePage() {
         path="/not-available"
         noindex
       />
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-xs font-mono text-muted mb-8">
-        <Link to="/projects" className="hover:text-text flex items-center gap-1">
-          <ArrowLeft size={13} />
-          <span>~/projects</span>
-        </Link>
-        <span className="text-border">/</span>
-        <span className="text-amber truncate max-w-[200px] sm:max-w-none">404-deployment-not-available</span>
-      </div>
 
-      {/* Main Terminal Error Card */}
-      <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-2xl">
-        {/* Terminal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-border bg-surface2/70 font-mono text-xs">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-red/80 inline-block"></span>
-            <span className="w-3 h-3 rounded-full bg-amber/80 inline-block"></span>
-            <span className="w-3 h-3 rounded-full bg-green/80 inline-block"></span>
-            <span className="text-muted ml-2 truncate max-w-[170px] sm:max-w-none">syntax_edge_router // status_code: 404</span>
+      <Breadcrumbs
+        className="mb-8"
+        items={[
+          { label: 'Projects', to: '/projects' },
+          { label: 'Deployment Unavailable' },
+        ]}
+      />
+
+      <Card variant="elevated" className="overflow-hidden">
+        {/* Status Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-border bg-canvas-subtle font-mono text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0" aria-hidden="true" />
+            <span className="text-ink-muted ml-1.5 truncate">
+              syntax_edge_router // status_code: 404
+            </span>
           </div>
-          <span className="text-red font-semibold uppercase tracking-wider text-[11px] shrink-0">
+          <Badge variant="red" mono size="sm" className="uppercase tracking-wider">
             DEPLOYMENT_RESTRICTED
-          </span>
+          </Badge>
         </div>
 
         {/* Content */}
-        <div className="p-5 sm:p-8 lg:p-12 space-y-8">
+        <div className="p-6 sm:p-10 lg:p-12 space-y-8">
           <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-red/30 bg-red/10 text-xs font-mono text-red">
-              <ShieldAlert size={14} />
-              <span>// 404 — Public Deployment Not Available</span>
-            </div>
+            <Badge
+              variant="red"
+              mono
+              size="md"
+              icon={<ShieldAlert className="w-3.5 h-3.5" />}
+            >
+              404 — Public Deployment Not Available
+            </Badge>
 
-            <h1 className="font-display text-3xl sm:text-5xl font-bold text-text leading-tight">
+            <h1 className="font-display text-3xl sm:text-5xl font-bold text-ink leading-tight tracking-tight">
               Deployment Unavailable
             </h1>
 
-            <p className="text-base text-muted max-w-2xl leading-relaxed">
+            <p className="text-base text-ink-muted max-w-2xl leading-relaxed">
               The public deployment URL for{' '}
-              <span className="text-amber font-semibold">{decodeURIComponent(projectTitle)}</span>{' '}
+              <span className="text-emerald-800 font-semibold">{displayTitle}</span>{' '}
               is currently not accessible on the open web.
             </p>
           </div>
 
           {/* Diagnostic Details Box */}
-          <div className="p-6 rounded-xl border border-border bg-surface2/50 font-mono text-xs space-y-3">
-            <div className="text-cyan font-bold uppercase tracking-wider">// Technical Reason:</div>
-            <ul className="space-y-2 text-muted list-disc list-inside">
+          <div className="p-6 rounded-2xl border border-border bg-canvas-subtle space-y-3">
+            <div className="font-mono text-xs text-teal-700 font-bold uppercase tracking-wider">
+              // Technical Reason
+            </div>
+            <ul className="space-y-2.5 text-sm text-ink-muted list-disc list-inside leading-relaxed">
               <li>
-                <span className="text-text">Private Staging / Client VPC:</span> Built for private internal infrastructure or enterprise intranet.
+                <span className="text-ink font-semibold">Private Staging / Client VPC:</span> Built for private internal infrastructure or enterprise intranet.
               </li>
               <li>
-                <span className="text-text">Client Confidentiality:</span> Live instances are protected under non-disclosure agreements.
+                <span className="text-ink font-semibold">Client Confidentiality:</span> Live instances are protected under non-disclosure agreements.
               </li>
               <li>
-                <span className="text-text">Scheduled Architecture Maintenance:</span> The deployment instance is undergoing database or security upgrades.
+                <span className="text-ink font-semibold">Scheduled Architecture Maintenance:</span> The deployment instance is undergoing database or security upgrades.
               </li>
             </ul>
           </div>
 
           {/* Action Links */}
-          <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-border">
+          <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-border">
             {projectSlug && (
-              <Link
+              <Button
+                as={Link}
                 to={`/projects/${projectSlug}`}
-                className="px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all flex items-center gap-1.5 shadow-md"
+                variant="primary"
+                size="md"
+                leftIcon={<Layers className="w-4 h-4" />}
               >
-                <Layers size={14} />
-                <span>Read Technical Case Study</span>
-              </Link>
+                Read Technical Case Study
+              </Button>
             )}
 
-            <Link
+            <Button
+              as={Link}
               to="/projects"
-              className="px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-surface border border-border text-text hover:border-cyan/50 hover:text-cyan transition-all flex items-center gap-1.5"
+              variant="outline"
+              size="md"
+              leftIcon={<ArrowLeft className="w-4 h-4" />}
             >
-              <ArrowLeft size={14} />
-              <span>Browse All Projects</span>
-            </Link>
+              Browse All Projects
+            </Button>
 
-            <Link
+            <Button
+              as={Link}
               to="/contact"
-              className="px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-surface2 border border-border text-muted hover:text-text transition-all flex items-center gap-1.5"
+              variant="secondary"
+              size="md"
+              leftIcon={<Mail className="w-4 h-4" />}
             >
-              <Mail size={14} />
-              <span>Request Private Demo</span>
-            </Link>
+              Request Private Demo
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

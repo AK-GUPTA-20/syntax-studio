@@ -1,29 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowUpRight,
-  Github,
-  Linkedin,
-  Mail,
-  CheckCircle2,
   Shield,
-  Code,
   Cpu,
   Sparkles,
   Zap,
-  Lock,
   GitBranch,
   Layers,
-  MessageSquare
+  MessageSquare,
 } from 'lucide-react';
 import { getTeam, getSettings } from '../api/client';
 import TeamCard from '../components/TeamCard';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
-import { Reveal, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { Reveal, KineticText } from '../components/MotionPrimitives';
 import { useGsapScrollChoreography } from '../motion/useSmoothScrollAndGsap';
+import { Badge, Button, Card } from '../components/ui';
 
 const ADVANTAGE_ICONS = [MessageSquare, Cpu, GitBranch, Shield, Zap, Layers];
-const ADVANTAGE_COLORS = ['text-cyan', 'text-amber', 'text-green', 'text-cyan', 'text-amber'];
 
 export default function TeamPage() {
   const [team, setTeam] = useState([]);
@@ -75,26 +68,35 @@ export default function TeamPage() {
         imageAlt="Syntax Studio Founders — Akshat Gupta & Vasu Singhal"
         structuredData={teamSchema}
       />
-      {/* Ambient background glow */}
+
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div data-gsap-parallax="-24" className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[680px] h-[260px] rounded-full pointer-events-none" />
+        <div
+          data-gsap-parallax="-24"
+          className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[680px] h-[260px] rounded-full pointer-events-none"
+        />
       </div>
 
       {/* Page Header */}
       <div className="max-w-4xl mb-14">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-2 text-xs font-mono mb-4 text-cyan">
-          <Sparkles size={13} className="text-cyan motion-safe:animate-pulse" />
-          <span>{settings?.teamPageBadge || "// The Engineers Behind Syntax Studio"}</span>
-        </div>
-        <h1 className="font-display text-4xl sm:text-6xl font-bold text-text mb-5 leading-tight tracking-tight">
+        <Badge
+          variant="emerald"
+          mono
+          size="md"
+          icon={<Sparkles className="w-3.5 h-3.5" />}
+          className="mb-4"
+        >
+          {settings?.teamPageBadge || '// The Engineers Behind Syntax Studio'}
+        </Badge>
+        <h1 className="font-display text-4xl sm:text-6xl font-bold text-ink mb-5 leading-tight tracking-tight">
           <KineticText
-            text={settings?.teamPageTitle || "Meet the Founders & Core Engineers"}
+            text={settings?.teamPageTitle || 'Meet the Founders & Core Engineers'}
             highlightWords={['Founders', 'Core', 'Engineers']}
-            highlightClassName="gradient-text-amber"
+            highlightClassName="gradient-text-emerald"
           />
         </h1>
-        <p className="text-base sm:text-lg text-muted leading-relaxed max-w-2xl font-sans">
-          {settings?.teamPageSubtitle || "We are a tight-knit 2-person studio. When you work with us, you speak directly with the engineers architecting your database and designing your UI. No account managers, no junior subcontractors, no miscommunication."}
+        <p className="text-base sm:text-lg text-ink-muted leading-relaxed max-w-2xl font-sans">
+          {settings?.teamPageSubtitle ||
+            'We are a tight-knit 2-person studio. When you work with us, you speak directly with the engineers architecting your database and designing your UI. No account managers, no junior subcontractors, no miscommunication.'}
         </p>
       </div>
 
@@ -108,68 +110,76 @@ export default function TeamPage() {
         ))}
       </div>
 
-      {/* Why a 2-Person Studio Works Better (Dynamic from settings.advantages) */}
+      {/* Why a 2-Person Studio Works Better */}
       {advantages.length > 0 && (
-        <div className="p-5 sm:p-8 lg:p-12 rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-surface2/40 mb-20 shadow-xl">
+        <Card
+          variant="elevated"
+          className="p-6 sm:p-8 lg:p-12 bg-gradient-to-br from-surface via-surface to-emerald-50/40 dark:to-[#1A2230]/80 mb-20"
+        >
           <div className="max-w-2xl mb-10">
-            <p className="font-mono text-xs text-amber uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <Zap size={14} />
-              <span>{settings?.advantageBadge || "// The 2-Person Advantage"}</span>
-            </p>
-            <h2 className="font-display text-2xl sm:text-4xl font-bold text-text mb-3">
-              {settings?.advantageTitle || "Why Working Directly With Founders Wins"}
+            <Badge
+              variant="emerald"
+              mono
+              size="sm"
+              icon={<Zap className="w-3.5 h-3.5" />}
+              className="mb-3 uppercase tracking-wider"
+            >
+              {settings?.advantageBadge || '// The 2-Person Advantage'}
+            </Badge>
+            <h2 className="font-display text-2xl sm:text-4xl font-bold text-ink mb-3 tracking-tight">
+              {settings?.advantageTitle || 'Why Working Directly With Founders Wins'}
             </h2>
-            <p className="text-sm text-muted font-sans">
-              {settings?.advantageSubtitle || "Large agencies bill for layers of middle management. We deliver code."}
+            <p className="text-sm text-ink-muted font-sans leading-relaxed">
+              {settings?.advantageSubtitle ||
+                'Large agencies bill for layers of middle management. We deliver code.'}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {advantages.map((adv, idx) => {
               const IconComponent = ADVANTAGE_ICONS[idx % ADVANTAGE_ICONS.length];
-              const colorClass = ADVANTAGE_COLORS[idx % ADVANTAGE_COLORS.length];
               return (
-                <div key={idx} className="p-6 rounded-xl border border-border bg-surface hover:border-border/80 transition-all hover-lift">
-                  <div className={`w-9 h-9 rounded-lg bg-surface2 border border-border flex items-center justify-center ${colorClass} mb-3.5 font-mono shadow-sm`}>
-                    <IconComponent size={18} />
+                <Card key={idx} variant="interactive" padding="md">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 mb-3.5">
+                    <IconComponent className="w-4 h-4" aria-hidden="true" />
                   </div>
-                  <h3 className="font-display font-semibold text-text text-base mb-1.5">
+                  <h3 className="font-display font-semibold text-ink text-base mb-1.5">
                     {adv.title}
                   </h3>
-                  <p className="text-xs text-muted leading-relaxed font-sans">
+                  <p className="text-xs sm:text-sm text-ink-muted leading-relaxed font-sans">
                     {adv.desc}
                   </p>
-                </div>
+                </Card>
               );
             })}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* CTA Section */}
-      <div className="p-8 sm:p-12 rounded-2xl border border-border bg-surface text-center max-w-3xl mx-auto space-y-4 shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-1/4 w-60 h-60 bg-amber/5 rounded-full blur-3xl pointer-events-none" />
-        <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
-          {settings?.teamCtaTitle || `Want to discuss a project with ${team.map(m => m.name.split(' ')[0]).join(' or ') || 'the founders'}?`}
+      <Card
+        variant="elevated"
+        className="p-8 sm:p-12 text-center max-w-3xl mx-auto space-y-4 bg-gradient-to-br from-surface via-surface to-emerald-50/70 dark:to-[#1A2230]/80"
+      >
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+          {settings?.teamCtaTitle ||
+            `Want to discuss a project with ${
+              team.map((m) => m.name.split(' ')[0]).join(' or ') || 'the founders'
+            }?`}
         </h2>
-        <p className="text-xs sm:text-sm text-muted max-w-xl mx-auto leading-relaxed font-sans">
-          {settings?.teamCtaSubtitle || "Schedule an introductory technical discovery session to review your scope and get a guaranteed 24-hour turnaround plan."}
+        <p className="text-sm text-ink-muted max-w-xl mx-auto leading-relaxed font-sans">
+          {settings?.teamCtaSubtitle ||
+            'Schedule an introductory technical discovery session to review your scope and get a guaranteed 24-hour turnaround plan.'}
         </p>
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Link
-            to="/contact"
-            className="inline-flex items-center gap-2 px-7 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-glow-amber/20 shadow-md active:scale-95"
-          >
-            <span>Book Technical Discovery →</span>
-          </Link>
-          <Link
-            to="/projects"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-xs font-mono text-muted hover:text-text border border-border bg-surface2 transition-colors"
-          >
-            <span>Inspect All Projects</span>
-          </Link>
+          <Button as={Link} to="/contact" variant="primary" size="lg">
+            Book Technical Discovery →
+          </Button>
+          <Button as={Link} to="/projects" variant="outline" size="lg">
+            Inspect All Projects
+          </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

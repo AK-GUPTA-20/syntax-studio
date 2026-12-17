@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Save,
   Plus,
@@ -14,22 +14,30 @@ import {
   HelpCircle,
   FolderPlus,
   Search,
-  CheckCircle,
-  AlertCircle,
   RotateCcw,
-  ChevronRight,
   Info,
   Layers,
   FileText,
-  PlusCircle,
-  ExternalLink,
   Tag,
-  Percent,
   Calculator,
   CreditCard,
-  Wallet
+  AlertTriangle,
 } from 'lucide-react';
 import ImageUploader from './ImageUploader';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  ConfirmDialog,
+  EmptyState,
+  Input,
+  Modal,
+  Select,
+  Switch,
+  Textarea,
+  useToast,
+} from './ui';
 
 const DEFAULT_ESTIMATOR_CONFIG = {
   enabled: true,
@@ -42,7 +50,7 @@ const DEFAULT_ESTIMATOR_CONFIG = {
       basePrice: 12000,
       baseWeeks: 3,
       iconName: 'Layers',
-      recommendedStack: ['Next.js', 'Node.js', 'Razorpay', 'Firestore', 'Tailwind']
+      recommendedStack: ['Next.js', 'Node.js', 'Razorpay', 'Firestore', 'Tailwind'],
     },
     {
       id: 'saas',
@@ -51,7 +59,7 @@ const DEFAULT_ESTIMATOR_CONFIG = {
       basePrice: 18000,
       baseWeeks: 4,
       iconName: 'Cpu',
-      recommendedStack: ['React', 'Express', 'JWT Auth', 'PostgreSQL/Firestore', 'Stripe']
+      recommendedStack: ['React', 'Express', 'JWT Auth', 'PostgreSQL/Firestore', 'Stripe'],
     },
     {
       id: 'website',
@@ -60,7 +68,7 @@ const DEFAULT_ESTIMATOR_CONFIG = {
       basePrice: 8000,
       baseWeeks: 2,
       iconName: 'Code2',
-      recommendedStack: ['Vite', 'React', 'Framer Motion', 'Tailwind CSS', 'Vercel']
+      recommendedStack: ['Vite', 'React', 'Framer Motion', 'Tailwind CSS', 'Vercel'],
     },
     {
       id: 'backend',
@@ -69,8 +77,8 @@ const DEFAULT_ESTIMATOR_CONFIG = {
       basePrice: 14000,
       baseWeeks: 3,
       iconName: 'Database',
-      recommendedStack: ['Node.js', 'Express', 'Redis', 'Firebase Admin', 'Docker']
-    }
+      recommendedStack: ['Node.js', 'Express', 'Redis', 'Firebase Admin', 'Docker'],
+    },
   ],
   featureAddons: [
     { id: 'auth', label: 'Auth & Role Permissions', price: 2000, days: 3 },
@@ -80,13 +88,13 @@ const DEFAULT_ESTIMATOR_CONFIG = {
     { id: 'admin', label: 'Executive Admin Dashboard', price: 3500, days: 4 },
     { id: 'media', label: 'ImageKit / Cloud CDN Delivery', price: 1500, days: 2 },
     { id: 'seo', label: 'Enterprise SEO & Schema Markup', price: 1800, days: 2 },
-    { id: 'audit', label: 'Bank-Grade Security Hardening', price: 2200, days: 3 }
+    { id: 'audit', label: 'Bank-Grade Security Hardening', price: 2200, days: 3 },
   ],
   timelineSpeeds: [
     { id: 'standard', label: 'Standard Delivery', multiplier: 1.0, badge: 'Standard Sprint', description: 'Balanced sprints with comprehensive unit testing.' },
     { id: 'express', label: 'Accelerated Pace', multiplier: 1.25, badge: '25% Faster', description: 'Dedicated daily pair-programming velocity.' },
-    { id: 'urgent', label: 'Rapid Prototype / MVP', multiplier: 1.5, badge: 'Priority Sprint', description: 'Fastest track with prioritized architecture delivery.' }
-  ]
+    { id: 'urgent', label: 'Rapid Prototype / MVP', multiplier: 1.5, badge: 'Priority Sprint', description: 'Fastest track with prioritized architecture delivery.' },
+  ],
 };
 
 const DEFAULT_PAYMENT_DETAILS = {
@@ -99,7 +107,7 @@ const DEFAULT_PAYMENT_DETAILS = {
   acceptedMethods: [
     'UPI / QR Code',
     'Bank Transfer (NEFT / IMPS / RTGS)',
-    'Razorpay / Credit & Debit Cards'
+    'Razorpay / Credit & Debit Cards',
   ],
   upiId: '',
   upiMerchantName: 'Syntax Studio',
@@ -118,10 +126,10 @@ const DEFAULT_PAYMENT_DETAILS = {
   milestoneBreakdown: [
     { label: 'Project Kickoff & Architecture', percentage: 40, note: 'Payable upon scope sign-off' },
     { label: 'Mid-Sprint Staging Preview', percentage: 30, note: 'Payable upon staging approval' },
-    { label: 'Production Launch & IP Handover', percentage: 30, note: 'Payable prior to final repo transfer' }
+    { label: 'Production Launch & IP Handover', percentage: 30, note: 'Payable prior to final repo transfer' },
   ],
   billingEmail: '',
-  paymentNotes: 'All milestone payments include an official invoice. 100% source code & IP ownership transfers upon final settlement.'
+  paymentNotes: 'All milestone payments include an official invoice. 100% source code & IP ownership transfers upon final settlement.',
 };
 
 export default function StudioSettingsManager({
@@ -131,9 +139,9 @@ export default function StudioSettingsManager({
   saving = false,
   showToast,
   token = '',
-  initialSubTab = 'identity'
+  initialSubTab = 'identity',
 }) {
-  // Sub-setting navigation tabs
+  const toast = useToast();
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab || 'identity');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -143,7 +151,6 @@ export default function StudioSettingsManager({
     }
   }, [initialSubTab]);
 
-  // Modals for Custom Sections and Custom Settings
   const [showAddSectionModal, setShowAddSectionModal] = useState(false);
   const [newSectionName, setNewSectionName] = useState('');
   const [newSectionDesc, setNewSectionDesc] = useState('');
@@ -154,15 +161,31 @@ export default function StudioSettingsManager({
     key: '',
     label: '',
     value: '',
-    type: 'text'
+    type: 'text',
   });
 
-  // Track initial state to detect dirty changes
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    title: '',
+    description: '',
+    onConfirm: null,
+  });
+
   const [isDirty, setIsDirty] = useState(false);
+  const [validationError, setValidationError] = useState('');
+
+  const notify = (msg, variant = 'info') => {
+    if (showToast) {
+      showToast(msg, variant);
+    } else {
+      toast[variant]?.(msg) || toast(msg);
+    }
+  };
 
   const updateSetting = (key, value) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
     setIsDirty(true);
+    setValidationError('');
   };
 
   const estimatorConfig = {
@@ -176,7 +199,7 @@ export default function StudioSettingsManager({
       : DEFAULT_ESTIMATOR_CONFIG.featureAddons,
     timelineSpeeds: settings?.estimatorConfig?.timelineSpeeds?.length
       ? settings.estimatorConfig.timelineSpeeds
-      : DEFAULT_ESTIMATOR_CONFIG.timelineSpeeds
+      : DEFAULT_ESTIMATOR_CONFIG.timelineSpeeds,
   };
 
   const paymentDetails = {
@@ -187,7 +210,7 @@ export default function StudioSettingsManager({
       : DEFAULT_PAYMENT_DETAILS.milestoneBreakdown,
     acceptedMethods: settings?.paymentDetails?.acceptedMethods?.length
       ? settings.paymentDetails.acceptedMethods
-      : DEFAULT_PAYMENT_DETAILS.acceptedMethods
+      : DEFAULT_PAYMENT_DETAILS.acceptedMethods,
   };
 
   const updateEstimator = (patch) => {
@@ -198,126 +221,37 @@ export default function StudioSettingsManager({
     updateSetting('paymentDetails', { ...paymentDetails, ...patch });
   };
 
-  // Sub-settings definition
+  const milestoneTotal = useMemo(
+    () =>
+      (paymentDetails.milestoneBreakdown || []).reduce(
+        (sum, m) => sum + (Number(m.percentage) || 0),
+        0
+      ),
+    [paymentDetails.milestoneBreakdown]
+  );
+
   const subSections = useMemo(
     () => [
-      {
-        id: 'identity',
-        label: 'Identity & Hero',
-        desc: 'Brand name, hero headlines, contact info & CTA',
-        icon: Sliders,
-        badge: 'Core'
-      },
-      {
-        id: 'estimator',
-        label: 'Estimator Pricing',
-        desc: 'Base platform prices, add-ons & sprint multipliers',
-        icon: Calculator,
-        badge: `${settings?.estimatorConfig?.projectTypes?.length || DEFAULT_ESTIMATOR_CONFIG.projectTypes.length} Types`
-      },
-      {
-        id: 'payment',
-        label: 'Payment & Billing',
-        desc: 'UPI, QR, bank details, GST, milestones & budget ranges',
-        icon: CreditCard,
-        badge: settings?.paymentDetails?.enabled === false ? 'Hidden' : 'Active'
-      },
-      {
-        id: 'tiers',
-        label: 'Engagement Tiers',
-        desc: 'Pricing tiers displayed on services page',
-        icon: Layers,
-        badge: `${(settings?.engagementTiers || []).length} Tiers`
-      },
-      {
-        id: 'discounts',
-        label: 'Promo Codes & Offers',
-        desc: 'Inquiry discount codes, percentage & promotional offers',
-        icon: Tag,
-        badge: `${settings?.discountPercentage ?? 10}% OFF`
-      },
-      {
-        id: 'capabilities',
-        label: 'Capabilities',
-        desc: 'Section headers & prioritized capability cards',
-        icon: Zap,
-        badge: `${settings?.capabilities?.length || 0} items`
-      },
-      {
-        id: 'branding',
-        label: 'Academic & Tech Stack',
-        desc: 'Colleges, primary stack & footer settings',
-        icon: GraduationCap,
-        badge: 'Branding'
-      },
-      {
-        id: 'homepage',
-        label: 'Homepage Sections',
-        desc: 'Featured projects, services preview & arsenal',
-        icon: Home,
-        badge: '5 Sections'
-      },
-      {
-        id: 'subpages',
-        label: 'Subpages Headers',
-        desc: 'About, services, team & contact page banners',
-        icon: Layout,
-        badge: '4 Pages'
-      },
-      {
-        id: 'commitments',
-        label: 'Commitments',
-        desc: 'Guarantees on contact page sidebar',
-        icon: ShieldCheck,
-        badge: `${settings?.commitments?.length || 0} items`
-      },
-      {
-        id: 'principles',
-        label: 'Core Principles',
-        desc: 'Four engineering pillars on /about',
-        icon: Sparkles,
-        badge: `${settings?.values?.length || 0} items`
-      },
-      {
-        id: 'advantages',
-        label: 'Founder Advantages',
-        desc: 'Why working with founders wins on /team',
-        icon: Users,
-        badge: `${settings?.advantages?.length || 0} items`
-      },
-      {
-        id: 'faqs',
-        label: 'FAQ Manager',
-        desc: 'Frequently asked questions on /services',
-        icon: HelpCircle,
-        badge: `${settings?.faqs?.length || 0} items`
-      },
-      {
-        id: 'cro',
-        label: 'Blueprint & Metrics',
-        desc: 'Unlockable case study, contact stats & SLA badges',
-        icon: Sparkles,
-        badge: settings?.unlockableCaseStudy?.enabled === false ? 'Hidden' : 'Active'
-      },
-      {
-        id: 'terms',
-        label: 'Terms & Conditions',
-        desc: 'Legal terms shown on contact form & terms page',
-        icon: FileText,
-        badge: settings?.termsAndConditions ? 'Published' : 'Draft'
-      },
-      {
-        id: 'custom',
-        label: 'Custom Sections & Settings',
-        desc: 'Create new sections & custom key-value settings',
-        icon: FolderPlus,
-        badge: `${(settings?.customSections || []).length} Sections`
-      }
+      { id: 'identity', label: 'Identity & Hero', desc: 'Brand name, headlines & contact info', icon: Sliders, badge: 'Core' },
+      { id: 'estimator', label: 'Estimator Pricing', desc: 'Platform base rates, add-ons & multipliers', icon: Calculator, badge: `${settings?.estimatorConfig?.projectTypes?.length || DEFAULT_ESTIMATOR_CONFIG.projectTypes.length} Types` },
+      { id: 'payment', label: 'Payment & Billing', desc: 'UPI, QR, bank details, GST & milestones', icon: CreditCard, badge: settings?.paymentDetails?.enabled === false ? 'Hidden' : 'Active' },
+      { id: 'tiers', label: 'Engagement Tiers', desc: 'Pricing tiers displayed on /services', icon: Layers, badge: `${(settings?.engagementTiers || []).length} Tiers` },
+      { id: 'discounts', label: 'Promo Codes & Offers', desc: 'Inquiry discount codes & offers', icon: Tag, badge: `${settings?.discountPercentage ?? 10}% OFF` },
+      { id: 'capabilities', label: 'Capabilities', desc: 'Section headers & capability cards', icon: Zap, badge: `${settings?.capabilities?.length || 0} items` },
+      { id: 'branding', label: 'Academic & Tech Stack', desc: 'Colleges, stack & footer settings', icon: GraduationCap, badge: 'Branding' },
+      { id: 'homepage', label: 'Homepage Sections', desc: 'Featured projects, services & arsenal', icon: Home, badge: '5 Sections' },
+      { id: 'subpages', label: 'Subpages Headers', desc: 'About, services, team & contact banners', icon: Layout, badge: '4 Pages' },
+      { id: 'commitments', label: 'Commitments', desc: 'Guarantees on contact sidebar', icon: ShieldCheck, badge: `${settings?.commitments?.length || 0} items` },
+      { id: 'principles', label: 'Core Principles', desc: 'Four engineering pillars on /about', icon: Sparkles, badge: `${settings?.values?.length || 0} items` },
+      { id: 'advantages', label: 'Founder Advantages', desc: 'Why founders win on /team', icon: Users, badge: `${settings?.advantages?.length || 0} items` },
+      { id: 'faqs', label: 'FAQ Manager', desc: 'Frequently asked questions on /services', icon: HelpCircle, badge: `${settings?.faqs?.length || 0} items` },
+      { id: 'cro', label: 'Blueprint & Metrics', desc: 'Unlockable case study & SLA badges', icon: Sparkles, badge: settings?.unlockableCaseStudy?.enabled === false ? 'Hidden' : 'Active' },
+      { id: 'terms', label: 'Terms & Conditions', desc: 'Legal terms on contact & /terms', icon: FileText, badge: settings?.termsAndConditions ? 'Published' : 'Draft' },
+      { id: 'custom', label: 'Custom Sections', desc: 'Custom key-value settings sections', icon: FolderPlus, badge: `${(settings?.customSections || []).length} Sections` },
     ],
     [settings]
   );
 
-  // Filter sub-settings if user searches
   const filteredSubSections = useMemo(() => {
     if (!searchQuery.trim()) return subSections;
     const q = searchQuery.toLowerCase();
@@ -329,7 +263,29 @@ export default function StudioSettingsManager({
     );
   }, [subSections, searchQuery]);
 
-  // Handler to add a brand-new Custom Section
+  const handleSaveForm = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    setValidationError('');
+
+    if (!settings?.companyName?.trim()) {
+      setValidationError('Company name in Identity & Hero cannot be empty.');
+      setActiveSubTab('identity');
+      notify('Company name is required before saving.', 'warning');
+      return;
+    }
+
+    const discountPct = Number(settings?.discountPercentage ?? 10);
+    if (discountPct < 0 || discountPct > 100) {
+      setValidationError('Discount percentage must be between 0 and 100.');
+      setActiveSubTab('discounts');
+      notify('Invalid discount percentage (must be 0–100%).', 'warning');
+      return;
+    }
+
+    await onSave(e);
+    setIsDirty(false);
+  };
+
   const handleAddCustomSection = (e) => {
     e.preventDefault();
     if (!newSectionName.trim()) return;
@@ -338,26 +294,30 @@ export default function StudioSettingsManager({
       id: `sec_${Date.now()}`,
       name: newSectionName.trim(),
       description: newSectionDesc.trim(),
-      fields: []
+      fields: [],
     };
 
-    const updatedSections = [...(settings?.customSections || []), newSec];
-    updateSetting('customSections', updatedSections);
+    updateSetting('customSections', [...(settings?.customSections || []), newSec]);
     setNewSectionName('');
     setNewSectionDesc('');
     setShowAddSectionModal(false);
-    if (showToast) showToast(`New settings section "${newSec.name}" created!`);
+    notify(`New settings section "${newSec.name}" created!`, 'success');
   };
 
-  // Handler to delete a Custom Section
-  const handleDeleteCustomSection = (secId) => {
-    if (!window.confirm('Delete this custom settings section and all its fields?')) return;
-    const updated = (settings?.customSections || []).filter((s) => s.id !== secId);
-    updateSetting('customSections', updated);
-    if (showToast) showToast('Custom section removed');
+  const handleDeleteCustomSection = (secId, secName) => {
+    setConfirmState({
+      open: true,
+      title: 'Delete Custom Section',
+      description: `Remove "${secName || 'this section'}" and all of its custom fields? Remember to click Save All Settings to publish.`,
+      onConfirm: () => {
+        const updated = (settings?.customSections || []).filter((s) => s.id !== secId);
+        updateSetting('customSections', updated);
+        setConfirmState({ open: false, title: '', description: '', onConfirm: null });
+        notify('Custom section removed', 'info');
+      },
+    });
   };
 
-  // Handler to add a custom field into a section
   const handleAddCustomField = (e) => {
     e.preventDefault();
     if (!newFieldData.key.trim() || !newFieldData.label.trim()) return;
@@ -368,7 +328,7 @@ export default function StudioSettingsManager({
       key: sanitizedKey,
       label: newFieldData.label.trim(),
       value: newFieldData.value,
-      type: newFieldData.type || 'text'
+      type: newFieldData.type || 'text',
     };
 
     const sections = [...(settings?.customSections || [])];
@@ -377,463 +337,415 @@ export default function StudioSettingsManager({
     if (secIndex >= 0) {
       sections[secIndex] = {
         ...sections[secIndex],
-        fields: [...(sections[secIndex].fields || []), fieldItem]
+        fields: [...(sections[secIndex].fields || []), fieldItem],
       };
     } else {
-      // Default fallback section
       sections.push({
         id: `sec_${Date.now()}`,
         name: 'General Additional Settings',
         description: 'User-defined custom parameters',
-        fields: [fieldItem]
+        fields: [fieldItem],
       });
     }
 
     updateSetting('customSections', sections);
     setNewFieldData({ key: '', label: '', value: '', type: 'text' });
     setShowAddFieldModal(false);
-    if (showToast) showToast(`Setting "${fieldItem.label}" added!`);
+    notify(`Setting "${fieldItem.label}" added!`, 'success');
   };
 
-  // Handler to update a custom field's value
   const handleUpdateCustomFieldValue = (secId, fieldId, newValue) => {
     const sections = (settings?.customSections || []).map((sec) => {
       if (sec.id !== secId) return sec;
       return {
         ...sec,
-        fields: (sec.fields || []).map((f) => (f.id === fieldId ? { ...f, value: newValue } : f))
+        fields: (sec.fields || []).map((f) => (f.id === fieldId ? { ...f, value: newValue } : f)),
       };
     });
     updateSetting('customSections', sections);
   };
 
-  // Handler to delete a custom field
   const handleDeleteCustomField = (secId, fieldId) => {
     const sections = (settings?.customSections || []).map((sec) => {
       if (sec.id !== secId) return sec;
       return {
         ...sec,
-        fields: (sec.fields || []).filter((f) => f.id !== fieldId)
+        fields: (sec.fields || []).filter((f) => f.id !== fieldId),
       };
     });
     updateSetting('customSections', sections);
-    if (showToast) showToast('Custom field deleted');
+    notify('Custom field deleted', 'info');
   };
 
   const activeSectionObj = subSections.find((s) => s.id === activeSubTab) || subSections[0];
 
   return (
     <div className="space-y-6">
-      {/* Top Header & Save Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-2xl border border-border bg-surface">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="p-1.5 rounded-lg bg-amber/10 border border-amber/30 text-amber">
-              <Sliders size={18} />
-            </span>
-            <h2 className="font-display text-xl font-bold text-text">
-              Studio Configuration & Settings
-            </h2>
-            {isDirty && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber text-ink font-bold animate-pulse">
-                Unsaved Changes
-              </span>
-            )}
+      {/* Top Toolbar */}
+      <Card>
+        <CardContent className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 dark:bg-[#E8A33D]/15 dark:border-[#E8A33D]/35 dark:text-[#E8A33D] flex items-center justify-center">
+                <Sliders className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <h2 className="font-display text-xl font-bold text-ink">
+                Studio Configuration &amp; Settings
+              </h2>
+              {isDirty && (
+                <Badge variant="amber" size="sm" dot>
+                  Unsaved Changes
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm text-ink-muted">
+              Manage global branding, estimator rates, payment channels, engagement tiers, and custom fields.
+            </p>
           </div>
-          <p className="text-xs font-mono text-muted">
-            Divided into 12 structured sub-settings. Modify branding, section titles, capabilities, or add new custom sections.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => {
+                setTargetSectionId(settings?.customSections?.[0]?.id || 'default');
+                setShowAddFieldModal(true);
+              }}
+            >
+              Add Custom Setting
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<FolderPlus className="w-3.5 h-3.5" />}
+              onClick={() => setShowAddSectionModal(true)}
+            >
+              New Section
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={saving}
+              leftIcon={<Save className="w-3.5 h-3.5" />}
+              onClick={handleSaveForm}
+            >
+              {saving ? 'Saving...' : 'Save All Settings'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {validationError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 dark:bg-[#EF6E6E]/10 dark:border-[#EF6E6E]/35 dark:text-[#EF6E6E] text-sm flex items-center gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{validationError}</span>
         </div>
+      )}
 
-        {/* Global Action Buttons */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setTargetSectionId(settings?.customSections?.[0]?.id || 'default');
-              setShowAddFieldModal(true);
-            }}
-            className="px-3.5 py-2 rounded-lg bg-surface2 border border-border text-xs font-mono text-cyan hover:border-cyan/50 hover:bg-cyan/5 transition-all flex items-center gap-1.5"
-            title="Add a new custom setting field"
-          >
-            <Plus size={14} />
-            <span>Add Custom Setting</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowAddSectionModal(true)}
-            className="px-3.5 py-2 rounded-lg bg-surface2 border border-border text-xs font-mono text-text hover:border-amber/50 hover:bg-amber/5 transition-all flex items-center gap-1.5"
-            title="Create a new settings section"
-          >
-            <FolderPlus size={14} className="text-amber" />
-            <span>New Section</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={async (e) => {
-              await onSave(e);
-              setIsDirty(false);
-            }}
-            disabled={saving}
-            className="px-6 py-2 rounded-lg bg-amber text-ink text-xs font-mono font-bold hover:bg-amber/90 disabled:opacity-50 transition-all flex items-center gap-2 shadow-md active:scale-95 shrink-0"
-          >
-            <Save size={15} />
-            <span>{saving ? 'saving_all()...' : 'Save All Settings'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Settings Layout: Sub-setting Navigation Tabs + Form Content */}
+      {/* Main Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Sub-settings Navigation Sidebar */}
+        {/* Left Sub-settings Directory */}
         <div className="lg:col-span-4 space-y-3">
-          {/* Search Sub-settings */}
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-3 text-muted" />
-            <input
-              type="text"
-              placeholder="Search setting sections..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface border border-border text-xs text-text font-mono focus:border-amber focus:outline-none"
-            />
-          </div>
+          <Input
+            aria-label="Search setting sections"
+            leftIcon={<Search className="w-4 h-4" />}
+            placeholder="Search setting sections..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
 
-          <div className="rounded-2xl border border-border bg-surface p-2 space-y-1">
-            <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-muted font-bold flex justify-between items-center">
+          <Card className="p-2 space-y-1">
+            <div className="px-3 py-2 text-[11px] font-mono uppercase tracking-wider text-ink-muted font-semibold flex justify-between items-center">
               <span>Sub-Settings Directory</span>
               <span>{subSections.length} Sections</span>
             </div>
 
-            {filteredSubSections.map((sub) => {
-              const Icon = sub.icon;
-              const isActive = activeSubTab === sub.id;
-              return (
-                <button
-                  key={sub.id}
-                  type="button"
-                  onClick={() => setActiveSubTab(sub.id)}
-                  className={`w-full p-3 rounded-xl text-left transition-all flex items-center justify-between group ${
-                    isActive
-                      ? 'bg-amber/15 border border-amber/40 text-amber'
-                      : 'hover:bg-surface2/60 border border-transparent text-muted hover:text-text'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon size={16} className={`shrink-0 ${isActive ? 'text-amber' : 'text-muted group-hover:text-cyan'}`} />
-                    <div className="min-w-0">
-                      <p className={`font-mono text-xs font-semibold truncate ${isActive ? 'text-amber' : 'text-text'}`}>
-                        {sub.label}
-                      </p>
-                      <p className="text-[10px] text-muted truncate">{sub.desc}</p>
-                    </div>
-                  </div>
-                  <span
-                    className={`ml-2 px-2 py-0.5 rounded text-[10px] font-mono shrink-0 ${
+            <nav aria-label="Settings sections" className="space-y-1">
+              {filteredSubSections.map((sub) => {
+                const Icon = sub.icon;
+                const isActive = activeSubTab === sub.id;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setActiveSubTab(sub.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={[
+                      'w-full p-2.5 rounded-xl text-left transition-colors flex items-center justify-between gap-2 group',
                       isActive
-                        ? 'bg-amber text-ink font-bold'
-                        : 'bg-surface2 text-muted border border-border'
-                    }`}
+                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-900 dark:bg-[#E8A33D]/15 dark:border-[#E8A33D]/40 dark:text-[#E8A33D]'
+                        : 'hover:bg-canvas-subtle border border-transparent text-ink-muted hover:text-ink',
+                    ].join(' ')}
                   >
-                    {sub.badge}
-                  </span>
-                </button>
-              );
-            })}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? 'text-emerald-700 dark:text-[#E8A33D]' : 'text-ink-subtle group-hover:text-emerald-700 dark:group-hover:text-[#5FC8C8]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className={`text-xs font-semibold truncate ${isActive ? 'text-emerald-900 dark:text-[#E8A33D]' : 'text-ink'}`}>
+                          {sub.label}
+                        </p>
+                        <p className="text-[11px] text-ink-muted truncate">{sub.desc}</p>
+                      </div>
+                    </div>
+                    <Badge variant={isActive ? 'solid' : 'neutral'} size="sm" mono>
+                      {sub.badge}
+                    </Badge>
+                  </button>
+                );
+              })}
 
-            {filteredSubSections.length === 0 && (
-              <div className="p-4 text-center text-xs font-mono text-muted">
-                No matching section found.
-              </div>
-            )}
-          </div>
+              {filteredSubSections.length === 0 && (
+                <div className="p-4 text-center text-xs text-ink-muted">
+                  No matching section found.
+                </div>
+              )}
+            </nav>
+          </Card>
         </div>
 
-        {/* Right Active Sub-Setting Content Form */}
+        {/* Right Active Sub-Setting Form */}
         <div className="lg:col-span-8">
-          <form
-            onSubmit={async (e) => {
-              await onSave(e);
-              setIsDirty(false);
-            }}
-            className="p-7 rounded-2xl border border-border bg-surface space-y-6 text-xs font-mono shadow-lg"
-          >
-            {/* Section Title Banner */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/70 pb-4">
-              <div className="flex items-center gap-2">
-                {React.createElement(activeSectionObj.icon, {
-                  size: 20,
-                  className: 'text-amber shrink-0'
-                })}
-                <div>
-                  <h3 className="font-display text-lg font-bold text-text">
-                    {activeSectionObj.label}
-                  </h3>
-                  <p className="text-[11px] text-muted">{activeSectionObj.desc}</p>
-                </div>
-              </div>
-              <span className="text-[11px] font-mono text-cyan bg-cyan/10 border border-cyan/30 px-2.5 py-1 rounded-full self-start sm:self-auto">
-                // Section {subSections.findIndex((s) => s.id === activeSubTab) + 1} of {subSections.length}
-              </span>
-            </div>
-
-            {/* 1. SUB-SETTING: IDENTITY & HERO */}
-            {activeSubTab === 'identity' && (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Card>
+            <form onSubmit={handleSaveForm} className="p-5 sm:p-7 space-y-6">
+              {/* Section Banner */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-4">
+                <div className="flex items-center gap-2.5">
+                  {React.createElement(activeSectionObj.icon, {
+                    size: 20,
+                    className: 'text-emerald-700 dark:text-[#E8A33D] shrink-0',
+                    'aria-hidden': 'true',
+                  })}
                   <div>
-                    <label className="block text-cyan mb-1.5">COMPANY NAME</label>
-                    <input
-                      type="text"
+                    <h3 className="font-display text-lg font-bold text-ink">
+                      {activeSectionObj.label}
+                    </h3>
+                    <p className="text-xs text-ink-muted">{activeSectionObj.desc}</p>
+                  </div>
+                </div>
+                <Badge variant="emerald" mono className="self-start sm:self-auto">
+                  Section {subSections.findIndex((s) => s.id === activeSubTab) + 1} of {subSections.length}
+                </Badge>
+              </div>
+
+              {/* 1. IDENTITY & HERO */}
+              {activeSubTab === 'identity' && (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input
+                      label="Company Name"
+                      required
                       value={settings.companyName || ''}
                       onChange={(e) => updateSetting('companyName', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1.5">HERO ANNOUNCEMENT BADGE</label>
-                    <input
-                      type="text"
+                    <Input
+                      label="Hero Announcement Badge"
                       value={settings.heroAnnouncement || ''}
                       onChange={(e) => updateSetting('heroAnnouncement', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label className="block text-cyan mb-1.5">HERO HEADLINE (TAGLINE)</label>
-                  <textarea
+                  <Textarea
+                    label="Hero Headline (Tagline)"
                     rows={2}
                     value={settings.tagline || ''}
                     onChange={(e) => updateSetting('tagline', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono resize-none focus:border-amber"
-                  ></textarea>
-                </div>
+                  />
 
-                <div>
-                  <label className="block text-cyan mb-1.5">HERO SUB-HEADLINE</label>
-                  <textarea
+                  <Textarea
+                    label="Hero Sub-Headline"
                     rows={3}
                     value={settings.subtagline || ''}
                     onChange={(e) => updateSetting('subtagline', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono resize-none focus:border-amber"
-                  ></textarea>
-                </div>
+                  />
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-cyan mb-1.5">CONTACT EMAIL</label>
-                    <input
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <Input
+                      label="Contact Email"
                       type="email"
                       value={settings.contactEmail || ''}
                       onChange={(e) => updateSetting('contactEmail', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1.5">CONTACT PHONE</label>
-                    <input
-                      type="text"
+                    <Input
+                      label="Contact Phone"
                       value={settings.contactPhone || ''}
                       onChange={(e) => updateSetting('contactPhone', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1.5">STUDIO LOCATION</label>
-                    <input
-                      type="text"
+                    <Input
+                      label="Studio Location"
                       value={settings.location || ''}
                       onChange={(e) => updateSetting('location', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label className="block text-cyan mb-1.5">ABOUT THE STUDIO STORY</label>
-                  <textarea
+                  <Textarea
+                    label="About the Studio Story"
                     rows={4}
                     value={settings.aboutStory || ''}
                     onChange={(e) => updateSetting('aboutStory', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono resize-none focus:border-amber"
-                  ></textarea>
-                </div>
+                  />
 
-                <div>
-                  <label className="block text-cyan mb-1.5">HOMEPAGE TRUST STATS (3 HIGHLIGHTS)</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {[0, 1, 2].map((idx) => {
-                      const stat = settings.stats?.[idx] || { value: '', label: '' };
-                      return (
-                        <div key={idx} className="p-3 rounded-xl bg-surface2/60 border border-border space-y-2">
-                          <input
-                            type="text"
-                            placeholder="Value (e.g. 850+)"
-                            value={stat.value}
-                            onChange={(e) => {
-                              const newStats = [...(settings.stats || [{}, {}, {}])];
-                              newStats[idx] = { ...newStats[idx], value: e.target.value };
-                              updateSetting('stats', newStats);
-                            }}
-                            className="w-full px-2 py-1 rounded bg-ink border border-border text-amber font-mono font-bold text-xs"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Label (e.g. DSA Solved)"
-                            value={stat.label}
-                            onChange={(e) => {
-                              const newStats = [...(settings.stats || [{}, {}, {}])];
-                              newStats[idx] = { ...newStats[idx], label: e.target.value };
-                              updateSetting('stats', newStats);
-                            }}
-                            className="w-full px-2 py-1 rounded bg-ink border border-border text-text font-mono text-[11px]"
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-cyan mb-1.5">BOTTOM CTA TITLE</label>
-                    <input
-                      type="text"
-                      value={settings.ctaTitle || ''}
-                      onChange={(e) => updateSetting('ctaTitle', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1.5">BOTTOM CTA DESCRIPTION</label>
-                    <input
-                      type="text"
-                      value={settings.ctaDescription || ''}
-                      onChange={(e) => updateSetting('ctaDescription', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 1B. SUB-SETTING: ESTIMATOR PRICING */}
-            {activeSubTab === 'estimator' && (
-              <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-cyan/10 border border-cyan/30">
-                  <div>
-                    <h4 className="font-display font-bold text-text text-sm flex items-center gap-2">
-                      <Calculator size={16} className="text-cyan" />
-                      <span>Interactive Project Estimator Configuration</span>
-                    </h4>
-                    <p className="text-[11px] text-muted mt-0.5">
-                      Control every base platform price, feature add-on cost, sprint multiplier, and currency shown on /services#estimator.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateSetting('estimatorConfig', DEFAULT_ESTIMATOR_CONFIG);
-                      if (showToast) showToast('Estimator pricing reset to defaults (click Save to publish)');
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-surface border border-border text-muted hover:text-amber hover:border-amber text-[11px] font-mono flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
-                  >
-                    <RotateCcw size={12} />
-                    <span>Reset Defaults</span>
-                  </button>
-                </div>
-
-                {/* Estimator Toggle & Currency */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center p-4 rounded-xl border border-border bg-surface2/40">
-                  <label className="flex items-center justify-between gap-3 cursor-pointer">
-                    <div>
-                      <span className="font-semibold text-text text-xs block">Enable Interactive Estimator</span>
-                      <span className="text-[11px] text-muted">Show calculator on Services page</span>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={estimatorConfig.enabled !== false}
-                      onChange={(e) => updateEstimator({ enabled: e.target.checked })}
-                      className="w-4 h-4 accent-amber"
-                    />
-                  </label>
-                  <div>
-                    <label className="block text-cyan mb-1">CURRENCY SYMBOL</label>
-                    <input
-                      type="text"
-                      value={estimatorConfig.currencySymbol || '₹'}
-                      onChange={(e) => updateEstimator({ currencySymbol: e.target.value })}
-                      className="w-28 px-3 py-1.5 rounded bg-ink border border-border text-amber font-bold"
-                    />
-                  </div>
-                </div>
-
-                {/* 1. Platform Architectures */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h5 className="font-display font-bold text-text text-sm">01 // Platform Architectures (Base Prices)</h5>
-                      <p className="text-[11px] text-muted">Project types selectable in Step 1 of the estimator</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const newType = {
-                          id: `type_${Date.now().toString().slice(-5)}`,
-                          title: 'Custom Web Solution',
-                          description: 'Tailored full-stack engineering scope.',
-                          basePrice: 15000,
-                          baseWeeks: 3,
-                          iconName: 'Layers',
-                          recommendedStack: ['React', 'Node.js']
-                        };
-                        updateEstimator({ projectTypes: [...estimatorConfig.projectTypes, newType] });
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-cyan/10 border border-cyan/40 text-cyan text-xs font-semibold hover:bg-cyan/20 flex items-center gap-1.5"
-                    >
-                      <Plus size={13} />
-                      <span>add_platform()</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {estimatorConfig.projectTypes.map((pt, idx) => (
-                      <div key={pt.id || idx} className="p-4 rounded-xl border border-border bg-surface2/50 space-y-3">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-amber font-bold text-xs">#{idx + 1} • {pt.id}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = estimatorConfig.projectTypes.filter((_, i) => i !== idx);
-                              updateEstimator({ projectTypes: next });
-                            }}
-                            className="p-1 rounded text-red hover:bg-red/10"
-                            title="Remove platform"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                          <div className="sm:col-span-2">
-                            <label className="block text-cyan mb-1">TITLE</label>
-                            <input
-                              type="text"
-                              value={pt.title || ''}
+                  <div className="space-y-2">
+                    <span className="block text-xs font-semibold text-ink">
+                      Homepage Trust Stats (3 Highlights)
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {[0, 1, 2].map((idx) => {
+                        const stat = settings.stats?.[idx] || { value: '', label: '' };
+                        return (
+                          <div key={idx} className="p-3 rounded-xl bg-canvas-subtle border border-border space-y-2">
+                            <Input
+                              aria-label={`Stat ${idx + 1} value`}
+                              placeholder="Value (e.g. 850+)"
+                              value={stat.value}
                               onChange={(e) => {
-                                const next = [...estimatorConfig.projectTypes];
-                                next[idx] = { ...next[idx], title: e.target.value };
-                                updateEstimator({ projectTypes: next });
+                                const newStats = [...(settings.stats || [{}, {}, {}])];
+                                newStats[idx] = { ...newStats[idx], value: e.target.value };
+                                updateSetting('stats', newStats);
                               }}
-                              className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
+                            />
+                            <Input
+                              aria-label={`Stat ${idx + 1} label`}
+                              placeholder="Label (e.g. DSA Solved)"
+                              value={stat.label}
+                              onChange={(e) => {
+                                const newStats = [...(settings.stats || [{}, {}, {}])];
+                                newStats[idx] = { ...newStats[idx], label: e.target.value };
+                                updateSetting('stats', newStats);
+                              }}
                             />
                           </div>
-                          <div>
-                            <label className="block text-amber mb-1">BASE PRICE ({estimatorConfig.currencySymbol || '₹'})</label>
-                            <input
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input
+                      label="Bottom CTA Title"
+                      value={settings.ctaTitle || ''}
+                      onChange={(e) => updateSetting('ctaTitle', e.target.value)}
+                    />
+                    <Input
+                      label="Bottom CTA Description"
+                      value={settings.ctaDescription || ''}
+                      onChange={(e) => updateSetting('ctaDescription', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* 1B. ESTIMATOR PRICING */}
+              {activeSubTab === 'estimator' && (
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                    <div>
+                      <h4 className="font-display font-semibold text-ink text-sm flex items-center gap-2">
+                        <Calculator className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                        Interactive Project Estimator Configuration
+                      </h4>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        Control base platform prices, feature add-ons, sprint multipliers, and currency on /services#estimator.
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+                      onClick={() => {
+                        updateSetting('estimatorConfig', DEFAULT_ESTIMATOR_CONFIG);
+                        notify('Estimator pricing reset to defaults (click Save to publish)', 'info');
+                      }}
+                    >
+                      Reset Defaults
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center p-4 rounded-xl border border-border bg-canvas-subtle">
+                    <Switch
+                      checked={estimatorConfig.enabled !== false}
+                      onCheckedChange={(checked) => updateEstimator({ enabled: checked })}
+                      label="Enable Interactive Estimator"
+                      description="Show calculator on Services page"
+                    />
+                    <Input
+                      label="Currency Symbol"
+                      value={estimatorConfig.currencySymbol || '₹'}
+                      onChange={(e) => updateEstimator({ currencySymbol: e.target.value })}
+                      containerClassName="max-w-[160px]"
+                    />
+                  </div>
+
+                  {/* Platform Architectures */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h5 className="font-display font-semibold text-ink text-sm">
+                          Platform Architectures (Base Prices)
+                        </h5>
+                        <p className="text-xs text-ink-muted">Project types selectable in Step 1</p>
+                      </div>
+                      <Button
+                        variant="soft"
+                        size="xs"
+                        leftIcon={<Plus className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          const newType = {
+                            id: `type_${Date.now().toString().slice(-5)}`,
+                            title: 'Custom Web Solution',
+                            description: 'Tailored full-stack engineering scope.',
+                            basePrice: 15000,
+                            baseWeeks: 3,
+                            iconName: 'Layers',
+                            recommendedStack: ['React', 'Node.js'],
+                          };
+                          updateEstimator({ projectTypes: [...estimatorConfig.projectTypes, newType] });
+                        }}
+                      >
+                        Add Platform
+                      </Button>
+                    </div>
+
+                    <div className="space-y-3">
+                      {estimatorConfig.projectTypes.map((pt, idx) => (
+                        <div key={pt.id || idx} className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                          <div className="flex items-center justify-between gap-3">
+                            <Badge variant="emerald" mono>
+                              #{idx + 1} • {pt.id}
+                            </Badge>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = estimatorConfig.projectTypes.filter((_, i) => i !== idx);
+                                updateEstimator({ projectTypes: next });
+                              }}
+                              aria-label={`Remove platform ${pt.title || idx + 1}`}
+                              className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                            <div className="sm:col-span-2">
+                              <Input
+                                label="Title"
+                                value={pt.title || ''}
+                                onChange={(e) => {
+                                  const next = [...estimatorConfig.projectTypes];
+                                  next[idx] = { ...next[idx], title: e.target.value };
+                                  updateEstimator({ projectTypes: next });
+                                }}
+                              />
+                            </div>
+                            <Input
+                              label={`Base Price (${estimatorConfig.currencySymbol || '₹'})`}
                               type="number"
                               min="0"
                               value={pt.basePrice ?? 0}
@@ -842,798 +754,701 @@ export default function StudioSettingsManager({
                                 next[idx] = { ...next[idx], basePrice: Number(e.target.value) || 0 };
                                 updateEstimator({ projectTypes: next });
                               }}
-                              className="w-full px-3 py-1.5 rounded bg-ink border border-amber/40 text-amber font-bold"
                             />
-                          </div>
-                          <div>
-                            <label className="block text-cyan mb-1">BASE WEEKS</label>
-                            <input
+                            <Input
+                              label="Base Weeks"
                               type="number"
                               min="1"
                               value={pt.baseWeeks ?? 2}
                               onChange={(e) => {
                                 const next = [...estimatorConfig.projectTypes];
-                                next[idx] = { ...next[idx], baseWeeks: Math.max(1, parseInt(e.target.value, 10) || 1) };
+                                next[idx] = {
+                                  ...next[idx],
+                                  baseWeeks: Math.max(1, parseInt(e.target.value, 10) || 1),
+                                };
                                 updateEstimator({ projectTypes: next });
                               }}
-                              className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
                             />
                           </div>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div className="sm:col-span-2">
-                            <label className="block text-cyan mb-1">DESCRIPTION</label>
-                            <input
-                              type="text"
-                              value={pt.description || ''}
-                              onChange={(e) => {
-                                const next = [...estimatorConfig.projectTypes];
-                                next[idx] = { ...next[idx], description: e.target.value };
-                                updateEstimator({ projectTypes: next });
-                              }}
-                              className="w-full px-3 py-1.5 rounded bg-ink border border-border text-muted"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-cyan mb-1">RECOMMENDED STACK (comma-separated)</label>
-                            <input
-                              type="text"
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="sm:col-span-2">
+                              <Input
+                                label="Description"
+                                value={pt.description || ''}
+                                onChange={(e) => {
+                                  const next = [...estimatorConfig.projectTypes];
+                                  next[idx] = { ...next[idx], description: e.target.value };
+                                  updateEstimator({ projectTypes: next });
+                                }}
+                              />
+                            </div>
+                            <Input
+                              label="Recommended Stack"
                               value={(pt.recommendedStack || []).join(', ')}
                               onChange={(e) => {
                                 const next = [...estimatorConfig.projectTypes];
                                 next[idx] = {
                                   ...next[idx],
-                                  recommendedStack: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
+                                  recommendedStack: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
                                 };
                                 updateEstimator({ projectTypes: next });
                               }}
-                              className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
                             />
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 2. Modular Add-Ons */}
-                <div className="space-y-3 pt-2 border-t border-border/60">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h5 className="font-display font-bold text-text text-sm">02 // Modular Add-Ons</h5>
-                      <p className="text-[11px] text-muted">Optional feature modules selectable in Step 2</p>
+                      ))}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const newAddon = {
-                          id: `addon_${Date.now().toString().slice(-5)}`,
-                          label: 'New Feature Module',
-                          price: 2500,
-                          days: 3
-                        };
-                        updateEstimator({ featureAddons: [...estimatorConfig.featureAddons, newAddon] });
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-amber/10 border border-amber/40 text-amber text-xs font-semibold hover:bg-amber/20 flex items-center gap-1.5"
-                    >
-                      <Plus size={13} />
-                      <span>add_addon()</span>
-                    </button>
                   </div>
 
-                  <div className="space-y-2">
-                    {estimatorConfig.featureAddons.map((fa, idx) => (
-                      <div key={fa.id || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-3 rounded-xl border border-border bg-surface2/50">
-                        <div className="sm:col-span-6">
-                          <label className="block text-[10px] text-cyan mb-0.5">ADD-ON LABEL</label>
-                          <input
-                            type="text"
-                            value={fa.label || ''}
-                            onChange={(e) => {
-                              const next = [...estimatorConfig.featureAddons];
-                              next[idx] = { ...next[idx], label: e.target.value };
-                              updateEstimator({ featureAddons: next });
-                            }}
-                            className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-text"
-                          />
-                        </div>
-                        <div className="sm:col-span-3">
-                          <label className="block text-[10px] text-amber mb-0.5">PRICE (+{estimatorConfig.currencySymbol || '₹'})</label>
-                          <input
-                            type="number"
-                            min="0"
-                            value={fa.price ?? 0}
-                            onChange={(e) => {
-                              const next = [...estimatorConfig.featureAddons];
-                              next[idx] = { ...next[idx], price: Number(e.target.value) || 0 };
-                              updateEstimator({ featureAddons: next });
-                            }}
-                            className="w-full px-2.5 py-1.5 rounded bg-ink border border-amber/40 text-amber font-bold"
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="block text-[10px] text-cyan mb-0.5">+ DAYS</label>
-                          <input
-                            type="number"
-                            min="0"
-                            value={fa.days ?? 0}
-                            onChange={(e) => {
-                              const next = [...estimatorConfig.featureAddons];
-                              next[idx] = { ...next[idx], days: Math.max(0, parseInt(e.target.value, 10) || 0) };
-                              updateEstimator({ featureAddons: next });
-                            }}
-                            className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-text"
-                          />
-                        </div>
-                        <div className="sm:col-span-1 flex justify-end pt-3 sm:pt-4">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = estimatorConfig.featureAddons.filter((_, i) => i !== idx);
-                              updateEstimator({ featureAddons: next });
-                            }}
-                            className="p-1.5 rounded text-red hover:bg-red/10"
-                            title="Delete add-on"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                  {/* Modular Add-Ons */}
+                  <div className="space-y-3 pt-4 border-t border-border">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h5 className="font-display font-semibold text-ink text-sm">
+                          Modular Add-Ons
+                        </h5>
+                        <p className="text-xs text-ink-muted">Optional feature modules in Step 2</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 3. Sprint Velocity Multipliers */}
-                <div className="space-y-3 pt-2 border-t border-border/60">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h5 className="font-display font-bold text-text text-sm">03 // Sprint Velocity & Price Multipliers</h5>
-                      <p className="text-[11px] text-muted">Multiplier applied to (Base + Add-ons) — e.g. 1.0 = Standard, 1.25 = +25%</p>
+                      <Button
+                        variant="soft"
+                        size="xs"
+                        leftIcon={<Plus className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          const newAddon = {
+                            id: `addon_${Date.now().toString().slice(-5)}`,
+                            label: 'New Feature Module',
+                            price: 2500,
+                            days: 3,
+                          };
+                          updateEstimator({ featureAddons: [...estimatorConfig.featureAddons, newAddon] });
+                        }}
+                      >
+                        Add Module
+                      </Button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const newSpeed = {
-                          id: `speed_${Date.now().toString().slice(-5)}`,
-                          label: 'Custom Sprint',
-                          multiplier: 1.15,
-                          badge: '15% Faster',
-                          description: 'Custom delivery speed.'
-                        };
-                        updateEstimator({ timelineSpeeds: [...estimatorConfig.timelineSpeeds, newSpeed] });
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-green/10 border border-green/40 text-green text-xs font-semibold hover:bg-green/20 flex items-center gap-1.5"
-                    >
-                      <Plus size={13} />
-                      <span>add_speed()</span>
-                    </button>
-                  </div>
 
-                  <div className="space-y-2.5">
-                    {estimatorConfig.timelineSpeeds.map((sp, idx) => (
-                      <div key={sp.id || idx} className="p-3.5 rounded-xl border border-border bg-surface2/50 space-y-2.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-                          <div className="sm:col-span-4">
-                            <label className="block text-[10px] text-cyan mb-0.5">SPEED LABEL</label>
-                            <input
-                              type="text"
-                              value={sp.label || ''}
+                    <div className="space-y-2.5">
+                      {estimatorConfig.featureAddons.map((fa, idx) => (
+                        <div key={fa.id || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end p-3.5 rounded-xl border border-border bg-canvas-subtle">
+                          <div className="sm:col-span-6">
+                            <Input
+                              label="Add-on Label"
+                              value={fa.label || ''}
                               onChange={(e) => {
-                                const next = [...estimatorConfig.timelineSpeeds];
+                                const next = [...estimatorConfig.featureAddons];
                                 next[idx] = { ...next[idx], label: e.target.value };
-                                updateEstimator({ timelineSpeeds: next });
+                                updateEstimator({ featureAddons: next });
                               }}
-                              className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-text"
                             />
                           </div>
                           <div className="sm:col-span-3">
-                            <label className="block text-[10px] text-amber mb-0.5">MULTIPLIER (e.g. 1.25)</label>
-                            <input
+                            <Input
+                              label={`Price (+${estimatorConfig.currencySymbol || '₹'})`}
                               type="number"
-                              step="0.05"
-                              min="0.5"
-                              max="5"
-                              value={sp.multiplier ?? 1}
+                              min="0"
+                              value={fa.price ?? 0}
                               onChange={(e) => {
-                                const next = [...estimatorConfig.timelineSpeeds];
-                                next[idx] = { ...next[idx], multiplier: Number(e.target.value) || 1 };
-                                updateEstimator({ timelineSpeeds: next });
+                                const next = [...estimatorConfig.featureAddons];
+                                next[idx] = { ...next[idx], price: Number(e.target.value) || 0 };
+                                updateEstimator({ featureAddons: next });
                               }}
-                              className="w-full px-2.5 py-1.5 rounded bg-ink border border-amber/40 text-amber font-bold"
                             />
                           </div>
-                          <div className="sm:col-span-4">
-                            <label className="block text-[10px] text-cyan mb-0.5">BADGE TEXT</label>
-                            <input
-                              type="text"
-                              value={sp.badge || ''}
+                          <div className="sm:col-span-2">
+                            <Input
+                              label="+ Days"
+                              type="number"
+                              min="0"
+                              value={fa.days ?? 0}
                               onChange={(e) => {
-                                const next = [...estimatorConfig.timelineSpeeds];
-                                next[idx] = { ...next[idx], badge: e.target.value };
-                                updateEstimator({ timelineSpeeds: next });
+                                const next = [...estimatorConfig.featureAddons];
+                                next[idx] = {
+                                  ...next[idx],
+                                  days: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                };
+                                updateEstimator({ featureAddons: next });
                               }}
-                              className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-text"
                             />
                           </div>
-                          <div className="sm:col-span-1 flex justify-end pt-3">
+                          <div className="sm:col-span-1 flex justify-end">
                             <button
                               type="button"
                               onClick={() => {
-                                const next = estimatorConfig.timelineSpeeds.filter((_, i) => i !== idx);
-                                updateEstimator({ timelineSpeeds: next });
+                                const next = estimatorConfig.featureAddons.filter((_, i) => i !== idx);
+                                updateEstimator({ featureAddons: next });
                               }}
-                              className="p-1.5 rounded text-red hover:bg-red/10"
-                              title="Delete speed tier"
+                              aria-label={`Delete add-on ${fa.label || idx + 1}`}
+                              className="p-2 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
                             >
-                              <Trash2 size={14} />
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
-                        <input
-                          type="text"
-                          placeholder="Short description..."
-                          value={sp.description || ''}
-                          onChange={(e) => {
-                            const next = [...estimatorConfig.timelineSpeeds];
-                            next[idx] = { ...next[idx], description: e.target.value };
-                            updateEstimator({ timelineSpeeds: next });
-                          }}
-                          className="w-full px-2.5 py-1.5 rounded bg-ink border border-border text-muted text-[11px]"
-                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Sprint Velocity Multipliers */}
+                  <div className="space-y-3 pt-4 border-t border-border">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h5 className="font-display font-semibold text-ink text-sm">
+                          Sprint Velocity &amp; Price Multipliers
+                        </h5>
+                        <p className="text-xs text-ink-muted">
+                          Applied to (Base + Add-ons) — e.g. 1.0 = Standard, 1.25 = +25%
+                        </p>
                       </div>
-                    ))}
+                      <Button
+                        variant="soft"
+                        size="xs"
+                        leftIcon={<Plus className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          const newSpeed = {
+                            id: `speed_${Date.now().toString().slice(-5)}`,
+                            label: 'Custom Sprint',
+                            multiplier: 1.15,
+                            badge: '15% Faster',
+                            description: 'Custom delivery speed.',
+                          };
+                          updateEstimator({ timelineSpeeds: [...estimatorConfig.timelineSpeeds, newSpeed] });
+                        }}
+                      >
+                        Add Speed Tier
+                      </Button>
+                    </div>
+
+                    <div className="space-y-3">
+                      {estimatorConfig.timelineSpeeds.map((sp, idx) => (
+                        <div key={sp.id || idx} className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                            <div className="sm:col-span-4">
+                              <Input
+                                label="Speed Label"
+                                value={sp.label || ''}
+                                onChange={(e) => {
+                                  const next = [...estimatorConfig.timelineSpeeds];
+                                  next[idx] = { ...next[idx], label: e.target.value };
+                                  updateEstimator({ timelineSpeeds: next });
+                                }}
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <Input
+                                label="Multiplier"
+                                type="number"
+                                step="0.05"
+                                min="0.5"
+                                max="5"
+                                value={sp.multiplier ?? 1}
+                                onChange={(e) => {
+                                  const next = [...estimatorConfig.timelineSpeeds];
+                                  next[idx] = { ...next[idx], multiplier: Number(e.target.value) || 1 };
+                                  updateEstimator({ timelineSpeeds: next });
+                                }}
+                              />
+                            </div>
+                            <div className="sm:col-span-4">
+                              <Input
+                                label="Badge Text"
+                                value={sp.badge || ''}
+                                onChange={(e) => {
+                                  const next = [...estimatorConfig.timelineSpeeds];
+                                  next[idx] = { ...next[idx], badge: e.target.value };
+                                  updateEstimator({ timelineSpeeds: next });
+                                }}
+                              />
+                            </div>
+                            <div className="sm:col-span-1 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = estimatorConfig.timelineSpeeds.filter((_, i) => i !== idx);
+                                  updateEstimator({ timelineSpeeds: next });
+                                }}
+                                aria-label={`Delete speed tier ${sp.label || idx + 1}`}
+                                className="p-2 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                          <Input
+                            aria-label={`Description for ${sp.label || idx + 1}`}
+                            placeholder="Short description..."
+                            value={sp.description || ''}
+                            onChange={(e) => {
+                              const next = [...estimatorConfig.timelineSpeeds];
+                              next[idx] = { ...next[idx], description: e.target.value };
+                              updateEstimator({ timelineSpeeds: next });
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* 1C. SUB-SETTING: PAYMENT & BILLING DETAILS */}
-            {activeSubTab === 'payment' && (
-              <div className="space-y-6">
-                <div className="p-4 rounded-xl bg-amber/10 border border-amber/30 space-y-1">
-                  <div className="flex items-center gap-2 text-amber font-bold">
-                    <CreditCard size={16} />
-                    <span>Studio Payment Details, Milestones & Billing Configuration</span>
+              {/* 1C. PAYMENT & BILLING */}
+              {activeSubTab === 'payment' && (
+                <div className="space-y-6">
+                  <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1">
+                    <div className="flex items-center gap-2 text-emerald-900 font-semibold text-sm">
+                      <CreditCard className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                      Studio Payment Details, Milestones &amp; Billing Configuration
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Configure UPI, QR Code, Bank Account, Payment Gateway Link, GST tax settings, milestones, and Contact budget ranges.
+                    </p>
                   </div>
-                  <p className="text-[11px] text-muted leading-relaxed">
-                    Configure all payment channels (UPI, QR Code, Bank Account, Payment Gateway Link), GST tax settings, milestone splits, and Contact Form budget ranges.
-                  </p>
-                </div>
 
-                {/* Visibility & Currency */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border border-border bg-surface2/40">
-                  <div className="space-y-2.5">
-                    <label className="flex items-center justify-between gap-2 cursor-pointer">
-                      <span className="text-text font-semibold">Show Payment Section Publicly</span>
-                      <input
-                        type="checkbox"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 p-4 rounded-xl border border-border bg-canvas-subtle">
+                    <div className="space-y-3">
+                      <Switch
                         checked={paymentDetails.enabled !== false}
-                        onChange={(e) => updatePayment({ enabled: e.target.checked })}
-                        className="w-4 h-4 accent-amber"
+                        onCheckedChange={(checked) => updatePayment({ enabled: checked })}
+                        label="Show Payment Section Publicly"
                       />
-                    </label>
-                    <label className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-muted">
-                      <span>Show UPI & QR Code</span>
-                      <input
-                        type="checkbox"
+                      <Switch
                         checked={paymentDetails.showUpiDetails !== false}
-                        onChange={(e) => updatePayment({ showUpiDetails: e.target.checked })}
-                        className="w-4 h-4 accent-cyan"
+                        onCheckedChange={(checked) => updatePayment({ showUpiDetails: checked })}
+                        label="Show UPI & QR Code"
                       />
-                    </label>
-                    <label className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-muted">
-                      <span>Show Bank Transfer Details</span>
-                      <input
-                        type="checkbox"
+                      <Switch
                         checked={paymentDetails.showBankDetails !== false}
-                        onChange={(e) => updatePayment({ showBankDetails: e.target.checked })}
-                        className="w-4 h-4 accent-cyan"
+                        onCheckedChange={(checked) => updatePayment({ showBankDetails: checked })}
+                        label="Show Bank Transfer Details"
                       />
-                    </label>
-                    <label className="flex items-center justify-between gap-2 cursor-pointer text-[11px] text-muted">
-                      <span>Show Direct Payment Link</span>
-                      <input
-                        type="checkbox"
+                      <Switch
                         checked={paymentDetails.showPaymentLink !== false}
-                        onChange={(e) => updatePayment({ showPaymentLink: e.target.checked })}
-                        className="w-4 h-4 accent-cyan"
+                        onCheckedChange={(checked) => updatePayment({ showPaymentLink: checked })}
+                        label="Show Direct Payment Link"
                       />
-                    </label>
-                  </div>
+                    </div>
 
-                  <div className="grid grid-cols-2 gap-3 content-start">
-                    <div>
-                      <label className="block text-cyan mb-1">CURRENCY CODE</label>
-                      <input
-                        type="text"
+                    <div className="grid grid-cols-2 gap-3 content-start">
+                      <Input
+                        label="Currency Code"
                         value={paymentDetails.currencyCode || 'INR'}
                         onChange={(e) => updatePayment({ currencyCode: e.target.value.toUpperCase() })}
                         placeholder="INR"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">SYMBOL</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="Symbol"
                         value={paymentDetails.currencySymbol || '₹'}
                         onChange={(e) => updatePayment({ currencySymbol: e.target.value })}
                         placeholder="₹"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-amber font-bold"
                       />
-                    </div>
-                    <div className="col-span-2">
-                      <label className="block text-cyan mb-1">BILLING / INVOICE EMAIL</label>
-                      <input
-                        type="email"
-                        value={paymentDetails.billingEmail || ''}
-                        onChange={(e) => updatePayment({ billingEmail: e.target.value })}
-                        placeholder="billing@syntaxstudio.dev"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
-                      />
+                      <div className="col-span-2">
+                        <Input
+                          label="Billing / Invoice Email"
+                          type="email"
+                          value={paymentDetails.billingEmail || ''}
+                          onChange={(e) => updatePayment({ billingEmail: e.target.value })}
+                          placeholder="billing@syntaxstudio.dev"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* UPI & QR Code */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
-                  <p className="text-amber font-bold">// UPI & QR CODE PAYMENT</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-cyan mb-1">UPI ID (VPA)</label>
-                      <input
-                        type="text"
+                  {/* UPI & QR */}
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-4">
+                    <h4 className="font-display font-semibold text-sm text-ink">
+                      UPI &amp; QR Code Payment
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        label="UPI ID (VPA)"
                         value={paymentDetails.upiId || ''}
                         onChange={(e) => updatePayment({ upiId: e.target.value })}
                         placeholder="e.g. syntaxstudio@okicici"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">UPI MERCHANT / PAYEE NAME</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="UPI Merchant / Payee Name"
                         value={paymentDetails.upiMerchantName || ''}
                         onChange={(e) => updatePayment({ upiMerchantName: e.target.value })}
                         placeholder="Syntax Studio"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
+                      />
+                    </div>
+                    <div className="p-3.5 rounded-xl border border-border bg-surface space-y-3">
+                      <ImageUploader
+                        label="Payment QR Code Image (ImageKit Upload)"
+                        currentImageUrl={paymentDetails.qrCodeImage}
+                        folder="/syntax-studio/payments"
+                        token={token}
+                        onUploadComplete={(url) => {
+                          updatePayment({ qrCodeImage: url });
+                          if (url) notify('Payment QR code uploaded!', 'success');
+                        }}
+                      />
+                      <Input
+                        label="Or Paste QR Code Image URL"
+                        value={paymentDetails.qrCodeImage || ''}
+                        onChange={(e) => updatePayment({ qrCodeImage: e.target.value })}
+                        placeholder="https://..."
                       />
                     </div>
                   </div>
-                  <div className="p-3 rounded-xl border border-border bg-surface">
-                    <ImageUploader
-                      label="PAYMENT QR CODE IMAGE (IMAGEKIT UPLOAD)"
-                      currentImageUrl={paymentDetails.qrCodeImage}
-                      folder="/syntax-studio/payments"
-                      token={token}
-                      onUploadComplete={(url) => {
-                        updatePayment({ qrCodeImage: url });
-                        if (showToast) showToast('Payment QR code uploaded!');
-                      }}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Or paste QR code image URL"
-                      value={paymentDetails.qrCodeImage || ''}
-                      onChange={(e) => updatePayment({ qrCodeImage: e.target.value })}
-                      className="w-full mt-2 px-3 py-1.5 rounded bg-surface2 border border-border text-text text-[11px]"
-                    />
-                  </div>
-                </div>
 
-                {/* Bank Account & Payment Link */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
-                  <p className="text-amber font-bold">// BANK TRANSFER & GATEWAY LINK</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-cyan mb-1">ACCOUNT HOLDER NAME</label>
-                      <input
-                        type="text"
+                  {/* Bank Details */}
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-4">
+                    <h4 className="font-display font-semibold text-sm text-ink">
+                      Bank Transfer &amp; Gateway Link
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        label="Account Holder Name"
                         value={paymentDetails.accountHolderName || ''}
                         onChange={(e) => updatePayment({ accountHolderName: e.target.value })}
-                        placeholder="e.g. Syntax Studio / Akshat Gupta"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">BANK NAME</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="Bank Name"
                         value={paymentDetails.bankName || ''}
                         onChange={(e) => updatePayment({ bankName: e.target.value })}
-                        placeholder="e.g. HDFC Bank / ICICI Bank"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">ACCOUNT NUMBER</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="Account Number"
                         value={paymentDetails.accountNumber || ''}
                         onChange={(e) => updatePayment({ accountNumber: e.target.value })}
-                        placeholder="e.g. 50100XXXXXXXXX"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">IFSC CODE</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="IFSC Code"
                         value={paymentDetails.ifscCode || ''}
                         onChange={(e) => updatePayment({ ifscCode: e.target.value.toUpperCase() })}
-                        placeholder="e.g. HDFC0001234"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text uppercase"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">BRANCH NAME</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="Branch Name"
                         value={paymentDetails.branchName || ''}
                         onChange={(e) => updatePayment({ branchName: e.target.value })}
-                        placeholder="e.g. Noida Sector 62"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">SWIFT / BIC CODE (INTERNATIONAL)</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="SWIFT / BIC Code"
                         value={paymentDetails.swiftCode || ''}
                         onChange={(e) => updatePayment({ swiftCode: e.target.value.toUpperCase() })}
-                        placeholder="e.g. HDFCINBB"
-                        className="w-full px-3 py-2 rounded bg-ink border border-border text-text uppercase"
                       />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-cyan mb-1">RAZORPAY / STRIPE / DIRECT PAYMENT LINK URL</label>
-                    <input
-                      type="text"
+                    <Input
+                      label="Razorpay / Stripe / Direct Payment Link"
                       value={paymentDetails.paymentLink || ''}
                       onChange={(e) => updatePayment({ paymentLink: e.target.value })}
                       placeholder="https://rzp.io/l/syntax-studio"
-                      className="w-full px-3 py-2 rounded bg-ink border border-border text-text"
                     />
                   </div>
-                </div>
 
-                {/* GST / Tax & Advance */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
-                  <p className="text-amber font-bold">// TAX (GST) & KICKOFF ADVANCE</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-                    <label className="flex items-center gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
+                  {/* GST & Advance */}
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-4">
+                    <h4 className="font-display font-semibold text-sm text-ink">
+                      Tax (GST) &amp; Kickoff Advance
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                      <Switch
                         checked={Boolean(paymentDetails.gstEnabled)}
-                        onChange={(e) => updatePayment({ gstEnabled: e.target.checked })}
-                        className="w-4 h-4 accent-amber"
+                        onCheckedChange={(checked) => updatePayment({ gstEnabled: checked })}
+                        label="Apply GST in Estimator"
                       />
-                      <span className="text-text font-semibold">Apply GST in Estimator</span>
-                    </label>
-                    <div>
-                      <label className="block text-cyan mb-1">GST PERCENTAGE (%)</label>
-                      <input
+                      <Input
+                        label="GST Percentage (%)"
                         type="number"
                         min="0"
                         max="100"
                         value={paymentDetails.gstPercentage ?? 18}
                         onChange={(e) => updatePayment({ gstPercentage: Number(e.target.value) || 0 })}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">GSTIN / TAX ID</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="GSTIN / Tax ID"
                         value={paymentDetails.gstNumber || ''}
                         onChange={(e) => updatePayment({ gstNumber: e.target.value.toUpperCase() })}
                         placeholder="Optional GSTIN"
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text uppercase"
                       />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-cyan mb-1">KICKOFF ADVANCE DEPOSIT (%)</label>
-                      <input
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        label="Kickoff Advance Deposit (%)"
                         type="number"
                         min="0"
                         max="100"
                         value={paymentDetails.advancePercentage ?? 40}
                         onChange={(e) => updatePayment({ advancePercentage: Number(e.target.value) || 0 })}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-amber/40 text-amber font-bold"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">ACCEPTED METHODS (comma-separated)</label>
-                      <input
-                        type="text"
+                      <Input
+                        label="Accepted Methods (comma-separated)"
                         value={(paymentDetails.acceptedMethods || []).join(', ')}
                         onChange={(e) =>
                           updatePayment({
-                            acceptedMethods: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
+                            acceptedMethods: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
                           })
                         }
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
                       />
                     </div>
                   </div>
-                </div>
 
-                {/* Milestone Breakdown */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-amber font-bold">// MILESTONE PAYMENT SCHEDULE</p>
-                      <p className="text-[11px] text-muted">
-                        Total:{' '}
-                        <span
-                          className={
-                            paymentDetails.milestoneBreakdown.reduce((s, m) => s + (Number(m.percentage) || 0), 0) === 100
-                              ? 'text-green font-bold'
-                              : 'text-red font-bold'
-                          }
-                        >
-                          {paymentDetails.milestoneBreakdown.reduce((s, m) => s + (Number(m.percentage) || 0), 0)}%
-                        </span>{' '}
-                        (recommended 100%)
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updatePayment({
-                          milestoneBreakdown: [
-                            ...paymentDetails.milestoneBreakdown,
-                            { label: 'New Milestone', percentage: 0, note: 'Milestone deliverable' }
-                          ]
-                        })
-                      }
-                      className="px-3 py-1.5 rounded-lg bg-cyan/10 border border-cyan/40 text-cyan text-xs font-semibold hover:bg-cyan/20 flex items-center gap-1"
-                    >
-                      <Plus size={13} />
-                      <span>add_milestone()</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {paymentDetails.milestoneBreakdown.map((ms, idx) => (
-                      <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-lg bg-ink border border-border">
-                        <input
-                          type="text"
-                          value={ms.label || ''}
-                          placeholder="Milestone name"
-                          onChange={(e) => {
-                            const next = [...paymentDetails.milestoneBreakdown];
-                            next[idx] = { ...next[idx], label: e.target.value };
-                            updatePayment({ milestoneBreakdown: next });
-                          }}
-                          className="sm:col-span-4 px-2.5 py-1.5 rounded bg-surface2 border border-border text-text"
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={ms.percentage ?? 0}
-                          onChange={(e) => {
-                            const next = [...paymentDetails.milestoneBreakdown];
-                            next[idx] = { ...next[idx], percentage: Number(e.target.value) || 0 };
-                            updatePayment({ milestoneBreakdown: next });
-                          }}
-                          className="sm:col-span-2 px-2.5 py-1.5 rounded bg-surface2 border border-amber/40 text-amber font-bold text-center"
-                        />
-                        <input
-                          type="text"
-                          value={ms.note || ''}
-                          placeholder="Payment trigger note"
-                          onChange={(e) => {
-                            const next = [...paymentDetails.milestoneBreakdown];
-                            next[idx] = { ...next[idx], note: e.target.value };
-                            updatePayment({ milestoneBreakdown: next });
-                          }}
-                          className="sm:col-span-5 px-2.5 py-1.5 rounded bg-surface2 border border-border text-muted"
-                        />
-                        <div className="sm:col-span-1 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = paymentDetails.milestoneBreakdown.filter((_, i) => i !== idx);
-                              updatePayment({ milestoneBreakdown: next });
-                            }}
-                            className="p-1 text-red hover:bg-red/10 rounded"
+                  {/* Milestone Breakdown */}
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-display font-semibold text-sm text-ink">
+                          Milestone Payment Schedule
+                        </h4>
+                        <p className="text-xs text-ink-muted">
+                          Total:{' '}
+                          <span
+                            className={`font-mono font-bold ${
+                              milestoneTotal === 100 ? 'text-emerald-700' : 'text-red-700'
+                            }`}
                           >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                            {milestoneTotal}%
+                          </span>{' '}
+                          (should equal 100%)
+                        </p>
                       </div>
-                    ))}
-                  </div>
+                      <Button
+                        variant="soft"
+                        size="xs"
+                        leftIcon={<Plus className="w-3.5 h-3.5" />}
+                        onClick={() =>
+                          updatePayment({
+                            milestoneBreakdown: [
+                              ...paymentDetails.milestoneBreakdown,
+                              { label: 'New Milestone', percentage: 0, note: 'Milestone deliverable' },
+                            ],
+                          })
+                        }
+                      >
+                        Add Milestone
+                      </Button>
+                    </div>
 
-                  <div>
-                    <label className="block text-cyan mb-1">PAYMENT NOTES / INVOICE POLICY</label>
-                    <textarea
+                    <div className="space-y-2.5">
+                      {paymentDetails.milestoneBreakdown.map((ms, idx) => (
+                        <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center p-3 rounded-xl bg-surface border border-border">
+                          <div className="sm:col-span-4">
+                            <Input
+                              aria-label={`Milestone ${idx + 1} label`}
+                              value={ms.label || ''}
+                              placeholder="Milestone name"
+                              onChange={(e) => {
+                                const next = [...paymentDetails.milestoneBreakdown];
+                                next[idx] = { ...next[idx], label: e.target.value };
+                                updatePayment({ milestoneBreakdown: next });
+                              }}
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <Input
+                              aria-label={`Milestone ${idx + 1} percentage`}
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={ms.percentage ?? 0}
+                              onChange={(e) => {
+                                const next = [...paymentDetails.milestoneBreakdown];
+                                next[idx] = { ...next[idx], percentage: Number(e.target.value) || 0 };
+                                updatePayment({ milestoneBreakdown: next });
+                              }}
+                            />
+                          </div>
+                          <div className="sm:col-span-5">
+                            <Input
+                              aria-label={`Milestone ${idx + 1} trigger note`}
+                              value={ms.note || ''}
+                              placeholder="Payment trigger note"
+                              onChange={(e) => {
+                                const next = [...paymentDetails.milestoneBreakdown];
+                                next[idx] = { ...next[idx], note: e.target.value };
+                                updatePayment({ milestoneBreakdown: next });
+                              }}
+                            />
+                          </div>
+                          <div className="sm:col-span-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = paymentDetails.milestoneBreakdown.filter((_, i) => i !== idx);
+                                updatePayment({ milestoneBreakdown: next });
+                              }}
+                              aria-label={`Delete milestone ${ms.label || idx + 1}`}
+                              className="p-2 text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 rounded-lg"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <Textarea
+                      label="Payment Notes / Invoice Policy"
                       rows={2}
                       value={paymentDetails.paymentNotes || ''}
                       onChange={(e) => updatePayment({ paymentNotes: e.target.value })}
-                      className="w-full px-3 py-2 rounded bg-ink border border-border text-text resize-none"
-                    ></textarea>
+                    />
+                  </div>
+
+                  {/* Contact Budget & Timeline Ranges */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border border-border bg-canvas-subtle">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-ink">Contact Budget Ranges</span>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          leftIcon={<Plus className="w-3 h-3" />}
+                          onClick={() =>
+                            updateSetting('budgetRanges', [
+                              ...(settings.budgetRanges || []),
+                              '₹20,000 – ₹40,000',
+                            ])
+                          }
+                        >
+                          Add
+                        </Button>
+                      </div>
+                      <div className="space-y-2">
+                        {(settings.budgetRanges || []).map((br, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <Input
+                              aria-label={`Budget range ${idx + 1}`}
+                              value={br}
+                              onChange={(e) => {
+                                const next = [...(settings.budgetRanges || [])];
+                                next[idx] = e.target.value;
+                                updateSetting('budgetRanges', next);
+                              }}
+                              containerClassName="flex-1"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Remove budget range ${br}`}
+                              onClick={() =>
+                                updateSetting(
+                                  'budgetRanges',
+                                  (settings.budgetRanges || []).filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="p-2 text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 rounded-lg"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-ink">Contact Timeline Ranges</span>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          leftIcon={<Plus className="w-3 h-3" />}
+                          onClick={() =>
+                            updateSetting('timelineRanges', [
+                              ...(settings.timelineRanges || []),
+                              '2 – 4 Weeks',
+                            ])
+                          }
+                        >
+                          Add
+                        </Button>
+                      </div>
+                      <div className="space-y-2">
+                        {(settings.timelineRanges || []).map((tr, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <Input
+                              aria-label={`Timeline range ${idx + 1}`}
+                              value={tr}
+                              onChange={(e) => {
+                                const next = [...(settings.timelineRanges || [])];
+                                next[idx] = e.target.value;
+                                updateSetting('timelineRanges', next);
+                              }}
+                              containerClassName="flex-1"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Remove timeline range ${tr}`}
+                              onClick={() =>
+                                updateSetting(
+                                  'timelineRanges',
+                                  (settings.timelineRanges || []).filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="p-2 text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 rounded-lg"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
+              )}
 
-                {/* Contact Form Budget & Timeline Ranges */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border border-border bg-surface2/40">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-cyan font-bold">CONTACT BUDGET RANGES</label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateSetting('budgetRanges', [
-                            ...(settings.budgetRanges || []),
-                            '₹20,000 – ₹40,000'
-                          ])
-                        }
-                        className="text-[11px] text-amber hover:underline flex items-center gap-1"
-                      >
-                        <Plus size={12} /> Add
-                      </button>
+              {/* 2. CAPABILITIES */}
+              {activeSubTab === 'capabilities' && (
+                <div className="space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display font-semibold text-ink text-sm">
+                        Capabilities Section Headers &amp; Order
+                      </h4>
+                      <p className="text-xs text-ink-muted">
+                        Configure section headers and manage capability cards.
+                      </p>
                     </div>
-                    <div className="space-y-1.5">
-                      {(settings.budgetRanges || []).map((br, idx) => (
-                        <div key={idx} className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={br}
-                            onChange={(e) => {
-                              const next = [...(settings.budgetRanges || [])];
-                              next[idx] = e.target.value;
-                              updateSetting('budgetRanges', next);
-                            }}
-                            className="flex-1 px-2.5 py-1.5 rounded bg-ink border border-border text-text text-xs"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateSetting(
-                                'budgetRanges',
-                                (settings.budgetRanges || []).filter((_, i) => i !== idx)
-                              )
-                            }
-                            className="p-1 text-red hover:bg-red/10 rounded"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
+                    <Button
+                      variant="soft"
+                      size="xs"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() => {
+                        const newCap = {
+                          id: `cap_${Date.now()}`,
+                          title: 'New Engineering Capability',
+                          desc: 'Description of technical capability...',
+                          priority: (settings.capabilities?.length || 0) + 1,
+                        };
+                        updateSetting('capabilities', [...(settings.capabilities || []), newCap]);
+                      }}
+                    >
+                      Add Capability
+                    </Button>
                   </div>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-cyan font-bold">CONTACT TIMELINE RANGES</label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateSetting('timelineRanges', [
-                            ...(settings.timelineRanges || []),
-                            '2 – 4 Weeks'
-                          ])
-                        }
-                        className="text-[11px] text-amber hover:underline flex items-center gap-1"
-                      >
-                        <Plus size={12} /> Add
-                      </button>
-                    </div>
-                    <div className="space-y-1.5">
-                      {(settings.timelineRanges || []).map((tr, idx) => (
-                        <div key={idx} className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={tr}
-                            onChange={(e) => {
-                              const next = [...(settings.timelineRanges || [])];
-                              next[idx] = e.target.value;
-                              updateSetting('timelineRanges', next);
-                            }}
-                            className="flex-1 px-2.5 py-1.5 rounded bg-ink border border-border text-text text-xs"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateSetting(
-                                'timelineRanges',
-                                (settings.timelineRanges || []).filter((_, i) => i !== idx)
-                              )
-                            }
-                            className="p-1 text-red hover:bg-red/10 rounded"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 2. SUB-SETTING: CAPABILITIES */}
-            {activeSubTab === 'capabilities' && (
-              <div className="space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <h4 className="font-display font-bold text-text text-sm">
-                      Capabilities Section Headers & Order
-                    </h4>
-                    <p className="text-[11px] text-muted">
-                      Configure section headers and manage capability cards.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const newCap = {
-                        id: `cap_${Date.now()}`,
-                        title: 'New Engineering Capability',
-                        desc: 'Description of technical capability...',
-                        priority: (settings.capabilities?.length || 0) + 1
-                      };
-                      updateSetting('capabilities', [...(settings.capabilities || []), newCap]);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-cyan/10 border border-cyan/40 text-cyan text-xs font-mono font-semibold hover:bg-cyan/20 transition-all flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
-                  >
-                    <Plus size={13} />
-                    <span>add_capability()</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-cyan mb-1.5">SECTION BADGE</label>
-                    <input
-                      type="text"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input
+                      label="Section Badge"
                       value={settings.capabilitiesBadge || '// Capabilities'}
                       onChange={(e) => updateSetting('capabilitiesBadge', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1.5">SECTION TITLE</label>
-                    <input
-                      type="text"
+                    <Input
+                      label="Section Title"
                       value={settings.capabilitiesTitle || ''}
                       onChange={(e) => updateSetting('capabilitiesTitle', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label className="block text-cyan mb-1.5">SECTION SUBTITLE</label>
-                  <textarea
+                  <Textarea
+                    label="Section Subtitle"
                     rows={2}
                     value={settings.capabilitiesSubtitle || ''}
                     onChange={(e) => updateSetting('capabilitiesSubtitle', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono resize-none"
-                  ></textarea>
-                </div>
+                  />
 
-                <div className="space-y-3 pt-2">
-                  <div className="flex justify-between items-center">
-                    <label className="block text-cyan">
-                      CAPABILITY CARDS ({settings.capabilities?.length || 0} TOTAL)
-                    </label>
-                    <span className="text-[11px] text-muted">Lower priority number = appears earlier</span>
-                  </div>
+                  <div className="space-y-3 pt-2">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="font-semibold text-ink">
+                        Capability Cards ({settings.capabilities?.length || 0})
+                      </span>
+                      <span className="text-ink-muted">Lower priority number = appears earlier</span>
+                    </div>
 
-                  {(settings.capabilities || []).map((cap, idx) => (
-                    <div key={cap.id || idx} className="p-4 rounded-xl border border-border bg-surface2/60 space-y-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-amber font-mono font-bold text-xs">Priority:</span>
-                          <input
+                    {(settings.capabilities || []).map((cap, idx) => (
+                      <div key={cap.id || idx} className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                        <div className="flex flex-wrap sm:flex-nowrap items-end gap-3">
+                          <Input
+                            label="Priority"
                             type="number"
                             min="1"
                             max="99"
@@ -1643,1225 +1458,1010 @@ export default function StudioSettingsManager({
                               newCaps[idx] = { ...newCaps[idx], priority: parseInt(e.target.value, 10) || 1 };
                               updateSetting('capabilities', newCaps);
                             }}
-                            className="w-16 px-2 py-1 rounded bg-ink border border-border text-amber font-mono font-bold text-xs text-center"
+                            containerClassName="w-24"
                           />
-                        </div>
-                        <input
-                          type="text"
-                          value={cap.title || ''}
-                          onChange={(e) => {
-                            const newCaps = [...(settings.capabilities || [])];
-                            newCaps[idx] = { ...newCaps[idx], title: e.target.value };
-                            updateSetting('capabilities', newCaps);
-                          }}
-                          className="flex-1 px-3 py-1.5 rounded bg-ink border border-border text-text font-mono font-semibold text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const newCaps = (settings.capabilities || []).filter((_, i) => i !== idx);
-                            updateSetting('capabilities', newCaps);
-                          }}
-                          className="p-1.5 rounded text-red hover:bg-red/10 transition-colors"
-                          title="Delete capability"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-
-                      <textarea
-                        rows={2}
-                        value={cap.desc || ''}
-                        onChange={(e) => {
-                          const newCaps = [...(settings.capabilities || [])];
-                          newCaps[idx] = { ...newCaps[idx], desc: e.target.value };
-                          updateSetting('capabilities', newCaps);
-                        }}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-muted font-mono text-xs resize-none"
-                      ></textarea>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 3. SUB-SETTING: BRANDING & ACADEMIC */}
-            {activeSubTab === 'branding' && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-cyan mb-1.5">PRIMARY STACK (ABOUT BOX)</label>
-                    <input
-                      type="text"
-                      value={settings.primaryStack || ''}
-                      onChange={(e) => updateSetting('primaryStack', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1.5">ACADEMIC CENTERS (ABOUT BOX)</label>
-                    <input
-                      type="text"
-                      value={settings.academicCenters || ''}
-                      onChange={(e) => updateSetting('academicCenters', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1.5">FOOTER TECH STACK TAGLINE</label>
-                    <input
-                      type="text"
-                      value={settings.footerTechStack || ''}
-                      onChange={(e) => updateSetting('footerTechStack', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 4. SUB-SETTING: HOMEPAGE SECTIONS */}
-            {activeSubTab === 'homepage' && (
-              <div className="space-y-4">
-                {/* Featured Projects */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// FEATURED PROJECTS SECTION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.featuredProjectsBadge || ''}
-                        onChange={(e) => updateSetting('featuredProjectsBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.featuredProjectsTitle || ''}
-                        onChange={(e) => updateSetting('featuredProjectsTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Services Section */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// SERVICES PREVIEW SECTION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.servicesSectionBadge || ''}
-                        onChange={(e) => updateSetting('servicesSectionBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.servicesSectionTitle || ''}
-                        onChange={(e) => updateSetting('servicesSectionTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1">SECTION SUBTITLE</label>
-                    <textarea
-                      rows={2}
-                      value={settings.servicesSectionSubtitle || ''}
-                      onChange={(e) => updateSetting('servicesSectionSubtitle', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono resize-none"
-                    ></textarea>
-                  </div>
-                </div>
-
-                {/* Team Section */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// TEAM PREVIEW SECTION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.teamSectionBadge || ''}
-                        onChange={(e) => updateSetting('teamSectionBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.teamSectionTitle || ''}
-                        onChange={(e) => updateSetting('teamSectionTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1">SECTION SUBTITLE</label>
-                    <textarea
-                      rows={2}
-                      value={settings.teamSectionSubtitle || ''}
-                      onChange={(e) => updateSetting('teamSectionSubtitle', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono resize-none"
-                    ></textarea>
-                  </div>
-                </div>
-
-                {/* Technology Arsenal */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// TECHNOLOGY ARSENAL SECTION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.techSectionBadge || ''}
-                        onChange={(e) => updateSetting('techSectionBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.techSectionTitle || ''}
-                        onChange={(e) => updateSetting('techSectionTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1">SECTION SUBTITLE</label>
-                    <textarea
-                      rows={2}
-                      value={settings.techSectionSubtitle || ''}
-                      onChange={(e) => updateSetting('techSectionSubtitle', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono resize-none"
-                    ></textarea>
-                  </div>
-                </div>
-
-                {/* Testimonials */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// TESTIMONIALS SECTION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.testimonialsSectionBadge || ''}
-                        onChange={(e) => updateSetting('testimonialsSectionBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">SECTION TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.testimonialsSectionTitle || ''}
-                        onChange={(e) => updateSetting('testimonialsSectionTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1">SECTION SUBTITLE</label>
-                    <textarea
-                      rows={2}
-                      value={settings.testimonialsSectionSubtitle || ''}
-                      onChange={(e) => updateSetting('testimonialsSectionSubtitle', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono resize-none"
-                    ></textarea>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 5. SUB-SETTING: SUBPAGES HEADERS */}
-            {activeSubTab === 'subpages' && (
-              <div className="space-y-4">
-                {/* About Page */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// ABOUT PAGE CUSTOMIZATION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">PAGE BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.aboutBadge || ''}
-                        onChange={(e) => updateSetting('aboutBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">STORY TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.aboutStoryTitle || ''}
-                        onChange={(e) => updateSetting('aboutStoryTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">PRINCIPLES BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.principlesBadge || ''}
-                        onChange={(e) => updateSetting('principlesBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">PRINCIPLES TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.principlesTitle || ''}
-                        onChange={(e) => updateSetting('principlesTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">MEET FOUNDERS TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.meetFoundersTitle || ''}
-                        onChange={(e) => updateSetting('meetFoundersTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">MEET FOUNDERS SUBTITLE</label>
-                      <input
-                        type="text"
-                        value={settings.meetFoundersSubtitle || ''}
-                        onChange={(e) => updateSetting('meetFoundersSubtitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Services Page */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// SERVICES PAGE CUSTOMIZATION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">PAGE BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.servicesPageBadge || ''}
-                        onChange={(e) => updateSetting('servicesPageBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">PAGE TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.servicesPageTitle || ''}
-                        onChange={(e) => updateSetting('servicesPageTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1">PAGE SUBTITLE</label>
-                    <textarea
-                      rows={2}
-                      value={settings.servicesPageSubtitle || ''}
-                      onChange={(e) => updateSetting('servicesPageSubtitle', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono resize-none"
-                    ></textarea>
-                  </div>
-                </div>
-
-                {/* Team Page */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// TEAM PAGE CUSTOMIZATION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">PAGE BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.teamPageBadge || ''}
-                        onChange={(e) => updateSetting('teamPageBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">PAGE TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.teamPageTitle || ''}
-                        onChange={(e) => updateSetting('teamPageTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">ADVANTAGE SECTION BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.advantageBadge || ''}
-                        onChange={(e) => updateSetting('advantageBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">ADVANTAGE SECTION TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.advantageTitle || ''}
-                        onChange={(e) => updateSetting('advantageTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Contact Page */}
-                <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                  <p className="text-amber font-bold">// CONTACT PAGE CUSTOMIZATION</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-cyan mb-1">PAGE BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.contactBadge || ''}
-                        onChange={(e) => updateSetting('contactBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">PAGE TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.contactTitle || ''}
-                        onChange={(e) => updateSetting('contactTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">FORM TITLE</label>
-                      <input
-                        type="text"
-                        value={settings.contactFormTitle || ''}
-                        onChange={(e) => updateSetting('contactFormTitle', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-cyan mb-1">COMMITMENTS BOX BADGE</label>
-                      <input
-                        type="text"
-                        value={settings.commitmentsBadge || ''}
-                        onChange={(e) => updateSetting('commitmentsBadge', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1">PAGE SUBTITLE</label>
-                    <textarea
-                      rows={2}
-                      value={settings.contactSubtitle || ''}
-                      onChange={(e) => updateSetting('contactSubtitle', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text font-mono resize-none"
-                    ></textarea>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 6. SUB-SETTING: COMMITMENTS */}
-            {activeSubTab === 'commitments' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-display font-bold text-text text-sm">
-                      Studio Commitments (Contact Page Sidebar)
-                    </h4>
-                    <p className="text-[11px] text-muted">
-                      Guarantees displayed in the inquiry panel.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateSetting('commitments', [
-                        ...(settings.commitments || []),
-                        'New client service guarantee'
-                      ]);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-amber/10 border border-amber/40 text-amber text-xs font-mono font-semibold hover:bg-amber/20 transition-all flex items-center gap-1.5"
-                  >
-                    <Plus size={13} />
-                    <span>add_commitment()</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {(settings.commitments || []).map((comm, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={typeof comm === 'string' ? comm : comm.text || ''}
-                        onChange={(e) => {
-                          const newComm = [...(settings.commitments || [])];
-                          newComm[idx] = e.target.value;
-                          updateSetting('commitments', newComm);
-                        }}
-                        className="flex-1 px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono text-xs focus:border-amber"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const newComm = (settings.commitments || []).filter((_, i) => i !== idx);
-                          updateSetting('commitments', newComm);
-                        }}
-                        className="p-2 rounded-lg text-red hover:bg-red/10 transition-colors"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 7. SUB-SETTING: PRINCIPLES & VALUES */}
-            {activeSubTab === 'principles' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-display font-bold text-text text-sm">
-                      Core Studio Values / Principles (About Page)
-                    </h4>
-                    <p className="text-[11px] text-muted">
-                      Four pillars of engineering discipline displayed on /about.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateSetting('values', [
-                        ...(settings.values || []),
-                        { title: 'New Core Principle', desc: 'Description of studio standard...' }
-                      ]);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-cyan/10 border border-cyan/40 text-cyan text-xs font-mono font-semibold hover:bg-cyan/20 transition-all flex items-center gap-1.5"
-                  >
-                    <Plus size={13} />
-                    <span>add_principle()</span>
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {(settings.values || []).map((val, idx) => (
-                    <div key={idx} className="p-4 rounded-xl border border-border bg-surface2/50 space-y-2.5">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={val.title || ''}
-                          onChange={(e) => {
-                            const newVals = [...(settings.values || [])];
-                            newVals[idx] = { ...newVals[idx], title: e.target.value };
-                            updateSetting('values', newVals);
-                          }}
-                          className="flex-1 px-3 py-1.5 rounded bg-ink border border-border text-text font-mono font-bold text-xs focus:border-amber"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const newVals = (settings.values || []).filter((_, i) => i !== idx);
-                            updateSetting('values', newVals);
-                          }}
-                          className="p-1.5 rounded text-red hover:bg-red/10 transition-colors"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                      <textarea
-                        rows={2}
-                        value={val.desc || ''}
-                        onChange={(e) => {
-                          const newVals = [...(settings.values || [])];
-                          newVals[idx] = { ...newVals[idx], desc: e.target.value };
-                          updateSetting('values', newVals);
-                        }}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-muted font-mono text-xs resize-none focus:border-amber"
-                      ></textarea>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 8. SUB-SETTING: ADVANTAGES */}
-            {activeSubTab === 'advantages' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-display font-bold text-text text-sm">
-                      Founder Advantages (Team Page)
-                    </h4>
-                    <p className="text-[11px] text-muted">
-                      "Why Working Directly With Founders Wins" cards on /team.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateSetting('advantages', [
-                        ...(settings.advantages || []),
-                        { title: 'New Studio Advantage', desc: 'Why working with us is superior...' }
-                      ]);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-amber/10 border border-amber/40 text-amber text-xs font-mono font-semibold hover:bg-amber/20 transition-all flex items-center gap-1.5"
-                  >
-                    <Plus size={13} />
-                    <span>add_advantage()</span>
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {(settings.advantages || []).map((adv, idx) => (
-                    <div key={idx} className="p-4 rounded-xl border border-border bg-surface2/50 space-y-2.5">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={adv.title || ''}
-                          onChange={(e) => {
-                            const newAdvs = [...(settings.advantages || [])];
-                            newAdvs[idx] = { ...newAdvs[idx], title: e.target.value };
-                            updateSetting('advantages', newAdvs);
-                          }}
-                          className="flex-1 px-3 py-1.5 rounded bg-ink border border-border text-text font-mono font-bold text-xs focus:border-amber"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const newAdvs = (settings.advantages || []).filter((_, i) => i !== idx);
-                            updateSetting('advantages', newAdvs);
-                          }}
-                          className="p-1.5 rounded text-red hover:bg-red/10 transition-colors"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                      <textarea
-                        rows={2}
-                        value={adv.desc || ''}
-                        onChange={(e) => {
-                          const newAdvs = [...(settings.advantages || [])];
-                          newAdvs[idx] = { ...newAdvs[idx], desc: e.target.value };
-                          updateSetting('advantages', newAdvs);
-                        }}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-muted font-mono text-xs resize-none focus:border-amber"
-                      ></textarea>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 9. SUB-SETTING: FAQS */}
-            {activeSubTab === 'faqs' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="font-display font-bold text-text text-sm">
-                      Frequently Asked Questions (Services Page)
-                    </h4>
-                    <p className="text-[11px] text-muted">
-                      Client Q&A displayed on /services.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateSetting('faqs', [
-                        ...(settings.faqs || []),
-                        { q: 'New Frequently Asked Question?', a: 'Detailed answer from the engineering team.' }
-                      ]);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-cyan/10 border border-cyan/40 text-cyan text-xs font-mono font-semibold hover:bg-cyan/20 transition-all flex items-center gap-1.5"
-                  >
-                    <Plus size={13} />
-                    <span>add_faq()</span>
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {(settings.faqs || []).map((faq, idx) => (
-                    <div key={idx} className="p-4 rounded-xl border border-border bg-surface2/50 space-y-2.5">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={faq.q || ''}
-                          onChange={(e) => {
-                            const newFaqs = [...(settings.faqs || [])];
-                            newFaqs[idx] = { ...newFaqs[idx], q: e.target.value };
-                            updateSetting('faqs', newFaqs);
-                          }}
-                          className="flex-1 px-3 py-1.5 rounded bg-ink border border-border text-text font-mono font-bold text-xs focus:border-amber"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const newFaqs = (settings.faqs || []).filter((_, i) => i !== idx);
-                            updateSetting('faqs', newFaqs);
-                          }}
-                          className="p-1.5 rounded text-red hover:bg-red/10 transition-colors"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                      <textarea
-                        rows={2}
-                        value={faq.a || ''}
-                        onChange={(e) => {
-                          const newFaqs = [...(settings.faqs || [])];
-                          newFaqs[idx] = { ...newFaqs[idx], a: e.target.value };
-                          updateSetting('faqs', newFaqs);
-                        }}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-muted font-mono text-xs resize-none focus:border-amber"
-                      ></textarea>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 10. SUB-SETTING: PROMO CODES & DISCOUNT OFFERS */}
-            {activeSubTab === 'discounts' && (
-              <div className="space-y-6">
-                <div className="p-4 rounded-xl bg-amber/10 border border-amber/30 space-y-1">
-                  <div className="flex items-center gap-2 text-amber font-bold">
-                    <Tag size={16} />
-                    <span>Project Inquiry Promo & Discount Configuration</span>
-                  </div>
-                  <p className="text-[11px] text-muted leading-relaxed">
-                    Configure the active promo code accepted on the Project Inquiry Form. When clients enter this code, they receive the designated percentage discount on their inquiry.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Promo Code String */}
-                  <div>
-                    <label className="block text-muted text-[11px] uppercase tracking-wider mb-1">
-                      Active Promo Code (Case-Insensitive) *
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.promoCode ?? 'syntaxStudio'}
-                      onChange={(e) => updateSetting('promoCode', e.target.value.trim())}
-                      className="w-full px-3 py-2 rounded bg-surface2 border border-border text-amber font-mono font-bold text-sm focus:border-amber"
-                    />
-                    <p className="text-[10px] text-muted mt-1">Default code: syntaxStudio</p>
-                  </div>
-
-                  {/* Discount Percentage */}
-                  <div>
-                    <label className="block text-muted text-[11px] uppercase tracking-wider mb-1">
-                      Discount Percentage (%) *
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min="1"
-                        max="100"
-                        value={settings.discountPercentage ?? 10}
-                        onChange={(e) => updateSetting('discountPercentage', parseInt(e.target.value, 10) || 0)}
-                        className="w-full px-3 py-2 rounded bg-surface2 border border-border text-cyan font-mono font-bold text-sm focus:border-amber"
-                      />
-                      <span className="text-cyan font-bold text-base">%</span>
-                    </div>
-                    <p className="text-[10px] text-muted mt-1">Default discount: 10%</p>
-                  </div>
-                </div>
-
-                {/* Discount Offer Title / Description */}
-                <div>
-                  <label className="block text-muted text-[11px] uppercase tracking-wider mb-1">
-                    Offer Badge / Discount Label
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.discountLabel ?? '10% Special Studio Discount'}
-                    onChange={(e) => updateSetting('discountLabel', e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono text-xs focus:border-amber"
-                  />
-                </div>
-
-                {/* Offer Explanation / Terms */}
-                <div>
-                  <label className="block text-muted text-[11px] uppercase tracking-wider mb-1">
-                    Promotional Terms / Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={settings.promoDescription ?? 'Enter code syntaxStudio to apply a 10% courtesy discount across our engineering & architecture quote.'}
-                    onChange={(e) => updateSetting('promoDescription', e.target.value)}
-                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono text-xs resize-none focus:border-amber"
-                  ></textarea>
-                </div>
-
-                {/* Active Status Toggle */}
-                <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-surface2/40">
-                  <div>
-                    <p className="font-semibold text-text text-xs">Enable Promo Code on Inquiry Form</p>
-                    <p className="text-[11px] text-muted">
-                      When enabled, clients can enter this code in the Project Inquiry form to apply the discount.
-                    </p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={settings.promoActive !== false}
-                      onChange={(e) => updateSetting('promoActive', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-surface peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-ink after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-muted peer-checked:after:bg-ink after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber border border-border"></div>
-                  </label>
-                </div>
-              </div>
-            )}
-
-            {/* 10B. SUB-SETTING: UNLOCKABLE BLUEPRINT & PAGE METRICS */}
-            {activeSubTab === 'cro' && (() => {
-              const unlock = settings.unlockableCaseStudy || {
-                enabled: true,
-                badge: 'Premium Case Study',
-                headline: 'How we scaled a SaaS platform to 100k+ active users in 3 months.',
-                description: '',
-                highlights: [],
-                ctaText: 'Reveal Case Study',
-                unlockedTitle: 'Blueprint Unlocked',
-                unlockedDescription: '',
-                blueprintUrl: ''
-              };
-              const updateUnlock = (patch) =>
-                updateSetting('unlockableCaseStudy', { ...unlock, ...patch });
-
-              return (
-                <div className="space-y-6">
-                  <div className="p-4 rounded-xl border border-cyan/30 bg-cyan/10 space-y-1">
-                    <div className="flex items-center gap-2 text-cyan font-bold">
-                      <Sparkles size={16} />
-                      <span>Unlockable Blueprint &amp; Dynamic Page Metrics</span>
-                    </div>
-                    <p className="text-[11px] text-muted">
-                      Configure the Homepage Unlockable Case Study lead magnet and dynamic metric strips on Contact &amp; Projects pages.
-                    </p>
-                  </div>
-
-                  <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <p className="text-amber font-bold">// UNLOCKABLE CASE STUDY WIDGET</p>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={unlock.enabled !== false}
-                          onChange={(e) => updateUnlock({ enabled: e.target.checked })}
-                          className="w-4 h-4 accent-amber"
-                        />
-                        <span className="text-text text-xs">Visible on Home</span>
-                      </label>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-cyan mb-1">BADGE</label>
-                        <input
-                          type="text"
-                          value={unlock.badge || ''}
-                          onChange={(e) => updateUnlock({ badge: e.target.value })}
-                          className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-cyan mb-1">CTA BUTTON TEXT</label>
-                        <input
-                          type="text"
-                          value={unlock.ctaText || ''}
-                          onChange={(e) => updateUnlock({ ctaText: e.target.value })}
-                          className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-cyan mb-1">HEADLINE</label>
-                      <input
-                        type="text"
-                        value={unlock.headline || ''}
-                        onChange={(e) => updateUnlock({ headline: e.target.value })}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-cyan mb-1">DESCRIPTION</label>
-                      <textarea
-                        rows={2}
-                        value={unlock.description || ''}
-                        onChange={(e) => updateUnlock({ description: e.target.value })}
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text resize-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-cyan mb-1">HIGHLIGHT BULLETS (comma-separated)</label>
-                      <input
-                        type="text"
-                        value={(unlock.highlights || []).join(', ')}
-                        onChange={(e) =>
-                          updateUnlock({
-                            highlights: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
-                          })
-                        }
-                        className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-cyan mb-1">BLUEPRINT PDF / DOWNLOAD URL</label>
-                        <input
-                          type="text"
-                          placeholder="https://... (optional direct blueprint link)"
-                          value={unlock.blueprintUrl || ''}
-                          onChange={(e) => updateUnlock({ blueprintUrl: e.target.value })}
-                          className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-cyan mb-1">UNLOCKED TITLE</label>
-                        <input
-                          type="text"
-                          value={unlock.unlockedTitle || ''}
-                          onChange={(e) => updateUnlock({ unlockedTitle: e.target.value })}
-                          className="w-full px-3 py-1.5 rounded bg-ink border border-border text-text"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Contact Page Stats Strip */}
-                  <div className="p-4 rounded-xl border border-border bg-surface2/40 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-amber font-bold">// CONTACT PAGE TRUST STATS</p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateSetting('contactStats', [
-                            ...(settings.contactStats || []),
-                            { value: '24h', label: 'Response SLA' }
-                          ])
-                        }
-                        className="text-[11px] text-cyan hover:underline flex items-center gap-1"
-                      >
-                        <Plus size={12} /> Add Stat
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {(settings.contactStats || []).map((st, idx) => (
-                        <div key={idx} className="flex items-center gap-2 bg-ink p-2 rounded-lg border border-border">
-                          <input
-                            type="text"
-                            value={st.value || ''}
-                            placeholder="24h"
+                          <Input
+                            label="Capability Title"
+                            value={cap.title || ''}
                             onChange={(e) => {
-                              const next = [...(settings.contactStats || [])];
-                              next[idx] = { ...next[idx], value: e.target.value };
-                              updateSetting('contactStats', next);
+                              const newCaps = [...(settings.capabilities || [])];
+                              newCaps[idx] = { ...newCaps[idx], title: e.target.value };
+                              updateSetting('capabilities', newCaps);
                             }}
-                            className="w-20 px-2 py-1 rounded bg-surface2 border border-border text-amber font-bold"
+                            containerClassName="flex-1 min-w-[180px]"
                           />
-                          <input
-                            type="text"
-                            value={st.label || ''}
-                            placeholder="Label"
-                            onChange={(e) => {
-                              const next = [...(settings.contactStats || [])];
-                              next[idx] = { ...next[idx], label: e.target.value };
-                              updateSetting('contactStats', next);
-                            }}
-                            className="flex-1 px-2 py-1 rounded bg-surface2 border border-border text-text"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateSetting(
-                                'contactStats',
-                                (settings.contactStats || []).filter((_, i) => i !== idx)
-                              )
-                            }
-                            className="p-1 text-red"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* 11. SUB-SETTING: ENGAGEMENT TIERS */}
-            {activeSubTab === 'tiers' && (
-              <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-cyan/10 border border-cyan/30">
-                  <div>
-                    <h4 className="font-display font-bold text-text text-sm">
-                      Engagement Tiers
-                    </h4>
-                    <p className="text-[11px] text-muted">
-                      Configure pricing packages and service tiers.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const newTier = {
-                        id: `tier_${Date.now()}`,
-                        name: 'New Tier',
-                        price: '₹0',
-                        badge: 'New',
-                        target: 'Target audience',
-                        timeline: '1-2 weeks',
-                        popular: false,
-                        ctaText: 'Start Project',
-                        features: ['Feature 1', 'Feature 2']
-                      };
-                      updateSetting('engagementTiers', [...(settings.engagementTiers || []), newTier]);
-                    }}
-                    className="px-3.5 py-1.5 rounded-lg bg-amber text-ink text-xs font-mono font-bold hover:bg-amber/90 transition-all flex items-center gap-1.5"
-                  >
-                    <Plus size={14} />
-                    <span>add_tier()</span>
-                  </button>
-                </div>
-
-                <div className="space-y-6">
-                  {(settings.engagementTiers || []).map((tier, idx) => (
-                    <div key={tier.id || idx} className="p-5 rounded-xl border border-border bg-surface2/40 space-y-4">
-                      <div className="flex items-center justify-between border-b border-border/60 pb-3">
-                        <div className="flex items-center gap-2">
-                          <span className="p-1 rounded bg-amber/15 text-amber">
-                            <Layers size={14} />
-                          </span>
-                          <h5 className="font-display font-bold text-text text-sm">{tier.name || 'Unnamed Tier'}</h5>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!window.confirm('Delete this tier?')) return;
-                            const newTiers = (settings.engagementTiers || []).filter((_, i) => i !== idx);
-                            updateSetting('engagementTiers', newTiers);
-                          }}
-                          className="p-1.5 rounded text-red hover:bg-red/10 transition-colors"
-                          title="Delete tier"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-cyan mb-1.5">TIER NAME</label>
-                          <input
-                            type="text"
-                            value={tier.name || ''}
-                            onChange={(e) => {
-                              const newTiers = [...(settings.engagementTiers || [])];
-                              newTiers[idx] = { ...newTiers[idx], name: e.target.value };
-                              updateSetting('engagementTiers', newTiers);
-                            }}
-                            className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-cyan mb-1.5">PRICE RANGE</label>
-                          <input
-                            type="text"
-                            value={tier.price || ''}
-                            onChange={(e) => {
-                              const newTiers = [...(settings.engagementTiers || [])];
-                              newTiers[idx] = { ...newTiers[idx], price: e.target.value };
-                              updateSetting('engagementTiers', newTiers);
-                            }}
-                            className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-cyan mb-1.5">BADGE</label>
-                          <input
-                            type="text"
-                            value={tier.badge || ''}
-                            onChange={(e) => {
-                              const newTiers = [...(settings.engagementTiers || [])];
-                              newTiers[idx] = { ...newTiers[idx], badge: e.target.value };
-                              updateSetting('engagementTiers', newTiers);
-                            }}
-                            className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-cyan mb-1.5">TIMELINE</label>
-                          <input
-                            type="text"
-                            value={tier.timeline || ''}
-                            onChange={(e) => {
-                              const newTiers = [...(settings.engagementTiers || [])];
-                              newTiers[idx] = { ...newTiers[idx], timeline: e.target.value };
-                              updateSetting('engagementTiers', newTiers);
-                            }}
-                            className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="block text-cyan mb-1.5">TARGET AUDIENCE</label>
-                          <input
-                            type="text"
-                            value={tier.target || ''}
-                            onChange={(e) => {
-                              const newTiers = [...(settings.engagementTiers || [])];
-                              newTiers[idx] = { ...newTiers[idx], target: e.target.value };
-                              updateSetting('engagementTiers', newTiers);
-                            }}
-                            className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-cyan mb-1.5">CTA TEXT</label>
-                          <input
-                            type="text"
-                            value={tier.ctaText || ''}
-                            onChange={(e) => {
-                              const newTiers = [...(settings.engagementTiers || [])];
-                              newTiers[idx] = { ...newTiers[idx], ctaText: e.target.value };
-                              updateSetting('engagementTiers', newTiers);
-                            }}
-                            className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                          />
-                        </div>
-                        <div className="flex items-end pb-2">
-                          <label className="flex items-center gap-2 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={tier.popular || false}
-                              onChange={(e) => {
-                                const newTiers = [...(settings.engagementTiers || [])];
-                                newTiers[idx] = { ...newTiers[idx], popular: e.target.checked };
-                                updateSetting('engagementTiers', newTiers);
-                              }}
-                              className="rounded bg-surface2 border-border text-amber focus:ring-amber focus:ring-offset-surface"
-                            />
-                            <span className="text-text font-mono">Mark as Most Popular</span>
-                          </label>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <label className="block text-cyan">FEATURES & DELIVERABLES</label>
                           <button
                             type="button"
                             onClick={() => {
-                              const newTiers = [...(settings.engagementTiers || [])];
-                              newTiers[idx] = { ...newTiers[idx], features: [...(newTiers[idx].features || []), 'New Feature'] };
-                              updateSetting('engagementTiers', newTiers);
+                              const newCaps = (settings.capabilities || []).filter((_, i) => i !== idx);
+                              updateSetting('capabilities', newCaps);
                             }}
-                            className="text-[10px] text-amber hover:text-amber/80 flex items-center gap-1"
+                            aria-label={`Delete capability ${cap.title || idx + 1}`}
+                            className="p-2 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
                           >
-                            <Plus size={12} /> Add Feature
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
                         </div>
-                        <div className="space-y-2">
-                          {(tier.features || []).map((feat, fIdx) => (
-                            <div key={fIdx} className="flex items-center gap-2">
-                              <span className="text-muted shrink-0 text-[10px] w-4">{fIdx + 1}.</span>
-                              <input
-                                type="text"
-                                value={feat}
+
+                        <Textarea
+                          aria-label={`Description for ${cap.title || idx + 1}`}
+                          rows={2}
+                          value={cap.desc || ''}
+                          onChange={(e) => {
+                            const newCaps = [...(settings.capabilities || [])];
+                            newCaps[idx] = { ...newCaps[idx], desc: e.target.value };
+                            updateSetting('capabilities', newCaps);
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. BRANDING & ACADEMIC */}
+              {activeSubTab === 'branding' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Primary Stack (About Box)"
+                    value={settings.primaryStack || ''}
+                    onChange={(e) => updateSetting('primaryStack', e.target.value)}
+                  />
+                  <Input
+                    label="Academic Centers (About Box)"
+                    value={settings.academicCenters || ''}
+                    onChange={(e) => updateSetting('academicCenters', e.target.value)}
+                  />
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Footer Tech Stack Tagline"
+                      value={settings.footerTechStack || ''}
+                      onChange={(e) => updateSetting('footerTechStack', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* 4. HOMEPAGE SECTIONS */}
+              {activeSubTab === 'homepage' && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">Featured Projects Section</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Section Badge"
+                        value={settings.featuredProjectsBadge || ''}
+                        onChange={(e) => updateSetting('featuredProjectsBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Section Title"
+                        value={settings.featuredProjectsTitle || ''}
+                        onChange={(e) => updateSetting('featuredProjectsTitle', e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">Services Preview Section</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Section Badge"
+                        value={settings.servicesSectionBadge || ''}
+                        onChange={(e) => updateSetting('servicesSectionBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Section Title"
+                        value={settings.servicesSectionTitle || ''}
+                        onChange={(e) => updateSetting('servicesSectionTitle', e.target.value)}
+                      />
+                    </div>
+                    <Textarea
+                      label="Section Subtitle"
+                      rows={2}
+                      value={settings.servicesSectionSubtitle || ''}
+                      onChange={(e) => updateSetting('servicesSectionSubtitle', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">Team Preview Section</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Section Badge"
+                        value={settings.teamSectionBadge || ''}
+                        onChange={(e) => updateSetting('teamSectionBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Section Title"
+                        value={settings.teamSectionTitle || ''}
+                        onChange={(e) => updateSetting('teamSectionTitle', e.target.value)}
+                      />
+                    </div>
+                    <Textarea
+                      label="Section Subtitle"
+                      rows={2}
+                      value={settings.teamSectionSubtitle || ''}
+                      onChange={(e) => updateSetting('teamSectionSubtitle', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">Technology Arsenal Section</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Section Badge"
+                        value={settings.techSectionBadge || ''}
+                        onChange={(e) => updateSetting('techSectionBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Section Title"
+                        value={settings.techSectionTitle || ''}
+                        onChange={(e) => updateSetting('techSectionTitle', e.target.value)}
+                      />
+                    </div>
+                    <Textarea
+                      label="Section Subtitle"
+                      rows={2}
+                      value={settings.techSectionSubtitle || ''}
+                      onChange={(e) => updateSetting('techSectionSubtitle', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">Testimonials Section</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Section Badge"
+                        value={settings.testimonialsSectionBadge || ''}
+                        onChange={(e) => updateSetting('testimonialsSectionBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Section Title"
+                        value={settings.testimonialsSectionTitle || ''}
+                        onChange={(e) => updateSetting('testimonialsSectionTitle', e.target.value)}
+                      />
+                    </div>
+                    <Textarea
+                      label="Section Subtitle"
+                      rows={2}
+                      value={settings.testimonialsSectionSubtitle || ''}
+                      onChange={(e) => updateSetting('testimonialsSectionSubtitle', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* 5. SUBPAGES HEADERS */}
+              {activeSubTab === 'subpages' && (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">About Page Customization</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Page Badge"
+                        value={settings.aboutBadge || ''}
+                        onChange={(e) => updateSetting('aboutBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Story Title"
+                        value={settings.aboutStoryTitle || ''}
+                        onChange={(e) => updateSetting('aboutStoryTitle', e.target.value)}
+                      />
+                      <Input
+                        label="Principles Badge"
+                        value={settings.principlesBadge || ''}
+                        onChange={(e) => updateSetting('principlesBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Principles Title"
+                        value={settings.principlesTitle || ''}
+                        onChange={(e) => updateSetting('principlesTitle', e.target.value)}
+                      />
+                      <Input
+                        label="Meet Founders Title"
+                        value={settings.meetFoundersTitle || ''}
+                        onChange={(e) => updateSetting('meetFoundersTitle', e.target.value)}
+                      />
+                      <Input
+                        label="Meet Founders Subtitle"
+                        value={settings.meetFoundersSubtitle || ''}
+                        onChange={(e) => updateSetting('meetFoundersSubtitle', e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">Services Page Customization</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Page Badge"
+                        value={settings.servicesPageBadge || ''}
+                        onChange={(e) => updateSetting('servicesPageBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Page Title"
+                        value={settings.servicesPageTitle || ''}
+                        onChange={(e) => updateSetting('servicesPageTitle', e.target.value)}
+                      />
+                    </div>
+                    <Textarea
+                      label="Page Subtitle"
+                      rows={2}
+                      value={settings.servicesPageSubtitle || ''}
+                      onChange={(e) => updateSetting('servicesPageSubtitle', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">Team Page Customization</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Page Badge"
+                        value={settings.teamPageBadge || ''}
+                        onChange={(e) => updateSetting('teamPageBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Page Title"
+                        value={settings.teamPageTitle || ''}
+                        onChange={(e) => updateSetting('teamPageTitle', e.target.value)}
+                      />
+                      <Input
+                        label="Advantage Section Badge"
+                        value={settings.advantageBadge || ''}
+                        onChange={(e) => updateSetting('advantageBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Advantage Section Title"
+                        value={settings.advantageTitle || ''}
+                        onChange={(e) => updateSetting('advantageTitle', e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                    <h4 className="font-display font-semibold text-sm text-ink">Contact Page Customization</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="Page Badge"
+                        value={settings.contactBadge || ''}
+                        onChange={(e) => updateSetting('contactBadge', e.target.value)}
+                      />
+                      <Input
+                        label="Page Title"
+                        value={settings.contactTitle || ''}
+                        onChange={(e) => updateSetting('contactTitle', e.target.value)}
+                      />
+                      <Input
+                        label="Form Title"
+                        value={settings.contactFormTitle || ''}
+                        onChange={(e) => updateSetting('contactFormTitle', e.target.value)}
+                      />
+                      <Input
+                        label="Commitments Box Badge"
+                        value={settings.commitmentsBadge || ''}
+                        onChange={(e) => updateSetting('commitmentsBadge', e.target.value)}
+                      />
+                    </div>
+                    <Textarea
+                      label="Page Subtitle"
+                      rows={2}
+                      value={settings.contactSubtitle || ''}
+                      onChange={(e) => updateSetting('contactSubtitle', e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* 6. COMMITMENTS */}
+              {activeSubTab === 'commitments' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display font-semibold text-ink text-sm">
+                        Studio Commitments (Contact Page Sidebar)
+                      </h4>
+                      <p className="text-xs text-ink-muted">Guarantees displayed in the inquiry panel.</p>
+                    </div>
+                    <Button
+                      variant="soft"
+                      size="xs"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() =>
+                        updateSetting('commitments', [
+                          ...(settings.commitments || []),
+                          'New client service guarantee',
+                        ])
+                      }
+                    >
+                      Add Commitment
+                    </Button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {(settings.commitments || []).map((comm, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <Input
+                          aria-label={`Commitment ${idx + 1}`}
+                          value={typeof comm === 'string' ? comm : comm.text || ''}
+                          onChange={(e) => {
+                            const newComm = [...(settings.commitments || [])];
+                            newComm[idx] = e.target.value;
+                            updateSetting('commitments', newComm);
+                          }}
+                          containerClassName="flex-1"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Delete commitment ${idx + 1}`}
+                          onClick={() => {
+                            const newComm = (settings.commitments || []).filter((_, i) => i !== idx);
+                            updateSetting('commitments', newComm);
+                          }}
+                          className="p-2 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 7. CORE PRINCIPLES */}
+              {activeSubTab === 'principles' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display font-semibold text-ink text-sm">
+                        Core Studio Values / Principles (About Page)
+                      </h4>
+                      <p className="text-xs text-ink-muted">
+                        Four pillars of engineering discipline displayed on /about.
+                      </p>
+                    </div>
+                    <Button
+                      variant="soft"
+                      size="xs"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() =>
+                        updateSetting('values', [
+                          ...(settings.values || []),
+                          { title: 'New Core Principle', desc: 'Description of studio standard...' },
+                        ])
+                      }
+                    >
+                      Add Principle
+                    </Button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {(settings.values || []).map((val, idx) => (
+                      <div key={idx} className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            aria-label={`Principle ${idx + 1} title`}
+                            value={val.title || ''}
+                            onChange={(e) => {
+                              const newVals = [...(settings.values || [])];
+                              newVals[idx] = { ...newVals[idx], title: e.target.value };
+                              updateSetting('values', newVals);
+                            }}
+                            containerClassName="flex-1"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Delete principle ${val.title || idx + 1}`}
+                            onClick={() => {
+                              const newVals = (settings.values || []).filter((_, i) => i !== idx);
+                              updateSetting('values', newVals);
+                            }}
+                            className="p-2 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <Textarea
+                          aria-label={`Principle ${idx + 1} description`}
+                          rows={2}
+                          value={val.desc || ''}
+                          onChange={(e) => {
+                            const newVals = [...(settings.values || [])];
+                            newVals[idx] = { ...newVals[idx], desc: e.target.value };
+                            updateSetting('values', newVals);
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 8. FOUNDER ADVANTAGES */}
+              {activeSubTab === 'advantages' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display font-semibold text-ink text-sm">
+                        Founder Advantages (Team Page)
+                      </h4>
+                      <p className="text-xs text-ink-muted">
+                        "Why Working Directly With Founders Wins" cards on /team.
+                      </p>
+                    </div>
+                    <Button
+                      variant="soft"
+                      size="xs"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() =>
+                        updateSetting('advantages', [
+                          ...(settings.advantages || []),
+                          { title: 'New Studio Advantage', desc: 'Why working with us is superior...' },
+                        ])
+                      }
+                    >
+                      Add Advantage
+                    </Button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {(settings.advantages || []).map((adv, idx) => (
+                      <div key={idx} className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            aria-label={`Advantage ${idx + 1} title`}
+                            value={adv.title || ''}
+                            onChange={(e) => {
+                              const newAdvs = [...(settings.advantages || [])];
+                              newAdvs[idx] = { ...newAdvs[idx], title: e.target.value };
+                              updateSetting('advantages', newAdvs);
+                            }}
+                            containerClassName="flex-1"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Delete advantage ${adv.title || idx + 1}`}
+                            onClick={() => {
+                              const newAdvs = (settings.advantages || []).filter((_, i) => i !== idx);
+                              updateSetting('advantages', newAdvs);
+                            }}
+                            className="p-2 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <Textarea
+                          aria-label={`Advantage ${idx + 1} description`}
+                          rows={2}
+                          value={adv.desc || ''}
+                          onChange={(e) => {
+                            const newAdvs = [...(settings.advantages || [])];
+                            newAdvs[idx] = { ...newAdvs[idx], desc: e.target.value };
+                            updateSetting('advantages', newAdvs);
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 9. FAQS */}
+              {activeSubTab === 'faqs' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display font-semibold text-ink text-sm">
+                        Frequently Asked Questions (Services Page)
+                      </h4>
+                      <p className="text-xs text-ink-muted">Client Q&amp;A displayed on /services.</p>
+                    </div>
+                    <Button
+                      variant="soft"
+                      size="xs"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() =>
+                        updateSetting('faqs', [
+                          ...(settings.faqs || []),
+                          {
+                            q: 'New Frequently Asked Question?',
+                            a: 'Detailed answer from the engineering team.',
+                          },
+                        ])
+                      }
+                    >
+                      Add FAQ
+                    </Button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {(settings.faqs || []).map((faq, idx) => (
+                      <div key={idx} className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            aria-label={`FAQ ${idx + 1} question`}
+                            value={faq.q || ''}
+                            onChange={(e) => {
+                              const newFaqs = [...(settings.faqs || [])];
+                              newFaqs[idx] = { ...newFaqs[idx], q: e.target.value };
+                              updateSetting('faqs', newFaqs);
+                            }}
+                            containerClassName="flex-1"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Delete FAQ ${idx + 1}`}
+                            onClick={() => {
+                              const newFaqs = (settings.faqs || []).filter((_, i) => i !== idx);
+                              updateSetting('faqs', newFaqs);
+                            }}
+                            className="p-2 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <Textarea
+                          aria-label={`FAQ ${idx + 1} answer`}
+                          rows={2}
+                          value={faq.a || ''}
+                          onChange={(e) => {
+                            const newFaqs = [...(settings.faqs || [])];
+                            newFaqs[idx] = { ...newFaqs[idx], a: e.target.value };
+                            updateSetting('faqs', newFaqs);
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 10. PROMO CODES & DISCOUNTS */}
+              {activeSubTab === 'discounts' && (
+                <div className="space-y-5">
+                  <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1">
+                    <div className="flex items-center gap-2 text-emerald-900 font-semibold text-sm">
+                      <Tag className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                      Project Inquiry Promo &amp; Discount Configuration
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Configure the promo code accepted on /contact to grant a courtesy percentage discount.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input
+                      label="Active Promo Code (Case-Insensitive)"
+                      required
+                      hint="Default code: syntaxStudio"
+                      value={settings.promoCode ?? 'syntaxStudio'}
+                      onChange={(e) => updateSetting('promoCode', e.target.value.trim())}
+                    />
+                    <Input
+                      label="Discount Percentage (%)"
+                      type="number"
+                      min="1"
+                      max="100"
+                      required
+                      hint="Default discount: 10%"
+                      value={settings.discountPercentage ?? 10}
+                      onChange={(e) =>
+                        updateSetting('discountPercentage', parseInt(e.target.value, 10) || 0)
+                      }
+                    />
+                  </div>
+
+                  <Input
+                    label="Offer Badge / Discount Label"
+                    value={settings.discountLabel ?? '10% Special Studio Discount'}
+                    onChange={(e) => updateSetting('discountLabel', e.target.value)}
+                  />
+
+                  <Textarea
+                    label="Promotional Terms / Description"
+                    rows={2}
+                    value={
+                      settings.promoDescription ??
+                      'Enter code syntaxStudio to apply a 10% courtesy discount across our engineering & architecture quote.'
+                    }
+                    onChange={(e) => updateSetting('promoDescription', e.target.value)}
+                  />
+
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle">
+                    <Switch
+                      checked={settings.promoActive !== false}
+                      onCheckedChange={(checked) => updateSetting('promoActive', checked)}
+                      label="Enable Promo Code on Inquiry Form"
+                      description="Allow clients to enter this code on /contact to apply the discount."
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* 10B. BLUEPRINT & METRICS */}
+              {activeSubTab === 'cro' &&
+                (() => {
+                  const unlock = settings.unlockableCaseStudy || {
+                    enabled: true,
+                    badge: 'Premium Case Study',
+                    headline: 'How we scaled a SaaS platform to 100k+ active users in 3 months.',
+                    description: '',
+                    highlights: [],
+                    ctaText: 'Reveal Case Study',
+                    unlockedTitle: 'Blueprint Unlocked',
+                    unlockedDescription: '',
+                    blueprintUrl: '',
+                  };
+                  const updateUnlock = (patch) =>
+                    updateSetting('unlockableCaseStudy', { ...unlock, ...patch });
+
+                  return (
+                    <div className="space-y-6">
+                      <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 space-y-1">
+                        <div className="flex items-center gap-2 text-emerald-900 font-semibold text-sm">
+                          <Sparkles className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+                          Unlockable Blueprint &amp; Dynamic Page Metrics
+                        </div>
+                        <p className="text-xs text-ink-muted">
+                          Configure the Unlockable Case Study lead magnet and dynamic trust metric strips.
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-4">
+                        <Switch
+                          checked={unlock.enabled !== false}
+                          onCheckedChange={(checked) => updateUnlock({ enabled: checked })}
+                          label="Unlockable Case Study Widget"
+                          description="Show lead magnet on homepage"
+                        />
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <Input
+                            label="Badge"
+                            value={unlock.badge || ''}
+                            onChange={(e) => updateUnlock({ badge: e.target.value })}
+                          />
+                          <Input
+                            label="CTA Button Text"
+                            value={unlock.ctaText || ''}
+                            onChange={(e) => updateUnlock({ ctaText: e.target.value })}
+                          />
+                        </div>
+
+                        <Input
+                          label="Headline"
+                          value={unlock.headline || ''}
+                          onChange={(e) => updateUnlock({ headline: e.target.value })}
+                        />
+
+                        <Textarea
+                          label="Description"
+                          rows={2}
+                          value={unlock.description || ''}
+                          onChange={(e) => updateUnlock({ description: e.target.value })}
+                        />
+
+                        <Input
+                          label="Highlight Bullets (comma-separated)"
+                          value={(unlock.highlights || []).join(', ')}
+                          onChange={(e) =>
+                            updateUnlock({
+                              highlights: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                            })
+                          }
+                        />
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <Input
+                            label="Blueprint PDF / Download URL"
+                            placeholder="https://... (optional direct link)"
+                            value={unlock.blueprintUrl || ''}
+                            onChange={(e) => updateUnlock({ blueprintUrl: e.target.value })}
+                          />
+                          <Input
+                            label="Unlocked Title"
+                            value={unlock.unlockedTitle || ''}
+                            onChange={(e) => updateUnlock({ unlockedTitle: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Contact Page Stats Strip */}
+                      <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h4 className="font-display font-semibold text-sm text-ink">
+                            Contact Page Trust Stats
+                          </h4>
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            leftIcon={<Plus className="w-3.5 h-3.5" />}
+                            onClick={() =>
+                              updateSetting('contactStats', [
+                                ...(settings.contactStats || []),
+                                { value: '24h', label: 'Response SLA' },
+                              ])
+                            }
+                          >
+                            Add Stat
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {(settings.contactStats || []).map((st, idx) => (
+                            <div key={idx} className="flex items-center gap-2 bg-surface p-2.5 rounded-xl border border-border">
+                              <Input
+                                aria-label={`Contact stat ${idx + 1} value`}
+                                value={st.value || ''}
+                                placeholder="24h"
                                 onChange={(e) => {
-                                  const newTiers = [...(settings.engagementTiers || [])];
-                                  const newFeats = [...(newTiers[idx].features || [])];
-                                  newFeats[fIdx] = e.target.value;
-                                  newTiers[idx] = { ...newTiers[idx], features: newFeats };
-                                  updateSetting('engagementTiers', newTiers);
+                                  const next = [...(settings.contactStats || [])];
+                                  next[idx] = { ...next[idx], value: e.target.value };
+                                  updateSetting('contactStats', next);
                                 }}
-                                className="flex-1 px-3 py-1.5 rounded bg-surface border border-border text-text font-mono text-xs focus:border-amber"
+                                containerClassName="w-24"
+                              />
+                              <Input
+                                aria-label={`Contact stat ${idx + 1} label`}
+                                value={st.label || ''}
+                                placeholder="Label"
+                                onChange={(e) => {
+                                  const next = [...(settings.contactStats || [])];
+                                  next[idx] = { ...next[idx], label: e.target.value };
+                                  updateSetting('contactStats', next);
+                                }}
+                                containerClassName="flex-1"
                               />
                               <button
                                 type="button"
-                                onClick={() => {
-                                  const newTiers = [...(settings.engagementTiers || [])];
-                                  const newFeats = [...(newTiers[idx].features || [])].filter((_, i) => i !== fIdx);
-                                  newTiers[idx] = { ...newTiers[idx], features: newFeats };
-                                  updateSetting('engagementTiers', newTiers);
-                                }}
-                                className="p-1.5 text-muted hover:text-red transition-colors"
+                                aria-label={`Delete contact stat ${st.label || idx + 1}`}
+                                onClick={() =>
+                                  updateSetting(
+                                    'contactStats',
+                                    (settings.contactStats || []).filter((_, i) => i !== idx)
+                                  )
+                                }
+                                className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg"
                               >
-                                <Trash2 size={13} />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             </div>
                           ))}
                         </div>
                       </div>
                     </div>
-                  ))}
-                  {(settings.engagementTiers || []).length === 0 && (
-                    <div className="p-8 text-center border border-dashed border-border rounded-xl font-mono text-xs text-muted">
-                      No tiers added yet. Click "add_tier()" to create one.
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+                  );
+                })()}
 
-            {/* 12. SUB-SETTING: TERMS & CONDITIONS */}
-            {activeSubTab === 'terms' && (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-cyan mb-1.5">TERMS VERSION</label>
-                    <input
-                      type="text"
+              {/* 11. ENGAGEMENT TIERS */}
+              {activeSubTab === 'tiers' && (
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                    <div>
+                      <h4 className="font-display font-semibold text-ink text-sm">Engagement Tiers</h4>
+                      <p className="text-xs text-ink-muted">
+                        Configure pricing packages and service tiers displayed on /services.
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="xs"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() => {
+                        const newTier = {
+                          id: `tier_${Date.now()}`,
+                          name: 'New Tier',
+                          price: '₹0',
+                          badge: 'New',
+                          target: 'Target audience',
+                          timeline: '1-2 weeks',
+                          popular: false,
+                          ctaText: 'Start Project',
+                          features: ['Feature 1', 'Feature 2'],
+                        };
+                        updateSetting('engagementTiers', [...(settings.engagementTiers || []), newTier]);
+                      }}
+                    >
+                      Add Tier
+                    </Button>
+                  </div>
+
+                  <div className="space-y-5">
+                    {(settings.engagementTiers || []).map((tier, idx) => (
+                      <div key={tier.id || idx} className="p-5 rounded-xl border border-border bg-canvas-subtle space-y-4">
+                        <div className="flex items-center justify-between border-b border-border pb-3">
+                          <div className="flex items-center gap-2">
+                            <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
+                              <Layers className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                            <h5 className="font-display font-semibold text-ink text-sm">
+                              {tier.name || 'Unnamed Tier'}
+                            </h5>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Delete tier ${tier.name || idx + 1}`}
+                            onClick={() => {
+                              setConfirmState({
+                                open: true,
+                                title: 'Delete Engagement Tier',
+                                description: `Remove "${tier.name || 'this tier'}" from pricing packages?`,
+                                onConfirm: () => {
+                                  const newTiers = (settings.engagementTiers || []).filter((_, i) => i !== idx);
+                                  updateSetting('engagementTiers', newTiers);
+                                  setConfirmState({ open: false, title: '', description: '', onConfirm: null });
+                                },
+                              });
+                            }}
+                            className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <Input
+                            label="Tier Name"
+                            value={tier.name || ''}
+                            onChange={(e) => {
+                              const newTiers = [...(settings.engagementTiers || [])];
+                              newTiers[idx] = { ...newTiers[idx], name: e.target.value };
+                              updateSetting('engagementTiers', newTiers);
+                            }}
+                          />
+                          <Input
+                            label="Price Range"
+                            value={tier.price || ''}
+                            onChange={(e) => {
+                              const newTiers = [...(settings.engagementTiers || [])];
+                              newTiers[idx] = { ...newTiers[idx], price: e.target.value };
+                              updateSetting('engagementTiers', newTiers);
+                            }}
+                          />
+                          <Input
+                            label="Badge"
+                            value={tier.badge || ''}
+                            onChange={(e) => {
+                              const newTiers = [...(settings.engagementTiers || [])];
+                              newTiers[idx] = { ...newTiers[idx], badge: e.target.value };
+                              updateSetting('engagementTiers', newTiers);
+                            }}
+                          />
+                          <Input
+                            label="Timeline"
+                            value={tier.timeline || ''}
+                            onChange={(e) => {
+                              const newTiers = [...(settings.engagementTiers || [])];
+                              newTiers[idx] = { ...newTiers[idx], timeline: e.target.value };
+                              updateSetting('engagementTiers', newTiers);
+                            }}
+                          />
+                          <div className="sm:col-span-2">
+                            <Input
+                              label="Target Audience"
+                              value={tier.target || ''}
+                              onChange={(e) => {
+                                const newTiers = [...(settings.engagementTiers || [])];
+                                newTiers[idx] = { ...newTiers[idx], target: e.target.value };
+                                updateSetting('engagementTiers', newTiers);
+                              }}
+                            />
+                          </div>
+                          <Input
+                            label="CTA Text"
+                            value={tier.ctaText || ''}
+                            onChange={(e) => {
+                              const newTiers = [...(settings.engagementTiers || [])];
+                              newTiers[idx] = { ...newTiers[idx], ctaText: e.target.value };
+                              updateSetting('engagementTiers', newTiers);
+                            }}
+                          />
+                          <div className="flex items-end pb-1">
+                            <Switch
+                              checked={Boolean(tier.popular)}
+                              onCheckedChange={(checked) => {
+                                const newTiers = [...(settings.engagementTiers || [])];
+                                newTiers[idx] = { ...newTiers[idx], popular: checked };
+                                updateSetting('engagementTiers', newTiers);
+                              }}
+                              label="Mark as Most Popular"
+                              className="w-full"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-ink">
+                              Features &amp; Deliverables
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              leftIcon={<Plus className="w-3 h-3" />}
+                              onClick={() => {
+                                const newTiers = [...(settings.engagementTiers || [])];
+                                newTiers[idx] = {
+                                  ...newTiers[idx],
+                                  features: [...(newTiers[idx].features || []), 'New Feature'],
+                                };
+                                updateSetting('engagementTiers', newTiers);
+                              }}
+                            >
+                              Add Feature
+                            </Button>
+                          </div>
+                          <div className="space-y-2">
+                            {(tier.features || []).map((feat, fIdx) => (
+                              <div key={fIdx} className="flex items-center gap-2">
+                                <span className="text-ink-muted font-mono text-xs w-5 shrink-0">
+                                  {fIdx + 1}.
+                                </span>
+                                <Input
+                                  aria-label={`Tier ${tier.name || idx + 1} feature ${fIdx + 1}`}
+                                  value={feat}
+                                  onChange={(e) => {
+                                    const newTiers = [...(settings.engagementTiers || [])];
+                                    const newFeats = [...(newTiers[idx].features || [])];
+                                    newFeats[fIdx] = e.target.value;
+                                    newTiers[idx] = { ...newTiers[idx], features: newFeats };
+                                    updateSetting('engagementTiers', newTiers);
+                                  }}
+                                  containerClassName="flex-1"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label={`Delete feature ${fIdx + 1} from ${tier.name || 'tier'}`}
+                                  onClick={() => {
+                                    const newTiers = [...(settings.engagementTiers || [])];
+                                    const newFeats = [...(newTiers[idx].features || [])].filter(
+                                      (_, i) => i !== fIdx
+                                    );
+                                    newTiers[idx] = { ...newTiers[idx], features: newFeats };
+                                    updateSetting('engagementTiers', newTiers);
+                                  }}
+                                  className="p-2 text-ink-muted hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {(settings.engagementTiers || []).length === 0 && (
+                      <EmptyState
+                        compact
+                        icon={Layers}
+                        title="No engagement tiers yet"
+                        description="Create pricing packages to display on /services."
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 12. TERMS & CONDITIONS */}
+              {activeSubTab === 'terms' && (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input
+                      label="Terms Version"
                       placeholder="e.g. 1.0"
                       value={settings.termsVersion || ''}
                       onChange={(e) => updateSetting('termsVersion', e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-surface2 border border-border text-text font-mono focus:border-amber"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-cyan mb-1.5">LAST UPDATED</label>
-                    <div className="w-full px-3 py-2 rounded-lg bg-surface border border-border/50 text-muted font-mono flex items-center justify-between">
-                      <span>{settings.termsLastUpdated || 'Never'}</span>
-                      <span className="text-[10px] text-cyan">Auto-updates on save</span>
+                    <div className="space-y-1.5">
+                      <span className="block text-xs font-semibold text-ink">Last Updated</span>
+                      <div className="min-h-[40px] px-3.5 py-2 rounded-xl bg-canvas-subtle border border-border text-sm text-ink-muted font-mono flex items-center justify-between">
+                        <span>{settings.termsLastUpdated || 'Never'}</span>
+                        <Badge variant="emerald" size="sm">Auto-updates</Badge>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-cyan">TERMS & CONDITIONS CONTENT</label>
-                    <span className="text-[10px] text-muted">
-                      {(settings.termsAndConditions || '').length} characters
-                    </span>
-                  </div>
-                  <textarea
+                  <Textarea
+                    label="Terms & Conditions Content"
+                    labelRight={`${(settings.termsAndConditions || '').length} characters`}
                     rows={12}
                     value={settings.termsAndConditions || ''}
                     onChange={(e) => {
@@ -2869,345 +2469,288 @@ export default function StudioSettingsManager({
                       updateSetting('termsLastUpdated', new Date().toISOString().split('T')[0]);
                     }}
                     placeholder="Enter the full terms and conditions here..."
-                    className="w-full px-4 py-3 rounded-xl bg-surface2 border border-border text-text font-mono text-xs resize-y focus:border-amber"
-                  ></textarea>
-                </div>
+                    className="font-mono text-xs"
+                  />
 
-                <div className="p-4 rounded-xl border border-border bg-surface2/40">
-                  <p className="text-amber font-bold mb-2">// PREVIEW</p>
-                  <div className="p-4 rounded-lg bg-surface border border-border/50 max-h-48 overflow-y-auto font-mono text-xs text-muted whitespace-pre-wrap">
-                    {settings.termsAndConditions || 'No terms content provided yet.'}
+                  <div className="p-4 rounded-xl border border-border bg-canvas-subtle space-y-2">
+                    <span className="text-xs font-semibold text-ink block">Live Preview</span>
+                    <div className="p-4 rounded-xl bg-surface border border-border max-h-48 overflow-y-auto text-xs text-ink-muted whitespace-pre-wrap leading-relaxed">
+                      {settings.termsAndConditions || 'No terms content provided yet.'}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* 13. SUB-SETTING: CUSTOM SECTIONS & ADDITIONAL SETTINGS */}
-            {activeSubTab === 'custom' && (
-              <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-cyan/10 border border-cyan/30">
-                  <div>
-                    <h4 className="font-display font-bold text-text text-sm">
-                      Custom Settings Sections
-                    </h4>
-                    <p className="text-[11px] text-muted">
-                      Add new custom sections (e.g. Social Handles, SEO Metadata, Compliance, API Keys) and dynamic settings fields.
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
+              {/* 13. CUSTOM SECTIONS */}
+              {activeSubTab === 'custom' && (
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                    <div>
+                      <h4 className="font-display font-semibold text-ink text-sm">
+                        Custom Settings Sections
+                      </h4>
+                      <p className="text-xs text-ink-muted">
+                        Add custom sections (Social Handles, SEO Metadata, Compliance) and dynamic fields.
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="xs"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
                       onClick={() => setShowAddSectionModal(true)}
-                      className="px-3.5 py-1.5 rounded-lg bg-amber text-ink text-xs font-mono font-bold hover:bg-amber/90 transition-all flex items-center gap-1.5"
                     >
-                      <Plus size={14} />
-                      <span>New Section</span>
-                    </button>
+                      New Section
+                    </Button>
                   </div>
-                </div>
 
-                {/* Render All Custom Sections */}
-                {(settings.customSections || []).length > 0 ? (
-                  <div className="space-y-6">
-                    {(settings.customSections || []).map((sec) => (
-                      <div key={sec.id} className="p-5 rounded-xl border border-border bg-surface2/40 space-y-4">
-                        <div className="flex items-center justify-between border-b border-border/60 pb-3">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="p-1 rounded bg-amber/15 text-amber">
-                                <FolderPlus size={14} />
-                              </span>
-                              <h5 className="font-display font-bold text-text text-sm">{sec.name}</h5>
-                              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface border border-border text-muted">
-                                {(sec.fields || []).length} fields
-                              </span>
-                            </div>
-                            {sec.description && (
-                              <p className="text-[11px] text-muted mt-0.5">{sec.description}</p>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setTargetSectionId(sec.id);
-                                setShowAddFieldModal(true);
-                              }}
-                              className="px-2.5 py-1 rounded text-[11px] font-mono bg-cyan/10 border border-cyan/30 text-cyan hover:bg-cyan/20 transition-all flex items-center gap-1"
-                            >
-                              <Plus size={12} />
-                              <span>Add Field</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCustomSection(sec.id)}
-                              className="p-1.5 rounded text-red hover:bg-red/10 transition-colors"
-                              title="Delete section"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Fields inside this section */}
-                        <div className="space-y-3">
-                          {(sec.fields || []).map((field) => (
-                            <div key={field.id} className="p-3 rounded-lg bg-surface border border-border/80 space-y-2">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-cyan font-bold">{field.label}</span>
-                                  <span className="text-[10px] font-mono text-muted bg-surface2 px-1.5 py-0.5 rounded">
-                                    key: {field.key}
-                                  </span>
-                                  <span className="text-[10px] font-mono text-amber bg-amber/10 px-1.5 py-0.5 rounded">
-                                    {field.type}
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteCustomField(sec.id, field.id)}
-                                  className="text-red hover:text-red/80 p-1"
-                                >
-                                  <Trash2 size={13} />
-                                </button>
+                  {(settings.customSections || []).length > 0 ? (
+                    <div className="space-y-5">
+                      {(settings.customSections || []).map((sec) => (
+                        <div key={sec.id} className="p-5 rounded-xl border border-border bg-canvas-subtle space-y-4">
+                          <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">
+                                  <FolderPlus className="w-4 h-4" aria-hidden="true" />
+                                </span>
+                                <h5 className="font-display font-semibold text-ink text-sm">
+                                  {sec.name}
+                                </h5>
+                                <Badge variant="neutral" mono>
+                                  {(sec.fields || []).length} fields
+                                </Badge>
                               </div>
-
-                              {field.type === 'textarea' ? (
-                                <textarea
-                                  rows={2}
-                                  value={field.value || ''}
-                                  onChange={(e) => handleUpdateCustomFieldValue(sec.id, field.id, e.target.value)}
-                                  className="w-full px-3 py-1.5 rounded bg-surface2 border border-border text-xs text-text font-mono resize-none focus:border-amber"
-                                ></textarea>
-                              ) : (
-                                <input
-                                  type={field.type === 'number' ? 'number' : 'text'}
-                                  value={field.value || ''}
-                                  onChange={(e) => handleUpdateCustomFieldValue(sec.id, field.id, e.target.value)}
-                                  className="w-full px-3 py-1.5 rounded bg-surface2 border border-border text-xs text-text font-mono focus:border-amber"
-                                />
+                              {sec.description && (
+                                <p className="text-xs text-ink-muted mt-1">{sec.description}</p>
                               )}
                             </div>
-                          ))}
 
-                          {(sec.fields || []).length === 0 && (
-                            <div className="text-center py-4 text-xs font-mono text-muted border border-dashed border-border rounded-lg">
-                              No fields in this section yet. Click "+ Add Field" above to add settings.
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="soft"
+                                size="xs"
+                                leftIcon={<Plus className="w-3 h-3" />}
+                                onClick={() => {
+                                  setTargetSectionId(sec.id);
+                                  setShowAddFieldModal(true);
+                                }}
+                              >
+                                Add Field
+                              </Button>
+                              <button
+                                type="button"
+                                aria-label={`Delete custom section ${sec.name}`}
+                                onClick={() => handleDeleteCustomSection(sec.id, sec.name)}
+                                className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              </button>
                             </div>
-                          )}
+                          </div>
+
+                          <div className="space-y-3">
+                            {(sec.fields || []).map((field) => (
+                              <div key={field.id} className="p-3.5 rounded-xl bg-surface border border-border space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-semibold text-ink text-xs">{field.label}</span>
+                                    <Badge variant="neutral" mono>key: {field.key}</Badge>
+                                    <Badge variant="emerald" mono>{field.type}</Badge>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete field ${field.label}`}
+                                    onClick={() => handleDeleteCustomField(sec.id, field.id)}
+                                    className="p-1 text-red-700 hover:bg-red-50 rounded-md"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
+
+                                {field.type === 'textarea' ? (
+                                  <Textarea
+                                    aria-label={field.label}
+                                    rows={2}
+                                    value={field.value || ''}
+                                    onChange={(e) =>
+                                      handleUpdateCustomFieldValue(sec.id, field.id, e.target.value)
+                                    }
+                                  />
+                                ) : (
+                                  <Input
+                                    aria-label={field.label}
+                                    type={field.type === 'number' ? 'number' : 'text'}
+                                    value={field.value || ''}
+                                    onChange={(e) =>
+                                      handleUpdateCustomFieldValue(sec.id, field.id, e.target.value)
+                                    }
+                                  />
+                                )}
+                              </div>
+                            ))}
+
+                            {(sec.fields || []).length === 0 && (
+                              <div className="text-center py-4 text-xs text-ink-muted border border-dashed border-border rounded-xl">
+                                No fields in this section yet. Click "Add Field" above.
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-8 text-center border border-dashed border-border rounded-xl font-mono text-xs text-muted space-y-3">
-                    <FolderPlus size={32} className="mx-auto text-muted/40" />
-                    <p className="text-text font-semibold">No custom settings sections added yet</p>
-                    <p className="max-w-md mx-auto">
-                      Need custom parameters for SEO, social links, tracking IDs, or new site features? Click the button below to create your first custom section.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setShowAddSectionModal(true)}
-                      className="px-4 py-2 rounded-lg bg-amber text-ink font-bold hover:bg-amber/90 transition-all inline-flex items-center gap-1.5"
-                    >
-                      <Plus size={14} />
-                      <span>Create New Section</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      compact
+                      icon={FolderPlus}
+                      title="No custom sections yet"
+                      description="Create custom settings sections for SEO metadata, social links, or studio parameters."
+                      action={{ label: 'Create New Section', onClick: () => setShowAddSectionModal(true) }}
+                    />
+                  )}
+                </div>
+              )}
 
-            {/* Bottom Form Save Action */}
-            <div className="pt-4 border-t border-border flex items-center justify-between">
-              <div className="flex items-center gap-2 text-muted text-[11px]">
-                <Info size={13} className="text-cyan" />
-                <span>Changes will be saved to Cloud Firestore and published instantly.</span>
-              </div>
+              {/* Form Footer Save */}
+              <div className="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-ink-muted text-xs">
+                  <Info className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                  <span>Changes are persisted to Cloud Firestore upon saving.</span>
+                </div>
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-2.5 rounded-lg bg-amber text-ink font-bold hover:bg-amber/90 disabled:opacity-50 transition-all flex items-center gap-2 shadow-md active:scale-95"
-              >
-                <Save size={14} />
-                <span>{saving ? 'saving_studio_settings()...' : 'save_studio_settings()'}</span>
-              </button>
-            </div>
-          </form>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  loading={saving}
+                  leftIcon={<Save className="w-4 h-4" />}
+                >
+                  {saving ? 'Saving Settings...' : 'Save Studio Settings'}
+                </Button>
+              </div>
+            </form>
+          </Card>
         </div>
       </div>
 
-      {/* MODAL: Create New Custom Section */}
-      {showAddSectionModal && (
-        <div className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md p-6 rounded-2xl border border-border bg-surface space-y-4 font-mono text-xs shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h4 className="font-display font-bold text-text text-base flex items-center gap-2">
-                <FolderPlus size={16} className="text-amber" />
-                <span>Create New Settings Section</span>
-              </h4>
-              <button
-                type="button"
-                onClick={() => setShowAddSectionModal(false)}
-                className="text-muted hover:text-text"
-              >
-                ✕
-              </button>
-            </div>
+      {/* Modal: Create Custom Section */}
+      <Modal
+        open={showAddSectionModal}
+        onClose={() => setShowAddSectionModal(false)}
+        title="Create New Settings Section"
+        description="Group custom parameters under a named section."
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setShowAddSectionModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="add-section-form" variant="primary" size="sm">
+              Create Section
+            </Button>
+          </>
+        }
+      >
+        <form id="add-section-form" onSubmit={handleAddCustomSection} className="space-y-4">
+          <Input
+            label="Section Name"
+            required
+            placeholder="e.g. Social Profiles, SEO Metadata"
+            value={newSectionName}
+            onChange={(e) => setNewSectionName(e.target.value)}
+          />
+          <Textarea
+            label="Description (Optional)"
+            rows={2}
+            placeholder="Brief description of what this section manages..."
+            value={newSectionDesc}
+            onChange={(e) => setNewSectionDesc(e.target.value)}
+          />
+        </form>
+      </Modal>
 
-            <form onSubmit={handleAddCustomSection} className="space-y-4">
-              <div>
-                <label className="block text-cyan mb-1.5">SECTION NAME *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Social Profiles, SEO Metadata, Compliance"
-                  value={newSectionName}
-                  onChange={(e) => setNewSectionName(e.target.value)}
-                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                />
-              </div>
+      {/* Modal: Add Custom Field */}
+      <Modal
+        open={showAddFieldModal}
+        onClose={() => setShowAddFieldModal(false)}
+        title="Add Custom Setting Field"
+        description="Add a typed key-value setting inside a custom section."
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setShowAddFieldModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="add-field-form" variant="primary" size="sm">
+              Add Field
+            </Button>
+          </>
+        }
+      >
+        <form id="add-field-form" onSubmit={handleAddCustomField} className="space-y-4">
+          <Select
+            label="Assign to Section"
+            required
+            value={targetSectionId}
+            onChange={(e) => setTargetSectionId(e.target.value)}
+          >
+            {(settings.customSections || []).map((sec) => (
+              <option key={sec.id} value={sec.id}>
+                {sec.name}
+              </option>
+            ))}
+            {(settings.customSections || []).length === 0 && (
+              <option value="default">General Additional Settings (Auto-created)</option>
+            )}
+          </Select>
 
-              <div>
-                <label className="block text-cyan mb-1.5">DESCRIPTION (OPTIONAL)</label>
-                <textarea
-                  rows={2}
-                  placeholder="Brief description of what this section manages..."
-                  value={newSectionDesc}
-                  onChange={(e) => setNewSectionDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono resize-none focus:border-amber"
-                ></textarea>
-              </div>
+          <Input
+            label="Setting Label"
+            required
+            placeholder="e.g. LinkedIn Company Page URL"
+            value={newFieldData.label}
+            onChange={(e) => setNewFieldData({ ...newFieldData, label: e.target.value })}
+          />
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setShowAddSectionModal(false)}
-                  className="px-4 py-2 rounded bg-surface2 border border-border text-muted hover:text-text"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded bg-amber text-ink font-bold hover:bg-amber/90"
-                >
-                  Create Section
-                </button>
-              </div>
-            </form>
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Setting Key (Slug)"
+              required
+              placeholder="e.g. linkedin_url"
+              value={newFieldData.key}
+              onChange={(e) => setNewFieldData({ ...newFieldData, key: e.target.value })}
+            />
+            <Select
+              label="Field Type"
+              value={newFieldData.type}
+              onChange={(e) => setNewFieldData({ ...newFieldData, type: e.target.value })}
+              options={[
+                { label: 'Single Line Text', value: 'text' },
+                { label: 'Multi-line Text', value: 'textarea' },
+                { label: 'URL Link', value: 'url' },
+                { label: 'Numeric', value: 'number' },
+              ]}
+            />
           </div>
-        </div>
-      )}
 
-      {/* MODAL: Add Custom Setting Field */}
-      {showAddFieldModal && (
-        <div className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md p-6 rounded-2xl border border-border bg-surface space-y-4 font-mono text-xs shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h4 className="font-display font-bold text-text text-base flex items-center gap-2">
-                <PlusCircle size={16} className="text-cyan" />
-                <span>Add Custom Setting Field</span>
-              </h4>
-              <button
-                type="button"
-                onClick={() => setShowAddFieldModal(false)}
-                className="text-muted hover:text-text"
-              >
-                ✕
-              </button>
-            </div>
+          <Input
+            label="Initial Value"
+            placeholder="e.g. https://linkedin.com/company/syntax-studio"
+            value={newFieldData.value}
+            onChange={(e) => setNewFieldData({ ...newFieldData, value: e.target.value })}
+          />
+        </form>
+      </Modal>
 
-            <form onSubmit={handleAddCustomField} className="space-y-4">
-              <div>
-                <label className="block text-cyan mb-1.5">ASSIGN TO SECTION *</label>
-                <select
-                  value={targetSectionId}
-                  onChange={(e) => setTargetSectionId(e.target.value)}
-                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono"
-                >
-                  {(settings.customSections || []).map((sec) => (
-                    <option key={sec.id} value={sec.id}>
-                      {sec.name}
-                    </option>
-                  ))}
-                  {(settings.customSections || []).length === 0 && (
-                    <option value="default">General Additional Settings (Auto-created)</option>
-                  )}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-cyan mb-1.5">SETTING LABEL *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. LinkedIn Company Page URL"
-                  value={newFieldData.label}
-                  onChange={(e) => setNewFieldData({ ...newFieldData, label: e.target.value })}
-                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-cyan mb-1.5">SETTING KEY (SLUG) *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. linkedin_url"
-                    value={newFieldData.key}
-                    onChange={(e) => setNewFieldData({ ...newFieldData, key: e.target.value })}
-                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                  />
-                </div>
-                <div>
-                  <label className="block text-cyan mb-1.5">FIELD TYPE</label>
-                  <select
-                    value={newFieldData.type}
-                    onChange={(e) => setNewFieldData({ ...newFieldData, type: e.target.value })}
-                    className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono"
-                  >
-                    <option value="text">Single Line Text</option>
-                    <option value="textarea">Multi-line Text</option>
-                    <option value="url">URL Link</option>
-                    <option value="number">Numeric</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-cyan mb-1.5">INITIAL VALUE</label>
-                <input
-                  type="text"
-                  placeholder="e.g. https://linkedin.com/company/syntax-studio"
-                  value={newFieldData.value}
-                  onChange={(e) => setNewFieldData({ ...newFieldData, value: e.target.value })}
-                  className="w-full px-3 py-2 rounded bg-surface2 border border-border text-text font-mono focus:border-amber"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                <button
-                  type="button"
-                  onClick={() => setShowAddFieldModal(false)}
-                  className="px-4 py-2 rounded bg-surface2 border border-border text-muted hover:text-text"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded bg-cyan/20 border border-cyan/40 text-cyan font-bold hover:bg-cyan/30"
-                >
-                  Add Field
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Accessible ConfirmDialog (replaces window.confirm) */}
+      <ConfirmDialog
+        open={confirmState.open}
+        onClose={() => setConfirmState({ open: false, title: '', description: '', onConfirm: null })}
+        onConfirm={confirmState.onConfirm}
+        title={confirmState.title}
+        description={confirmState.description}
+        confirmLabel="Remove"
+        variant="danger"
+      />
     </div>
   );
 }

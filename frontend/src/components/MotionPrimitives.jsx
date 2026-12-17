@@ -105,11 +105,16 @@ export function Reveal({
     : {
         opacity: visible ? 1 : 0,
         transform: visible ? 'translate3d(0, 0, 0) scale3d(1, 1, 1)' : hiddenTransform,
-        transition: `opacity 560ms cubic-bezier(0.16, 1, 0.3, 1) ${delayMs}ms, transform 560ms cubic-bezier(0.16, 1, 0.3, 1) ${delayMs}ms`,
+        transition: `opacity 520ms cubic-bezier(0.16, 1, 0.3, 1) ${delayMs}ms, transform 520ms cubic-bezier(0.16, 1, 0.3, 1) ${delayMs}ms`,
       };
 
   return (
-    <Component ref={ref} style={style} className={`motion-reduce:opacity-100 motion-reduce:transform-none ${className}`} {...rest}>
+    <Component
+      ref={ref}
+      style={style}
+      className={`motion-reduce:opacity-100 motion-reduce:transform-none ${className}`}
+      {...rest}
+    >
       {children}
     </Component>
   );
@@ -181,7 +186,7 @@ export function AnimatedMetric({ value, className = '' }) {
       observerCallbacks.delete(el);
       observer.unobserve(el);
     };
-  }, [strValue]);
+  }, [strValue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <span ref={ref} className={className}>
@@ -191,10 +196,10 @@ export function AnimatedMetric({ value, className = '' }) {
 }
 
 /**
- * Interactive spotlight card: subtle radial gradient tracks cursor smoothly via CSS vars on pointer-fine screens.
+ * Interactive spotlight card: subtle emerald radial gradient tracks cursor via CSS vars on pointer-fine screens.
  * Zero idle timers or layout recalculations outside active hover.
  */
-export function SpotlightCard({ children, className = '', accent = 'cyan', ...rest }) {
+export function SpotlightCard({ children, className = '', accent = 'emerald', ...rest }) {
   const cardRef = useRef(null);
   const rafRef = useRef(0);
 
@@ -212,9 +217,12 @@ export function SpotlightCard({ children, className = '', accent = 'cyan', ...re
     });
   };
 
-  useEffect(() => () => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    },
+    []
+  );
 
   return (
     <div
@@ -274,7 +282,7 @@ export function ReadingProgressBar({ className = '' }) {
     >
       <div
         ref={barRef}
-        className="reading-progress-fill h-full w-full origin-left bg-gradient-to-r from-amber via-cyan to-amber"
+        className="reading-progress-fill h-full w-full origin-left bg-gradient-to-r from-emerald-700 via-emerald-500 to-teal-600 dark:from-[#E8A33D] dark:via-[#5FC8C8] dark:to-[#E8A33D]"
       />
     </div>
   );
@@ -283,12 +291,11 @@ export function ReadingProgressBar({ className = '' }) {
 /**
  * Magnetic attraction wrapper for primary CTA buttons & interactive pills.
  * Disabled automatically on touch devices and when reduced-motion is enabled.
- * Uses Framer Motion motion values (zero React re-renders).
  */
 export function MagneticButton({
   children,
   className = '',
-  strength = 0.24,
+  strength = 0.22,
   maxOffset = 8,
   as = 'div',
   ...rest
@@ -322,7 +329,7 @@ export function MagneticButton({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       style={{ x: springX, y: springY }}
-      whileTap={prefersReducedMotion() ? undefined : { scale: 0.97 }}
+      whileTap={prefersReducedMotion() ? undefined : { scale: 0.98 }}
       className={`inline-block ${className}`}
       {...rest}
     >
@@ -338,7 +345,7 @@ export function MagneticButton({
 export function KineticText({
   text = '',
   highlightWords = [],
-  highlightClassName = 'gradient-text-amber',
+  highlightClassName = 'gradient-text-emerald',
   className = '',
   stagger = 0.04,
   initialDelay = 0,
@@ -379,7 +386,7 @@ export function KineticText({
                 whileInView={immediate ? undefined : { y: '0%', opacity: 1 }}
                 viewport={immediate ? undefined : { once: true, amount: 0.2 }}
                 transition={{
-                  duration: 0.52,
+                  duration: 0.5,
                   delay: initialDelay + Math.min(idx * stagger, 0.45),
                   ease: STUDIO_EASE,
                 }}
@@ -404,7 +411,13 @@ export function ParallaxDepth({ children, offset = 24, className = '' }) {
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    setEnabled(!prefersReducedMotion() && isFinePointerDevice());
+    const update = () => setEnabled(!prefersReducedMotion() && isFinePointerDevice());
+    update();
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    mq?.addEventListener?.('change', update);
+    return () => {
+      mq?.removeEventListener?.('change', update);
+    };
   }, []);
 
   const { scrollYProgress } = useScroll({

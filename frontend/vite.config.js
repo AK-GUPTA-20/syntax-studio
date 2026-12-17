@@ -6,6 +6,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // vmThreads avoids Node ESM dual-instantiation of vitest when Windows paths differ in drive-letter casing
+    pool: 'vmThreads',
+    fileParallelism: false,
     setupFiles: './src/tests/setup.js',
   },
   build: {
@@ -18,7 +21,6 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-motion': ['framer-motion'],
           'vendor-gsap-lenis': ['gsap', 'lenis'],
-          'vendor-three': ['three'],
           'vendor-icons': ['lucide-react'],
           'vendor-firebase': ['firebase/app', 'firebase/auth'],
           'vendor-dompurify': ['dompurify'],

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Clock,
@@ -9,7 +8,7 @@ import {
   Layers,
   ShieldCheck,
   Sparkles,
-  Zap
+  Zap,
 } from 'lucide-react';
 import { getServices, getProjects, getSettings } from '../api/client';
 import ProjectCard from '../components/ProjectCard';
@@ -17,7 +16,8 @@ import FaqAccordion from '../components/FaqAccordion';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
 import { toSlug, SERVICE_OG_IMAGES } from '../utils/seoHelpers';
 import { ServiceDetailSkeleton } from '../components/SkeletonLoader';
-import { Reveal, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { Reveal, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { Badge, Breadcrumbs, Button, Card, EmptyState } from '../components/ui';
 
 export default function ServiceDetailPage() {
   const { slug } = useParams();
@@ -94,22 +94,19 @@ export default function ServiceDetailPage() {
 
   if (!service) {
     return (
-      <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-5 sm:px-8 text-center space-y-4">
+      <div className="pt-[116px] sm:pt-32 pb-28 max-w-xl mx-auto px-5 sm:px-8">
         <SEO
           title="Service Not Found"
           description="The requested engineering service module could not be found."
           path={`/services/${slug}`}
           noindex
         />
-        <p className="font-mono text-xs text-red">// 404</p>
-        <h1 className="font-display text-2xl font-bold text-text">Service module not found</h1>
-        <p className="text-sm text-muted">Explore our active custom web development and API services below.</p>
-        <Link
-          to="/services"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface border border-border text-xs font-mono text-amber hover:bg-surface2"
-        >
-          <ArrowLeft size={14} /> Back to All Services
-        </Link>
+        <EmptyState
+          icon={Layers}
+          title="Service module not found"
+          description="Explore our active custom web development and API services."
+          action={{ label: 'Back to All Services', to: '/services' }}
+        />
       </div>
     );
   }
@@ -169,160 +166,161 @@ export default function ServiceDetailPage() {
         structuredData={serviceSchema}
       />
 
-      {/* Breadcrumb Navigation */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-mono text-muted mb-8">
-        <Link to="/services" className="hover:text-text flex items-center gap-1 min-h-[24px]">
-          <ArrowLeft size={13} />
-          <span>~/services</span>
-        </Link>
-        <span className="text-border">/</span>
-        <span className="text-amber truncate">{canonicalSlug}</span>
-      </nav>
+      <Breadcrumbs
+        className="mb-8"
+        items={[
+          { label: 'Home', to: '/' },
+          { label: 'Services', to: '/services' },
+          { label: service.title },
+        ]}
+      />
 
       {/* Hero Header */}
       <header className="space-y-5 mb-14 pb-10 border-b border-border">
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
           {service.code && (
-            <span className="px-2.5 py-1 rounded bg-amber/10 border border-amber/30 text-amber font-semibold">
+            <Badge variant="emerald" mono size="md">
               // {service.code}
-            </span>
+            </Badge>
           )}
-          <span className="px-2.5 py-1 rounded bg-surface2 border border-border text-text font-semibold">
+          <Badge variant="mint" mono size="md">
             {displayPrice}
-          </span>
+          </Badge>
           {service.typicalTimeline && (
-            <span className="flex items-center gap-1.5 text-muted">
-              <Clock size={13} className="text-cyan" />
+            <span className="flex items-center gap-1.5 text-ink-muted">
+              <Clock className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
               <span>Timeline: {service.typicalTimeline}</span>
             </span>
           )}
         </div>
 
-        <h1 className="font-display text-3xl sm:text-5xl font-bold text-text leading-tight">
+        <h1 className="font-display text-3xl sm:text-5xl font-bold text-ink leading-tight tracking-tight">
           <KineticText text={service.title} />
         </h1>
 
-        <p className="text-base sm:text-lg text-muted leading-relaxed max-w-3xl font-sans">
+        <p className="text-base sm:text-lg text-ink-muted leading-relaxed max-w-3xl font-sans">
           {service.overview || service.description || service.shortDescription}
         </p>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <MagneticButton strength={0.18}>
-            <Link
+          <MagneticButton strength={0.14}>
+            <Button
+              as={Link}
               viewTransition
               to={`/contact?service=${encodeURIComponent(service.title)}`}
-              className="group inline-flex items-center gap-2 px-6 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shadow-sm btn-micro"
+              variant="primary"
+              size="lg"
+              rightIcon={<ArrowRight className="w-4 h-4 arrow-nudge-icon" />}
+              className="group"
             >
-              <span>Start {service.title} Project</span>
-              <ArrowRight size={14} className="arrow-nudge-icon" />
-            </Link>
+              Start {service.title} Project
+            </Button>
           </MagneticButton>
-          <Link
+          <Button
+            as={Link}
             viewTransition
             to="/services#estimator"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-xs font-mono border border-border bg-surface text-text hover:border-cyan/50 hover:text-cyan transition-all btn-micro"
+            variant="outline"
+            size="lg"
           >
-            <span>Calculate Custom Scope</span>
-          </Link>
+            Calculate Custom Scope
+          </Button>
         </div>
       </header>
 
       {/* Problems Solved & Key Deliverables */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-16">
         <Reveal>
-          <SpotlightCard accent="amber" className="p-6 sm:p-8 rounded-2xl bento-card space-y-4 h-full">
-          <div className="flex items-center gap-2 text-xs font-mono text-amber uppercase tracking-wider">
-            <Zap size={14} />
-            <span>Business Challenges Addressed</span>
-          </div>
-          <h2 className="font-display text-2xl font-bold text-text">
-            Problems We Solve
-          </h2>
-          <ul className="space-y-3 text-sm text-muted font-sans">
-            {(service.problemsSolved && service.problemsSolved.length > 0
-              ? service.problemsSolved
-              : [
-                  'Slow initial page loads and poor mobile Core Web Vitals hurting conversion rates',
-                  'Rigid, fragile legacy architectures that stall feature delivery',
-                  'Security vulnerabilities, unvalidated forms, and missing search engine indexing'
-                ]
-            ).map((problem, idx) => (
-              <li key={idx} className="flex items-start gap-2.5">
-                <span className="text-amber font-bold mt-0.5">›</span>
-                <span>{problem}</span>
-              </li>
-            ))}
-          </ul>
-          </SpotlightCard>
+          <Card padding="lg" className="space-y-4 h-full">
+            <div className="flex items-center gap-2 text-xs font-mono text-amber-700 font-semibold uppercase tracking-wider">
+              <Zap className="w-4 h-4" aria-hidden="true" />
+              <span>Business Challenges Addressed</span>
+            </div>
+            <h2 className="font-display text-2xl font-bold text-ink">Problems We Solve</h2>
+            <ul className="space-y-3 text-sm text-ink-muted font-sans">
+              {(service.problemsSolved && service.problemsSolved.length > 0
+                ? service.problemsSolved
+                : [
+                    'Slow initial page loads and poor mobile Core Web Vitals hurting conversion rates',
+                    'Rigid, fragile legacy architectures that stall feature delivery',
+                    'Security vulnerabilities, unvalidated forms, and missing search engine indexing',
+                  ]
+              ).map((problem, idx) => (
+                <li key={idx} className="flex items-start gap-2.5">
+                  <span className="text-amber-700 font-bold mt-0.5" aria-hidden="true">›</span>
+                  <span>{problem}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
         </Reveal>
 
         <Reveal delayMs={80}>
-          <SpotlightCard accent="cyan" className="p-6 sm:p-8 rounded-2xl bento-card space-y-4 h-full">
-          <div className="flex items-center gap-2 text-xs font-mono text-green uppercase tracking-wider">
-            <ShieldCheck size={14} />
-            <span>Production Outcomes</span>
-          </div>
-          <h2 className="font-display text-2xl font-bold text-text">
-            Deliverables &amp; Engineering Scope
-          </h2>
-          <ul className="space-y-3 text-sm text-muted font-sans">
-            {(service.deliverables && service.deliverables.length > 0
-              ? service.deliverables
-              : [{ text: 'Clean full-stack source code with 100% repository & IP ownership' }]
-            ).map((item, idx) => {
-              const label = typeof item === 'string' ? item : item?.text;
-              if (!label) return null;
-              return (
-                <li key={idx} className="flex items-start gap-2.5">
-                  <CheckCircle2 size={15} className="text-green shrink-0 mt-1" />
-                  <span>{label}</span>
-                </li>
-              );
-            })}
-          </ul>
-          </SpotlightCard>
+          <Card variant="mint" padding="lg" className="space-y-4 h-full">
+            <div className="flex items-center gap-2 text-xs font-mono text-emerald-800 font-semibold uppercase tracking-wider">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              <span>Production Outcomes</span>
+            </div>
+            <h2 className="font-display text-2xl font-bold text-ink">
+              Deliverables &amp; Engineering Scope
+            </h2>
+            <ul className="space-y-3 text-sm text-ink-muted font-sans">
+              {(service.deliverables && service.deliverables.length > 0
+                ? service.deliverables
+                : [{ text: 'Clean full-stack source code with 100% repository & IP ownership' }]
+              ).map((item, idx) => {
+                const label = typeof item === 'string' ? item : item?.text;
+                if (!label) return null;
+                return (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-1" aria-hidden="true" />
+                    <span>{label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         </Reveal>
       </section>
 
       {/* Core Tech Stack */}
       {service.technologies && service.technologies.length > 0 && (
-        <section className="p-6 sm:p-8 rounded-2xl border border-border bg-surface2/40 mb-16 space-y-4">
-          <div className="flex items-center gap-2 text-xs font-mono text-cyan uppercase tracking-wider">
-            <Cpu size={14} />
+        <Card variant="subtle" padding="lg" className="mb-16 space-y-4">
+          <div className="flex items-center gap-2 text-xs font-mono text-teal-700 font-semibold uppercase tracking-wider">
+            <Cpu className="w-4 h-4" aria-hidden="true" />
             <span>Production Technology Stack</span>
           </div>
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-text">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-ink">
             Tools &amp; Frameworks Used for {service.title}
           </h2>
           <div className="flex flex-wrap gap-2 pt-1">
             {service.technologies.map((tech) => (
-              <span
-                key={tech}
-                className="px-3 py-1.5 rounded-lg text-xs font-mono bg-surface border border-border text-text"
-              >
+              <Badge key={tech} variant="outline" mono size="md">
                 {tech}
-              </span>
+              </Badge>
             ))}
           </div>
-        </section>
+        </Card>
       )}
 
       {/* Delivery Process Overview */}
       {processSteps.length > 0 && (
         <section className="mb-16 space-y-6">
           <div>
-            <p className="font-mono text-xs text-amber uppercase tracking-wider mb-1">// Execution Workflow</p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
+            <p className="font-mono text-xs text-emerald-700 font-semibold uppercase tracking-wider mb-1">
+              // Execution Workflow
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
               How We Architect &amp; Ship
             </h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {processSteps.map((step, idx) => (
-              <div key={idx} className="p-5 rounded-xl border border-border bg-surface space-y-2">
-                <span className="font-mono text-xs text-cyan font-bold">0{idx + 1}</span>
-                <h3 className="font-display text-base font-bold text-text">{step.title}</h3>
-                <p className="text-xs text-muted leading-relaxed">{step.description || step.desc}</p>
-              </div>
+              <Card key={idx} padding="md" className="space-y-2">
+                <span className="font-mono text-xs text-emerald-700 font-bold">0{idx + 1}</span>
+                <h3 className="font-display text-base font-bold text-ink">{step.title}</h3>
+                <p className="text-xs text-ink-muted leading-relaxed">{step.description || step.desc}</p>
+              </Card>
             ))}
           </div>
         </section>
@@ -333,12 +331,14 @@ export default function ServiceDetailPage() {
         <section className="mb-16 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-xs text-cyan uppercase tracking-wider mb-1">// Proof in Production</p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
+              <p className="font-mono text-xs text-teal-700 font-semibold uppercase tracking-wider mb-1">
+                // Proof in Production
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
                 Related Case Studies &amp; Deployments
               </h2>
             </div>
-            <Link to="/projects" className="font-mono text-xs text-amber hover:underline">
+            <Link to="/projects" className="font-mono text-xs text-emerald-700 font-semibold hover:underline">
               Explore all projects →
             </Link>
           </div>
@@ -354,8 +354,10 @@ export default function ServiceDetailPage() {
       {Array.isArray(settings?.faqs) && settings.faqs.length > 0 && (
         <section className="mb-16 space-y-6">
           <div>
-            <p className="font-mono text-xs text-amber uppercase tracking-wider mb-1">// Service Questions</p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
+            <p className="font-mono text-xs text-emerald-700 font-semibold uppercase tracking-wider mb-1">
+              // Service Questions
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
               Frequently Asked Questions
             </h2>
           </div>
@@ -366,8 +368,8 @@ export default function ServiceDetailPage() {
       {/* Other Services Internal Links */}
       {otherServices.length > 0 && (
         <section className="mb-16 pt-10 border-t border-border space-y-5">
-          <h2 className="font-display text-xl font-bold text-text flex items-center gap-2">
-            <Layers size={18} className="text-cyan" />
+          <h2 className="font-display text-xl font-bold text-ink flex items-center gap-2">
+            <Layers className="w-5 h-5 text-emerald-700" aria-hidden="true" />
             <span>Explore Other Engineering Services</span>
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -375,10 +377,12 @@ export default function ServiceDetailPage() {
               <Link
                 key={other.id}
                 to={`/services/${toSlug(other.title)}`}
-                className="p-4 rounded-xl border border-border bg-surface hover:border-cyan/50 transition-all space-y-1.5"
+                className="p-5 rounded-2xl border border-border bg-surface shadow-card hover:border-emerald-300 hover:shadow-card-hover transition-all space-y-1.5"
               >
-                <h3 className="font-display font-bold text-sm text-text">{other.title}</h3>
-                <p className="text-xs text-muted line-clamp-2">{other.shortDescription || other.overview}</p>
+                <h3 className="font-display font-bold text-sm text-ink">{other.title}</h3>
+                <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">
+                  {other.shortDescription || other.overview}
+                </p>
               </Link>
             ))}
           </div>
@@ -386,37 +390,38 @@ export default function ServiceDetailPage() {
       )}
 
       {/* Final Conversion CTA */}
-      <section className="p-6 sm:p-10 rounded-2xl border border-border bg-surface text-center space-y-4">
-        <div className="inline-flex items-center gap-1.5 font-mono text-xs text-amber">
-          <Sparkles size={14} />
-          <span>Direct Founder Consultation</span>
-        </div>
-        <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
+      <Card
+        variant="elevated"
+        className="p-6 sm:p-10 text-center space-y-4 bg-gradient-to-br from-surface via-surface to-emerald-50/70 dark:to-[#1A2230]/80"
+      >
+        <Badge variant="emerald" mono size="sm" icon={<Sparkles className="w-3 h-3" />}>
+          Direct Founder Consultation
+        </Badge>
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
           Ready to Build Your {service.title}?
         </h2>
-        <p className="text-sm text-muted max-w-xl mx-auto">
+        <p className="text-sm text-ink-muted max-w-xl mx-auto leading-relaxed">
           Discuss architecture, fixed milestone pricing, and launch timelines directly with founders Akshat Gupta &amp; Vasu Singhal.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <MagneticButton strength={0.18}>
-            <Link
+          <MagneticButton strength={0.14}>
+            <Button
+              as={Link}
               viewTransition
               to={`/contact?service=${encodeURIComponent(service.title)}`}
-              className="group inline-flex items-center gap-2 px-6 py-3 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all btn-micro"
+              variant="primary"
+              size="lg"
+              rightIcon={<ArrowRight className="w-4 h-4 arrow-nudge-icon" />}
+              className="group"
             >
-              <span>Request Project Quote</span>
-              <ArrowRight size={14} className="arrow-nudge-icon" />
-            </Link>
+              Request Project Quote
+            </Button>
           </MagneticButton>
-          <Link
-            viewTransition
-            to="/services"
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-xs font-mono border border-border bg-surface2 text-text hover:border-cyan/50 btn-micro"
-          >
-            <span>All Engineering Services</span>
-          </Link>
+          <Button as={Link} viewTransition to="/services" variant="outline" size="lg">
+            All Engineering Services
+          </Button>
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

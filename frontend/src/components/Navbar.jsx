@@ -1,10 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Terminal, Menu, X, ArrowRight, ArrowUpRight, ShieldCheck, Search } from 'lucide-react';
+import {
+  Terminal,
+  Menu,
+  X,
+  ArrowRight,
+  ArrowUpRight,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import { getSettings } from '../api/client';
 import { SNAPPY_SPRING } from '../motion/variants';
 import { MagneticButton } from './MotionPrimitives';
+import { Button, ThemeToggle } from './ui';
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -62,29 +71,35 @@ export default function Navbar() {
       return `${location.pathname}${location.hash}` === linkPath;
     }
     if (linkPath === '/services') {
-      return (location.pathname === '/services' && location.hash !== '#estimator') || location.pathname.startsWith('/services/');
+      return (
+        (location.pathname === '/services' && location.hash !== '#estimator') ||
+        location.pathname.startsWith('/services/')
+      );
     }
     return location.pathname === linkPath || location.pathname.startsWith(`${linkPath}/`);
   };
 
   return (
     <div className="fixed top-0 left-0 right-0 z-50">
-      {/* Promotional Top Banner */}
+      {/* Editorial Promo Strip (Light mint / Dark amber) */}
       <div
-        className={`bg-gradient-to-r from-amber via-[#f1b558] to-amber/90 text-ink text-center text-[11px] sm:text-xs font-mono font-bold flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-4 gap-y-0.5 leading-tight overflow-hidden transition-all duration-300 ${
-          scrolled ? 'max-h-0 py-0 px-3 opacity-0 pointer-events-none' : 'max-h-20 py-1.5 px-3 sm:px-4 opacity-100'
+        className={`bg-emerald-50 border-b border-emerald-200/80 text-emerald-950 dark:bg-gradient-to-r dark:from-[#E8A33D] dark:via-[#f1b558] dark:to-[#E8A33D]/95 dark:text-[#0B0F14] dark:border-[#E8A33D]/40 text-center text-[11px] sm:text-xs font-sans flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 leading-tight overflow-hidden transition-all duration-300 ${
+          scrolled ? 'max-h-0 py-0 px-3 opacity-0 border-b-0 pointer-events-none' : 'max-h-20 py-1.5 px-3 sm:px-4 opacity-100'
         }`}
       >
-        <span className="flex items-center gap-1.5 shrink-0">
-          <ShieldCheck size={13} strokeWidth={1.75} aria-hidden="true" /> Free Technical Audit
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-700 text-white dark:bg-[#0B0F14] dark:text-[#E8A33D] font-mono text-[10px] font-semibold tracking-wide shrink-0">
+          <Sparkles size={11} strokeWidth={2} aria-hidden="true" />
+          <span>Free Audit</span>
         </span>
-        <span className="hidden sm:inline-block">Is your current stack losing you money?</span>
+        <span className="hidden sm:inline-block text-emerald-900/85 dark:text-[#0B0F14]/90 font-medium">
+          Is your current stack slowing down conversions?
+        </span>
         <Link
           viewTransition
           to="/contact"
-          className="underline underline-offset-2 hover:text-black transition-colors whitespace-nowrap group inline-flex items-center gap-1"
+          className="font-semibold text-emerald-800 hover:text-emerald-950 dark:text-[#0B0F14] dark:hover:text-black underline underline-offset-2 decoration-emerald-400 dark:decoration-[#0B0F14]/50 hover:decoration-emerald-700 transition-colors whitespace-nowrap group inline-flex items-center gap-1"
         >
-          <span>Get a free performance &amp; architecture review</span>
+          <span>Request a free architecture &amp; speed review</span>
           <ArrowRight size={12} strokeWidth={2} aria-hidden="true" className="arrow-nudge-icon" />
         </Link>
       </div>
@@ -92,8 +107,8 @@ export default function Navbar() {
       <header
         className={`transition-all duration-300 ${
           scrolled
-            ? 'glass-2 border-b border-border/90 shadow-2xl shadow-black/50 py-2.5'
-            : 'bg-ink/80 backdrop-blur-md border-b border-border/60 py-3'
+            ? 'bg-white/90 dark:bg-[#0B0F14]/95 backdrop-blur-xl border-b border-border shadow-card py-2.5'
+            : 'bg-canvas/85 dark:bg-[#0B0F14]/85 backdrop-blur-md border-b border-border/80 py-3'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
@@ -101,23 +116,25 @@ export default function Navbar() {
           <Link
             viewTransition
             to="/"
-            className="flex items-center gap-2.5 font-mono text-base tracking-tight hover:opacity-90 transition-opacity shrink-0 group"
+            className="flex items-center gap-2.5 text-base tracking-tight hover:opacity-90 transition-opacity shrink-0 group"
           >
-            <div className="w-8 h-8 rounded-lg bg-surface2 border border-border group-hover:border-amber/60 flex items-center justify-center text-amber shadow-sm transition-colors">
-              <Terminal size={17} strokeWidth={1.75} aria-hidden="true" />
+            <div className="w-8 h-8 rounded-xl bg-emerald-700 border border-emerald-800 group-hover:bg-emerald-800 text-white dark:bg-[#1A2230] dark:border-[#26303F] dark:group-hover:border-[#E8A33D]/60 dark:text-[#E8A33D] flex items-center justify-center shadow-emerald-sm dark:shadow-none transition-colors">
+              <Terminal size={16} strokeWidth={1.9} aria-hidden="true" />
             </div>
-            <span className="font-display font-bold text-lg text-text whitespace-nowrap">
+            <span className="font-display font-bold text-lg text-ink whitespace-nowrap tracking-tight">
               {settings?.companyName ? (
                 settings.companyName
               ) : (
-                <>syntax<span className="text-amber">.studio</span></>
+                <>
+                  syntax<span className="text-emerald-700 dark:text-[#E8A33D]">.studio</span>
+                </>
               )}
             </span>
           </Link>
 
           {/* Desktop Nav with Framer Motion layoutId active indicator */}
-          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1.5 xl:gap-2 min-w-0">
-            <div className="flex items-center gap-1 px-1.5 py-1 rounded-xl bg-surface/60 border border-border/50">
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-0.5 p-1 rounded-full bg-canvas-subtle border border-border">
               {navLinks.map((link) => {
                 const isActive = isLinkActive(link.path);
                 return (
@@ -126,15 +143,17 @@ export default function Navbar() {
                     viewTransition
                     to={link.path}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative px-2.5 xl:px-3 py-1.5 rounded-lg text-[13px] xl:text-sm font-mono tracking-wide whitespace-nowrap transition-colors ${
-                      isActive ? 'text-amber font-semibold' : 'text-muted hover:text-text'
+                    className={`relative px-3 py-1.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'text-ink dark:text-[#E8A33D] font-semibold'
+                        : 'text-ink-muted hover:text-ink'
                     }`}
                   >
                     {isActive && (
                       <motion.span
                         layoutId="navbar-active-pill"
                         transition={SNAPPY_SPRING}
-                        className="absolute inset-0 rounded-lg bg-amber/12 border border-amber/35 -z-10"
+                        className="absolute inset-0 rounded-full bg-surface border border-border shadow-card dark:bg-[#E8A33D]/15 dark:border-[#E8A33D]/40 dark:shadow-none -z-0"
                       />
                     )}
                     <span className="relative z-10">{link.name}</span>
@@ -143,21 +162,21 @@ export default function Navbar() {
               })}
             </div>
 
-            {/* Quick links to personal portfolios */}
+            {/* Quick links to personal founder portfolios */}
             <div className="flex items-center gap-1 pl-2.5 ml-1 border-l border-border text-xs font-mono shrink-0">
               <Link
                 viewTransition
                 to="/team/akshat-gupta"
-                className="text-muted hover:text-cyan transition-colors px-2 py-1 rounded-md hover:bg-surface2 whitespace-nowrap"
+                className="text-ink-muted hover:text-emerald-700 dark:hover:text-[#5FC8C8] transition-colors px-2 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-[#1A2230] whitespace-nowrap"
                 title="Akshat Gupta's Personal Portfolio"
               >
                 ~akshat
               </Link>
-              <span className="text-border">/</span>
+              <span className="text-border-strong">/</span>
               <Link
                 viewTransition
                 to="/team/vasu-singhal"
-                className="text-muted hover:text-cyan transition-colors px-2 py-1 rounded-md hover:bg-surface2 whitespace-nowrap"
+                className="text-ink-muted hover:text-emerald-700 dark:hover:text-[#5FC8C8] transition-colors px-2 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-[#1A2230] whitespace-nowrap"
                 title="Vasu Singhal's Personal Portfolio"
               >
                 ~vasu
@@ -165,53 +184,47 @@ export default function Navbar() {
             </div>
           </nav>
 
-          {/* CTA & Admin Links */}
-          <div className="hidden lg:flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('syntax-open-command-palette'))}
-              className="hidden xl:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-border bg-surface hover:border-cyan/50 text-muted hover:text-text transition-colors text-xs font-mono btn-micro"
-              title="Open Command Palette (Ctrl+K)"
-              aria-label="Search site (Command Palette)"
-            >
-              <Search size={13} strokeWidth={1.75} aria-hidden="true" className="text-cyan" />
-              <kbd className="text-[10px] px-1 py-0.5 rounded bg-surface2 border border-border text-muted">⌘K</kbd>
-            </button>
+          {/* CTA, ThemeToggle & Admin Links */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <ThemeToggle size="sm" />
             <Link
               viewTransition
               to="/admin"
-              className="p-2 rounded-lg border border-border bg-surface hover:border-amber/40 hover:text-amber text-muted transition-colors btn-micro"
+              className="p-2 rounded-lg border border-border bg-surface hover:border-emerald-300 hover:text-emerald-700 dark:hover:border-[#E8A33D]/50 dark:hover:text-[#E8A33D] text-ink-muted transition-colors btn-micro shadow-sm"
               title="Admin Portal"
               aria-label="Admin Portal"
             >
               <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
             </Link>
             <MagneticButton>
-              <Link
+              <Button
+                as={Link}
                 viewTransition
                 to="/contact"
-                className="group flex items-center gap-1.5 px-3.5 xl:px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 hover:shadow-glow-amber transition-all shadow-sm btn-micro whitespace-nowrap"
+                variant="primary"
+                size="sm"
+                className="group rounded-lg font-semibold whitespace-nowrap"
+                rightIcon={
+                  <ArrowUpRight
+                    size={14}
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                    className="arrow-nudge-icon"
+                  />
+                }
               >
-                <span>Start a Project</span>
-                <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" className="arrow-nudge-icon" />
-              </Link>
+                Start a Project
+              </Button>
             </MagneticButton>
           </div>
 
           {/* Mobile & Tablet Menu Button */}
-          <div className="flex items-center gap-2 lg:hidden shrink-0">
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('syntax-open-command-palette'))}
-              className="p-2 rounded-lg border border-border bg-surface text-cyan btn-micro"
-              aria-label="Search site"
-            >
-              <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-            </button>
+          <div className="flex items-center gap-1.5 lg:hidden shrink-0">
+            <ThemeToggle size="sm" />
             <Link
               viewTransition
               to="/admin"
-              className="p-2 rounded-lg border border-border bg-surface text-muted btn-micro"
+              className="p-2 rounded-lg border border-border bg-surface text-ink-muted hover:text-emerald-700 dark:hover:text-[#E8A33D] btn-micro"
               aria-label="Admin Portal"
             >
               <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -220,17 +233,21 @@ export default function Navbar() {
               ref={menuTriggerRef}
               type="button"
               onClick={() => setIsOpen((prev) => !prev)}
-              className="p-2 rounded-lg border border-border bg-surface text-text hover:bg-surface2 btn-micro"
+              className="p-2 rounded-lg border border-border bg-surface text-ink hover:bg-canvas-subtle btn-micro"
               aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={isOpen}
               aria-controls="mobile-nav-drawer"
             >
-              {isOpen ? <X size={20} strokeWidth={1.75} aria-hidden="true" /> : <Menu size={20} strokeWidth={1.75} aria-hidden="true" />}
+              {isOpen ? (
+                <X size={20} strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
 
-        {/* Accessible Modal Navigation Drawer */}
+        {/* Accessible Theme-Responsive Modal Navigation Drawer */}
         <dialog
           ref={drawerRef}
           id="mobile-nav-drawer"
@@ -241,18 +258,26 @@ export default function Navbar() {
           }}
           className="mobile-nav-dialog lg:hidden"
         >
-          <div className="mobile-drawer-panel ml-auto w-full max-w-sm min-h-[100dvh] border-l border-border bg-ink/98 backdrop-blur-xl px-5 sm:px-6 py-5 space-y-5 overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-border/70">
-              <span className="font-mono text-xs text-amber font-semibold">// navigation_menu</span>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                aria-label="Close navigation menu"
-                autoFocus
-                className="p-2 rounded-lg border border-border bg-surface text-text hover:bg-surface2 hover:border-amber/50 btn-micro"
-              >
-                <X size={18} strokeWidth={1.75} aria-hidden="true" />
-              </button>
+          <div className="mobile-drawer-panel ml-auto w-full max-w-sm min-h-[100dvh] border-l border-border bg-surface dark:bg-[#0B0F14] px-5 sm:px-6 py-5 space-y-5 overflow-y-auto shadow-elevated">
+            <div className="flex items-center justify-between pb-3.5 border-b border-border">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-[#E8A33D]" aria-hidden="true" />
+                <span className="font-mono text-xs text-emerald-800 dark:text-[#E8A33D] font-semibold uppercase tracking-wider">
+                  Navigation
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <ThemeToggle size="sm" showLabel />
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Close navigation menu"
+                  autoFocus
+                  className="p-2 rounded-lg border border-border bg-canvas-subtle text-ink hover:bg-surface3 hover:border-emerald-300 dark:hover:border-[#E8A33D]/50 btn-micro"
+                >
+                  <X size={18} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <nav aria-label="Mobile navigation links" className="space-y-1">
@@ -265,51 +290,63 @@ export default function Navbar() {
                     to={link.path}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => setIsOpen(false)}
-                    className={`flex items-center justify-between py-2.5 px-2 rounded-lg font-mono text-sm border-b border-border/40 transition-colors ${
-                      isActive ? 'text-amber font-semibold bg-amber/10' : 'text-muted hover:text-amber hover:bg-surface2/40'
+                    className={`flex items-center justify-between py-2.5 px-3 rounded-xl font-medium text-sm transition-colors ${
+                      isActive
+                        ? 'text-emerald-900 bg-emerald-50 border border-emerald-200 dark:text-[#E8A33D] dark:bg-[#E8A33D]/15 dark:border-[#E8A33D]/35 font-semibold'
+                        : 'text-ink-muted hover:text-ink hover:bg-canvas-subtle border border-transparent'
                     }`}
                   >
                     <span>{link.name}</span>
-                    <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" className={isActive ? 'text-amber' : 'text-border'} />
+                    <ArrowRight
+                      size={14}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                      className={isActive ? 'text-emerald-700 dark:text-[#E8A33D]' : 'text-border-strong'}
+                    />
                   </Link>
                 );
               })}
             </nav>
 
-            <div className="pt-2">
-              <p className="text-xs font-mono text-cyan mb-2">// Co-Founders Portfolios</p>
+            <div className="pt-3 border-t border-border">
+              <p className="text-[11px] font-mono text-emerald-800 dark:text-[#5FC8C8] uppercase tracking-wider font-semibold mb-2.5">
+                Co-Founders Portfolios
+              </p>
               <div className="grid grid-cols-1 xs:grid-cols-2 gap-2 text-xs font-mono">
                 <Link
                   viewTransition
                   to="/team/akshat-gupta"
                   onClick={() => setIsOpen(false)}
-                  className="p-2.5 rounded-lg border border-border bg-surface flex items-center justify-between text-muted hover:text-text btn-micro"
+                  className="p-2.5 rounded-xl border border-border bg-canvas-subtle flex items-center justify-between text-ink-muted hover:text-ink hover:border-emerald-300 dark:hover:border-[#5FC8C8]/50 btn-micro"
                 >
                   <span>Akshat Gupta</span>
-                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" className="text-amber" />
+                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" className="text-emerald-700 dark:text-[#5FC8C8]" />
                 </Link>
                 <Link
                   viewTransition
                   to="/team/vasu-singhal"
                   onClick={() => setIsOpen(false)}
-                  className="p-2.5 rounded-lg border border-border bg-surface flex items-center justify-between text-muted hover:text-text btn-micro"
+                  className="p-2.5 rounded-xl border border-border bg-canvas-subtle flex items-center justify-between text-ink-muted hover:text-ink hover:border-emerald-300 dark:hover:border-[#E8A33D]/50 btn-micro"
                 >
                   <span>Vasu Singhal</span>
-                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" className="text-amber" />
+                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" className="text-emerald-700 dark:text-[#E8A33D]" />
                 </Link>
               </div>
             </div>
 
             <div className="pt-2">
-              <Link
+              <Button
+                as={Link}
                 viewTransition
                 to="/contact"
                 onClick={() => setIsOpen(false)}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-lg text-sm font-mono font-semibold bg-amber text-ink btn-micro"
+                variant="primary"
+                size="lg"
+                fullWidth
+                rightIcon={<ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />}
               >
-                <span>Start a Project</span>
-                <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden="true" />
-              </Link>
+                Start a Project
+              </Button>
             </div>
           </div>
         </dialog>

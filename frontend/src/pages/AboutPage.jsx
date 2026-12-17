@@ -1,28 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Code2,
   Terminal,
   Cpu,
   Layers,
   ShieldCheck,
   Zap,
   ArrowUpRight,
-  BookOpen,
-  Award,
   CheckCircle2,
   Sparkles,
-  ExternalLink,
   Users,
-  Lock,
   GitBranch,
-  Timer
 } from 'lucide-react';
 import { getSettings, getTeam } from '../api/client';
-import { SafeExternalLink } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
-import { Reveal, AnimatedMetric, SpotlightCard, KineticText, MagneticButton } from '../components/MotionPrimitives';
+import { Reveal, AnimatedMetric, KineticText } from '../components/MotionPrimitives';
 import { useGsapScrollChoreography } from '../motion/useSmoothScrollAndGsap';
+import { Badge, Button, Card } from '../components/ui';
 
 const VALUE_ICONS = [Zap, Cpu, Users, ShieldCheck, Layers, GitBranch];
 
@@ -35,10 +29,7 @@ export default function AboutPage() {
   useGsapScrollChoreography(pageRef, [loading]);
 
   useEffect(() => {
-    Promise.all([
-      getSettings().catch(() => null),
-      getTeam().catch(() => [])
-    ])
+    Promise.all([getSettings().catch(() => null), getTeam().catch(() => [])])
       .then(([sett, teamData]) => {
         setSettings(sett);
         setTeam(teamData || []);
@@ -50,13 +41,24 @@ export default function AboutPage() {
 
   const displayedValues = settings?.values || [];
   const displayedStats = settings?.stats || [];
-  const foundersName = settings?.founders && settings.founders.length > 0
-    ? settings.founders.join(' & ')
-    : (team.length > 0 ? team.map(m => m.name).join(' & ') : "Akshat Gupta & Vasu Singhal");
+  const foundersName =
+    settings?.founders && settings.founders.length > 0
+      ? settings.founders.join(' & ')
+      : team.length > 0
+      ? team.map((m) => m.name).join(' & ')
+      : 'Akshat Gupta & Vasu Singhal';
 
-  const problemSolvingStat = displayedStats.find(s => s.label?.toLowerCase().includes('dsa') || s.label?.toLowerCase().includes('problem'))?.value
-    ? `${displayedStats.find(s => s.label?.toLowerCase().includes('dsa') || s.label?.toLowerCase().includes('problem')).value} Problems`
-    : (displayedStats[0]?.value ? `${displayedStats[0].value} Solved` : "850+ Solutions");
+  const problemSolvingStat = displayedStats.find(
+    (s) => s.label?.toLowerCase().includes('dsa') || s.label?.toLowerCase().includes('problem')
+  )?.value
+    ? `${
+        displayedStats.find(
+          (s) => s.label?.toLowerCase().includes('dsa') || s.label?.toLowerCase().includes('problem')
+        ).value
+      } Problems`
+    : displayedStats[0]?.value
+    ? `${displayedStats[0].value} Solved`
+    : '850+ Solutions';
 
   const aboutSchema = {
     '@context': 'https://schema.org',
@@ -83,53 +85,63 @@ export default function AboutPage() {
         imageAlt="About Syntax Studio — Founder-Led Full-Stack Engineering Studio"
         structuredData={aboutSchema}
       />
-      {/* Ambient background glow */}
+
       <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div data-gsap-parallax="-24" className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[680px] h-[260px] rounded-full pointer-events-none" />
+        <div
+          data-gsap-parallax="-24"
+          className="aurora-glow absolute top-14 left-1/2 -translate-x-1/2 w-[320px] sm:w-[680px] h-[260px] rounded-full pointer-events-none"
+        />
       </div>
 
       {/* Page Header */}
       <div className="max-w-4xl mb-16">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-2 text-xs font-mono mb-4 text-cyan">
-          <Sparkles size={13} className="text-cyan motion-safe:animate-pulse" />
-          <span>{settings?.aboutBadge || "// Our Story & Philosophy"}</span>
-        </div>
-        <h1 className="font-display text-4xl sm:text-6xl font-bold text-text mb-6 leading-tight tracking-tight">
+        <Badge
+          variant="emerald"
+          mono
+          size="md"
+          icon={<Sparkles className="w-3.5 h-3.5" />}
+          className="mb-4"
+        >
+          {settings?.aboutBadge || '// Our Story & Philosophy'}
+        </Badge>
+        <h1 className="font-display text-4xl sm:text-6xl font-bold text-ink mb-6 leading-tight tracking-tight">
           <KineticText
-            text={settings?.tagline || "Engineering Digital Systems That Move Businesses Forward"}
+            text={settings?.tagline || 'Engineering Digital Systems That Move Businesses Forward'}
             highlightWords={['Digital', 'Systems', 'Move', 'Forward']}
-            highlightClassName="gradient-text-amber"
+            highlightClassName="gradient-text-emerald"
           />
         </h1>
-        <p className="text-base sm:text-xl text-muted leading-relaxed max-w-3xl">
-          {settings?.subtagline || "Syntax Studio was founded by software engineers who believe modern businesses deserve better than sluggish, generic web templates and overpriced agency bureaucracy."}
+        <p className="text-base sm:text-xl text-ink-muted leading-relaxed max-w-3xl">
+          {settings?.subtagline ||
+            'Syntax Studio was founded by software engineers who believe modern businesses deserve better than sluggish, generic web templates and overpriced agency bureaucracy.'}
         </p>
       </div>
 
-      {/* Engineering Foundations Quick Stats (Dynamic from settings.stats) */}
+      {/* Engineering Foundations Quick Stats */}
       {displayedStats.length > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-20">
-          {displayedStats.slice(0, 4).map((st, i) => {
-            const colors = ['text-amber', 'text-cyan', 'text-green', 'text-amber'];
-            const color = colors[i % colors.length];
-            return (
-              <Reveal key={i} delayMs={i * 70}>
-                <SpotlightCard accent={i % 2 === 0 ? 'amber' : 'cyan'} className="p-5 rounded-2xl studio-card hover-lift space-y-1 h-full">
-                  <AnimatedMetric value={st.value} className={`font-mono text-2xl sm:text-3xl font-bold block ${color}`} />
-                  <div className="font-display font-semibold text-text text-sm">{st.label}</div>
-                  <p className="text-[11px] text-muted">Studio engineering benchmark &amp; performance standard</p>
-                </SpotlightCard>
-              </Reveal>
-            );
-          })}
+          {displayedStats.slice(0, 4).map((st, i) => (
+            <Reveal key={i} delayMs={i * 70}>
+              <Card variant="interactive" padding="md" className="space-y-1 h-full">
+                <AnimatedMetric
+                  value={st.value}
+                  className="font-mono text-2xl sm:text-3xl font-bold block text-emerald-700 tabular-nums"
+                />
+                <div className="font-display font-semibold text-ink text-sm">{st.label}</div>
+                <p className="text-xs text-ink-muted">
+                  Studio engineering benchmark &amp; performance standard
+                </p>
+              </Card>
+            </Reveal>
+          ))}
         </div>
       )}
 
       {/* Narrative Section */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start mb-24">
-        <div className="lg:col-span-7 space-y-6 text-sm sm:text-base text-muted leading-relaxed">
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
-            {settings?.aboutStoryTitle || "The Studio Story"}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start mb-24">
+        <div className="lg:col-span-7 space-y-6 text-sm sm:text-base text-ink-muted leading-relaxed max-w-prose">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
+            {settings?.aboutStoryTitle || 'The Studio Story'}
           </h2>
           {settings?.aboutStory ? (
             <p className="whitespace-pre-line leading-relaxed font-sans">{settings.aboutStory}</p>
@@ -147,83 +159,93 @@ export default function AboutPage() {
             </>
           )}
 
-          {/* Key Engineering Tenets Checklist */}
-          <div className="pt-4 space-y-3 font-mono text-xs text-text/90">
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 size={16} className="text-green shrink-0" />
-              <span>Full GitHub Repository & Intellectual Property Transfer on Day 1</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 size={16} className="text-green shrink-0" />
-              <span>Direct WhatsApp & Slack communication directly with the founding engineers</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 size={16} className="text-green shrink-0" />
-              <span>14-Day Free Post-Launch Warranty covering any edge-case bug fixes</span>
-            </div>
+          <div className="pt-4 space-y-3 font-mono text-xs text-ink">
+            {[
+              'Full GitHub Repository & Intellectual Property Transfer on Day 1',
+              'Direct WhatsApp & Slack communication directly with the founding engineers',
+              '14-Day Free Post-Launch Warranty covering any edge-case bug fixes',
+            ].map((tenet) => (
+              <div key={tenet} className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{tenet}</span>
+              </div>
+            ))}
           </div>
         </div>
 
         {/* Right Info Box */}
-        <div className="lg:col-span-5 p-5 sm:p-8 rounded-2xl border border-border bg-surface/80 backdrop-blur-md space-y-6 shadow-xl">
+        <Card variant="elevated" padding="lg" className="lg:col-span-5 space-y-6">
           <div className="flex items-center gap-3 pb-4 border-b border-border">
-            <div className="w-11 h-11 rounded-xl bg-surface2 border border-border flex items-center justify-center text-amber shadow-sm shrink-0">
-              <Terminal size={22} />
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+              <Terminal className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-display font-bold text-text text-base truncate">{settings?.companyName || "Syntax Studio"}</h3>
-              <p className="text-xs font-mono text-muted truncate">Est. {settings?.establishedYear || "2024"} • {settings?.location || "Uttar Pradesh, India"}</p>
+              <h3 className="font-display font-bold text-ink text-base truncate">
+                {settings?.companyName || 'Syntax Studio'}
+              </h3>
+              <p className="text-xs font-mono text-ink-muted truncate">
+                Est. {settings?.establishedYear || '2024'} • {settings?.location || 'Uttar Pradesh, India'}
+              </p>
             </div>
           </div>
 
-          <div className="space-y-3 font-mono text-xs text-muted">
-            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border/50 gap-1">
-              <span className="text-cyan shrink-0">Founders:</span>
-              <span className="text-text font-semibold sm:text-right">{foundersName}</span>
+          <div className="space-y-3 font-mono text-xs text-ink-muted">
+            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border gap-1">
+              <span className="text-teal-700 font-semibold shrink-0">Founders:</span>
+              <span className="text-ink font-semibold sm:text-right">{foundersName}</span>
             </div>
-            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border/50 gap-1">
-              <span className="text-cyan shrink-0">Core Technologies:</span>
-              <span className="text-text sm:text-right font-medium">React, Vite, Node, Express, Firebase</span>
+            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border gap-1">
+              <span className="text-teal-700 font-semibold shrink-0">Core Technologies:</span>
+              <span className="text-ink sm:text-right font-medium">
+                React, Vite, Node, Express, Firebase
+              </span>
             </div>
-            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border/50 gap-1">
-              <span className="text-cyan shrink-0">Academic Centers:</span>
-              <span className="text-text sm:text-right">{settings?.academicCenters || "Galgotias Univ & ABES Eng College"}</span>
+            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border gap-1">
+              <span className="text-teal-700 font-semibold shrink-0">Academic Centers:</span>
+              <span className="text-ink sm:text-right">
+                {settings?.academicCenters || 'Galgotias Univ & ABES Eng College'}
+              </span>
             </div>
-            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border/50 gap-1">
-              <span className="text-cyan shrink-0">Problem Solving:</span>
-              <span className="text-amber font-bold sm:text-right">{problemSolvingStat}</span>
+            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border gap-1">
+              <span className="text-teal-700 font-semibold shrink-0">Problem Solving:</span>
+              <span className="text-emerald-700 font-bold sm:text-right">{problemSolvingStat}</span>
             </div>
-            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border/50 gap-1">
-              <span className="text-cyan shrink-0">NDA Policy:</span>
-              <span className="text-green font-semibold sm:text-right">100% Protected & Signed</span>
+            <div className="flex flex-col sm:flex-row sm:justify-between py-2 border-b border-border gap-1">
+              <span className="text-teal-700 font-semibold shrink-0">NDA Policy:</span>
+              <span className="text-emerald-700 font-semibold sm:text-right">100% Protected &amp; Signed</span>
             </div>
             <div className="flex flex-col sm:flex-row sm:justify-between py-2 gap-1">
-              <span className="text-cyan shrink-0">Direct Email:</span>
-              <span className="text-text break-all sm:text-right">{settings?.contactEmail || "guptaakshat7795@gmail.com"}</span>
+              <span className="text-teal-700 font-semibold shrink-0">Direct Email:</span>
+              <span className="text-ink break-all sm:text-right">
+                {settings?.contactEmail || 'guptaakshat7795@gmail.com'}
+              </span>
             </div>
           </div>
 
-          <Link
+          <Button
+            as={Link}
             to="/contact"
-            className="w-full py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all flex items-center justify-center gap-1.5 shadow-sm"
+            variant="primary"
+            size="md"
+            fullWidth
+            rightIcon={<ArrowUpRight className="w-4 h-4" />}
           >
-            <span>Inquire Directly</span>
-            <ArrowUpRight size={14} />
-          </Link>
-        </div>
+            Inquire Directly
+          </Button>
+        </Card>
       </section>
 
-      {/* Core Studio Values (Dynamic from settings.values) */}
+      {/* Core Studio Values */}
       {displayedValues.length > 0 && (
         <section className="mb-24">
           <div className="max-w-2xl mb-12">
-            <p className="font-mono text-xs text-amber uppercase tracking-wider mb-2">
-              {settings?.principlesBadge || "// Principles"}
+            <p className="font-mono text-xs text-emerald-700 font-semibold uppercase tracking-wider mb-2">
+              {settings?.principlesBadge || '// Principles'}
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-text">
-              {settings?.principlesTitle || "Our Engineering Standards"}
+            <h2 className="font-display text-3xl sm:text-4xl font-bold text-ink tracking-tight">
+              {settings?.principlesTitle || 'Our Engineering Standards'}
             </h2>
-            <p className="text-sm text-muted mt-2 font-sans">
+            <p className="text-sm text-ink-muted mt-2 font-sans leading-relaxed">
               Non-negotiable benchmarks that govern every repository, pull request, and deployment.
             </p>
           </div>
@@ -232,84 +254,86 @@ export default function AboutPage() {
             {displayedValues.map((v, i) => {
               const Icon = VALUE_ICONS[i % VALUE_ICONS.length];
               return (
-                <div key={i} className="p-7 rounded-2xl border border-border bg-surface hover:border-border/80 transition-all hover-lift">
+                <Card key={i} variant="interactive" padding="lg">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="w-9 h-9 rounded-xl bg-surface2 border border-border flex items-center justify-center text-cyan font-mono text-xs font-bold">
+                    <Badge variant="emerald" mono size="md">
                       0{i + 1}
-                    </div>
-                    <Icon size={18} className="text-amber" />
+                    </Badge>
+                    <Icon className="w-5 h-5 text-emerald-700" aria-hidden="true" />
                   </div>
-                  <h3 className="font-display font-semibold text-text text-lg mb-2">
-                    {v.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-muted leading-relaxed font-sans">
-                    {v.desc}
-                  </p>
-                </div>
+                  <h3 className="font-display font-semibold text-ink text-lg mb-2">{v.title}</h3>
+                  <p className="text-sm text-ink-muted leading-relaxed font-sans">{v.desc}</p>
+                </Card>
               );
             })}
           </div>
         </section>
       )}
 
-      {/* Meet Founders Profiles Section (Dynamic from team) */}
-      <section className="p-5 sm:p-8 lg:p-12 rounded-2xl border border-border bg-gradient-to-br from-surface2/50 via-surface to-surface shadow-2xl space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border/80">
+      {/* Meet Founders Profiles Section */}
+      <Card
+        as="section"
+        variant="elevated"
+        className="p-6 sm:p-8 lg:p-12 bg-gradient-to-br from-surface via-surface to-emerald-50/50 dark:to-[#1A2230]/80 space-y-8"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan mb-2">
-              <Users size={14} />
-              <span>Direct Leadership</span>
-            </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-text">
+            <Badge variant="teal" mono size="sm" icon={<Users className="w-3.5 h-3.5" />} className="mb-2.5">
+              Direct Leadership
+            </Badge>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
               {settings?.meetFoundersTitle || `Meet the Partners: ${foundersName}`}
             </h2>
-            <p className="text-sm text-muted max-w-xl mt-1">
-              {settings?.meetFoundersSubtitle || "Inspect each founder's personal profile, explore individual engineering projects, and review verified credentials."}
+            <p className="text-sm text-ink-muted max-w-xl mt-1.5 leading-relaxed">
+              {settings?.meetFoundersSubtitle ||
+                "Inspect each founder's personal profile, explore individual engineering projects, and review verified credentials."}
             </p>
           </div>
-          <Link
+          <Button
+            as={Link}
             to="/team"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-mono font-semibold bg-amber text-ink hover:bg-amber/90 transition-all shrink-0 self-start sm:self-center shadow-sm"
+            variant="primary"
+            size="md"
+            rightIcon={<ArrowUpRight className="w-4 h-4" />}
+            className="shrink-0 self-start sm:self-center"
           >
-            <span>View All Profiles</span>
-            <ArrowUpRight size={14} />
-          </Link>
+            View All Profiles
+          </Button>
         </div>
 
-        {/* Dynamic Founder Peek Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {team.map((member, idx) => (
-            <div key={member.id || idx} className="p-6 rounded-xl border border-border bg-surface space-y-4 hover-lift">
-              <div className="flex items-center justify-between">
+            <Card key={member.id || idx} variant="interactive" padding="lg" className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-display text-lg font-bold text-text">{member.name}</h3>
-                  <p className="font-mono text-xs text-amber">{member.role}</p>
+                  <h3 className="font-display text-lg font-bold text-ink">{member.name}</h3>
+                  <p className="font-mono text-xs text-emerald-700 font-semibold">{member.role}</p>
                 </div>
                 {member.education?.institution && (
-                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan/10 border border-cyan/30 text-cyan">
+                  <Badge variant="neutral" mono size="sm">
                     {member.education.institution.split(' ')[0]}
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <p className="text-xs text-muted leading-relaxed line-clamp-3">
+              <p className="text-xs sm:text-sm text-ink-muted leading-relaxed line-clamp-3">
                 {member.shortBio || member.overview || member.specialty}
               </p>
-              <div className="pt-2 flex items-center justify-between">
-                <span className="text-xs font-mono text-muted">
+              <div className="pt-2 border-t border-border flex items-center justify-between">
+                <span className="text-xs font-mono text-ink-muted">
                   {member.stats?.[0] ? `${member.stats[0].value} ${member.stats[0].label}` : 'Verified Partner'}
                 </span>
                 <Link
                   to={`/team/${member.slug}`}
-                  className="text-xs font-mono text-amber hover:underline flex items-center gap-1"
+                  className="text-xs font-mono text-emerald-700 font-semibold hover:underline flex items-center gap-1"
                 >
                   <span>View Full Portfolio</span>
-                  <ArrowUpRight size={13} />
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

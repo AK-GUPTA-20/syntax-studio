@@ -1,8 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MagneticButton, SpotlightCard } from './MotionPrimitives';
-import { SNAPPY_SPRING, STUDIO_SPRING } from '../motion/variants';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Calculator,
   CheckCircle2,
@@ -18,10 +16,13 @@ import {
   Smartphone,
   Wallet,
   Printer,
-  ExternalLink
+  ExternalLink,
 } from 'lucide-react';
+import { MagneticButton } from './MotionPrimitives';
+import { SNAPPY_SPRING } from '../motion/variants';
 import { buildUpiUri, openPrintableEstimate } from '../utils/paymentHelpers';
 import { trackEvent } from '../utils/analytics';
+import { Button, Badge, Card, Switch } from './ui';
 
 const ICON_MAP = {
   Layers,
@@ -29,7 +30,7 @@ const ICON_MAP = {
   Code2,
   Database,
   Globe,
-  Smartphone
+  Smartphone,
 };
 
 const DEFAULT_PROJECT_TYPES = [
@@ -40,7 +41,7 @@ const DEFAULT_PROJECT_TYPES = [
     basePrice: 12000,
     baseWeeks: 3,
     iconName: 'Layers',
-    recommendedStack: ['Next.js', 'Node.js', 'Razorpay', 'Firestore', 'Tailwind']
+    recommendedStack: ['Next.js', 'Node.js', 'Razorpay', 'Firestore', 'Tailwind'],
   },
   {
     id: 'saas',
@@ -49,7 +50,7 @@ const DEFAULT_PROJECT_TYPES = [
     basePrice: 18000,
     baseWeeks: 4,
     iconName: 'Cpu',
-    recommendedStack: ['React', 'Express', 'JWT Auth', 'PostgreSQL/Firestore', 'Stripe']
+    recommendedStack: ['React', 'Express', 'JWT Auth', 'PostgreSQL/Firestore', 'Stripe'],
   },
   {
     id: 'website',
@@ -58,7 +59,7 @@ const DEFAULT_PROJECT_TYPES = [
     basePrice: 8000,
     baseWeeks: 2,
     iconName: 'Code2',
-    recommendedStack: ['Vite', 'React', 'Framer Motion', 'Tailwind CSS', 'Vercel']
+    recommendedStack: ['Vite', 'React', 'Framer Motion', 'Tailwind CSS', 'Vercel'],
   },
   {
     id: 'backend',
@@ -67,8 +68,8 @@ const DEFAULT_PROJECT_TYPES = [
     basePrice: 14000,
     baseWeeks: 3,
     iconName: 'Database',
-    recommendedStack: ['Node.js', 'Express', 'Redis', 'Firebase Admin', 'Docker']
-  }
+    recommendedStack: ['Node.js', 'Express', 'Redis', 'Firebase Admin', 'Docker'],
+  },
 ];
 
 const DEFAULT_FEATURE_ADDONS = [
@@ -79,22 +80,37 @@ const DEFAULT_FEATURE_ADDONS = [
   { id: 'admin', label: 'Executive Admin Dashboard', price: 3500, days: 4 },
   { id: 'media', label: 'ImageKit / Cloud CDN Delivery', price: 1500, days: 2 },
   { id: 'seo', label: 'Enterprise SEO & Schema Markup', price: 1800, days: 2 },
-  { id: 'audit', label: 'Bank-Grade Security Hardening', price: 2200, days: 3 }
+  { id: 'audit', label: 'Bank-Grade Security Hardening', price: 2200, days: 3 },
 ];
 
 const DEFAULT_TIMELINE_SPEEDS = [
-  { id: 'standard', label: 'Standard Delivery', multiplier: 1.0, badge: 'Standard Sprint', description: 'Balanced sprints with comprehensive unit testing.' },
-  { id: 'express', label: 'Accelerated Pace', multiplier: 1.25, badge: '25% Faster', description: 'Dedicated daily pair-programming velocity.' },
-  { id: 'urgent', label: 'Rapid Prototype / MVP', multiplier: 1.5, badge: 'Priority Sprint', description: 'Fastest track with prioritized architecture delivery.' }
+  {
+    id: 'standard',
+    label: 'Standard Delivery',
+    multiplier: 1.0,
+    badge: 'Standard Sprint',
+    description: 'Balanced sprints with comprehensive unit testing.',
+  },
+  {
+    id: 'express',
+    label: 'Accelerated Pace',
+    multiplier: 1.25,
+    badge: '25% Faster',
+    description: 'Dedicated daily pair-programming velocity.',
+  },
+  {
+    id: 'urgent',
+    label: 'Rapid Prototype / MVP',
+    multiplier: 1.5,
+    badge: 'Priority Sprint',
+    description: 'Fastest track with prioritized architecture delivery.',
+  },
 ];
 
 export default function ProjectEstimator({ settings = null, promoDiscount: propDiscount }) {
   const navigate = useNavigate();
-
+  const shouldReduceMotion = useReducedMotion();
   const estimatorConfig = settings?.estimatorConfig;
-  if (estimatorConfig?.enabled === false) {
-    return null;
-  }
 
   const projectTypes = useMemo(
     () => (estimatorConfig?.projectTypes?.length ? estimatorConfig.projectTypes : DEFAULT_PROJECT_TYPES),
@@ -193,7 +209,7 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
       advanceAmount,
       estimatedWeeks: totalWeeks,
       estimatedDays: totalDays,
-      speed
+      speed,
     };
   }, [
     projectTypes,
@@ -207,8 +223,13 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
     promoDiscount,
     gstEnabled,
     gstPercentage,
-    advancePercentage
+    advancePercentage,
   ]);
+
+  // Early return MUST sit below all React hooks so conditional async settings never violate Rules of Hooks.
+  if (estimatorConfig?.enabled === false) {
+    return null;
+  }
 
   const handleProceedToContact = () => {
     const typeObj = calculation.project;
@@ -237,7 +258,7 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
       finalEstimate: calculation.finalEstimate,
       advanceAmount: calculation.advanceAmount,
       estimatedWeeks: calculation.estimatedWeeks,
-      currency
+      currency,
     };
 
     const params = new URLSearchParams({
@@ -245,7 +266,7 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
       budget: budgetRange,
       timeline: timelineLabel,
       code: promoActive && applyPromo ? activePromoCode : '',
-      scopeSummary: `Custom Scope: ${typeObj?.title}${featureLabels ? ` with [${featureLabels}]` : ''}. Estimated ${formattedTotal}${gstEnabled ? ` (incl. ${gstPercentage}% GST)` : ''} within ${timelineLabel}.`
+      scopeSummary: `Custom Scope: ${typeObj?.title}${featureLabels ? ` with [${featureLabels}]` : ''}. Estimated ${formattedTotal}${gstEnabled ? ` (incl. ${gstPercentage}% GST)` : ''} within ${timelineLabel}.`,
     });
 
     trackEvent('estimator_proceed', {
@@ -267,55 +288,63 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
           payeeName: paymentDetails.upiMerchantName || settings?.companyName || 'Syntax Studio',
           amount: calculation.advanceAmount,
           currencyCode: paymentDetails.currencyCode || 'INR',
-          note: `${calculation.project?.title || 'Project'} Kickoff Advance`
+          note: `${calculation.project?.title || 'Project'} Kickoff Advance`,
         })
       : '';
 
   return (
-    <div className="relative rounded-2xl border border-border/80 bg-surface/90 backdrop-blur-xl p-6 sm:p-8 md:p-10 shadow-2xl overflow-hidden">
-      {/* Ambient background glow inside card */}
-      <div className="absolute top-0 right-0 w-80 h-80 bg-cyan/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-80 h-80 bg-amber/5 rounded-full blur-3xl pointer-events-none" />
+    <Card variant="elevated" className="relative p-6 sm:p-8 md:p-10 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-emerald-100/60 dark:bg-[#5FC8C8]/10 blur-3xl pointer-events-none"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-teal-50/80 dark:bg-[#E8A33D]/10 blur-3xl pointer-events-none"
+      />
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-border/60">
+      <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-border">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan/10 border border-cyan/30 text-xs font-mono text-cyan mb-2">
-            <Calculator size={13} className="text-cyan motion-safe:animate-pulse" />
-            <span>Interactive Scope & Investment Estimator</span>
-          </div>
-          <h3 className="font-display text-2xl sm:text-3xl font-bold text-text">
+          <Badge variant="emerald" mono size="md" icon={<Calculator className="w-3.5 h-3.5" />} className="mb-3">
+            Interactive Scope &amp; Investment Estimator
+          </Badge>
+          <h3 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
             Configure Your Project Architecture
           </h3>
-          <p className="text-sm text-muted mt-1 max-w-xl">
+          <p className="text-sm text-ink-muted mt-1.5 max-w-xl leading-relaxed">
             Select your target specifications, modules, and sprint velocity. Receive an instant transparent ballpark estimate backed by our fixed-milestone guarantee.
           </p>
         </div>
 
-        <button
+        <Button
+          variant="outline"
+          size="sm"
+          leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
           onClick={() => {
             setSelectedType(projectTypes[0]?.id || 'ecommerce');
             setSelectedFeatures(featureAddons.slice(0, 3).map((f) => f.id));
             setSelectedSpeed(timelineSpeeds[0]?.id || 'standard');
             setApplyPromo(true);
           }}
-          className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border/70 text-xs font-mono text-muted hover:text-text hover:border-border transition-all"
           title="Reset to default scope"
+          className="self-start sm:self-center font-mono"
         >
-          <RefreshCw size={12} />
-          <span>reset()</span>
-        </button>
+          Reset Scope
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Config Controls */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-7">
           {/* Step 1: Project Type Selection */}
           <div>
-            <label className="block text-xs font-mono uppercase tracking-wider text-muted mb-3 flex items-center justify-between">
-              <span>01 // Select Platform Architecture</span>
-              <span className="text-cyan font-semibold">1 of 3</span>
-            </label>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-mono uppercase tracking-wider text-ink-muted font-semibold">
+                01 // Select Platform Architecture
+              </span>
+              <Badge variant="emerald" mono size="sm">Step 1 of 3</Badge>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {projectTypes.map((type) => {
                 const Icon = type.icon || ICON_MAP[type.iconName] || Layers;
@@ -326,32 +355,38 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
                     type="button"
                     onClick={() => setSelectedType(type.id)}
                     aria-pressed={isSelected}
-                    className={`text-left p-4 rounded-xl border transition-colors relative btn-micro ${
+                    className={`text-left p-4 rounded-xl border transition-all relative btn-micro ${
                       isSelected
-                        ? 'border-cyan/80 text-text shadow-glow-cyan/20'
-                        : 'border-border/70 bg-surface2/60 hover:border-border hover:bg-surface2'
+                        ? 'border-emerald-500 bg-emerald-50/70 dark:border-[#5FC8C8]/80 dark:bg-[#5FC8C8]/10 text-ink shadow-card'
+                        : 'border-border bg-canvas-subtle/60 hover:border-border-strong hover:bg-surface'
                     }`}
                   >
                     {isSelected && (
                       <motion.span
                         layoutId="estimator-type-ring"
-                        transition={SNAPPY_SPRING}
-                        className="absolute inset-0 rounded-xl bg-cyan/10 ring-1 ring-cyan/50 pointer-events-none"
+                        transition={shouldReduceMotion ? { duration: 0 } : SNAPPY_SPRING}
+                        className="absolute inset-0 rounded-xl ring-1 ring-emerald-500/60 dark:ring-[#5FC8C8]/50 pointer-events-none"
                       />
                     )}
                     <div className="relative z-10">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className={`p-2 rounded-lg transition-colors ${isSelected ? 'bg-cyan text-ink' : 'bg-surface3 text-cyan'}`}>
-                          <Icon size={16} />
+                      <div className="flex items-center justify-between mb-2.5">
+                        <div
+                          className={`p-2 rounded-lg transition-colors ${
+                            isSelected
+                              ? 'bg-emerald-700 text-white dark:bg-[#5FC8C8] dark:text-[#0B0F14] shadow-emerald-sm'
+                              : 'bg-surface border border-border text-emerald-700 dark:text-[#5FC8C8]'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
                         </div>
-                        <span className="font-mono text-xs text-muted">
+                        <span className="font-mono text-xs font-semibold text-ink-muted tabular-nums">
                           from {currency}{Number(type.basePrice || 0).toLocaleString('en-IN')}
                         </span>
                       </div>
-                      <div className="font-display font-semibold text-sm text-text">
+                      <div className="font-display font-semibold text-sm text-ink">
                         {type.title}
                       </div>
-                      <p className="text-xs text-muted mt-1 line-clamp-2">
+                      <p className="text-xs text-ink-muted mt-1 line-clamp-2 leading-relaxed">
                         {type.description}
                       </p>
                     </div>
@@ -363,10 +398,12 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
 
           {/* Step 2: Essential Modules & Add-ons */}
           <div>
-            <label className="block text-xs font-mono uppercase tracking-wider text-muted mb-3 flex items-center justify-between">
-              <span>02 // Choose Modular Add-Ons</span>
-              <span className="text-amber font-semibold">{selectedFeatures.length} Selected</span>
-            </label>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-mono uppercase tracking-wider text-ink-muted font-semibold">
+                02 // Choose Modular Add-Ons
+              </span>
+              <Badge variant="neutral" mono size="sm">{selectedFeatures.length} Selected</Badge>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {featureAddons.map((feat) => {
                 const isChecked = selectedFeatures.includes(feat.id);
@@ -374,24 +411,29 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
                   <button
                     key={feat.id}
                     type="button"
+                    aria-pressed={isChecked}
                     onClick={() => toggleFeature(feat.id)}
-                    className={`p-3 rounded-lg border text-left transition-all ${
+                    className={`p-3 rounded-xl border text-left transition-all ${
                       isChecked
-                        ? 'border-amber bg-amber/10 shadow-glow-amber/20 ring-1 ring-amber/30 text-text'
-                        : 'border-border/60 bg-surface2/40 hover:border-border text-muted hover:text-text'
+                        ? 'border-emerald-400 bg-emerald-50/80 dark:border-[#E8A33D] dark:bg-[#E8A33D]/10 text-ink shadow-sm ring-1 ring-emerald-300/60 dark:ring-[#E8A33D]/30'
+                        : 'border-border bg-canvas-subtle/50 hover:border-border-strong hover:bg-surface text-ink-muted hover:text-ink'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      <div className="w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors">
-                        {isChecked && <CheckCircle2 size={13} className="text-amber" />}
+                    <div className="flex items-center justify-between gap-1 mb-1.5">
+                      <div
+                        className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                          isChecked
+                            ? 'bg-emerald-700 border-emerald-700 text-white dark:bg-[#E8A33D] dark:border-[#E8A33D] dark:text-[#0B0F14]'
+                            : 'bg-surface border-border-strong'
+                        }`}
+                      >
+                        {isChecked && <CheckCircle2 className="w-3 h-3" aria-hidden="true" />}
                       </div>
-                      <span className="text-[10px] font-mono text-muted">
+                      <span className="text-[11px] font-mono text-ink-muted tabular-nums">
                         +{currency}{Number(feat.price || 0).toLocaleString('en-IN')}
                       </span>
                     </div>
-                    <div className="text-xs font-medium leading-tight">
-                      {feat.label}
-                    </div>
+                    <div className="text-xs font-medium leading-snug text-ink">{feat.label}</div>
                   </button>
                 );
               })}
@@ -400,10 +442,12 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
 
           {/* Step 3: Sprint Velocity */}
           <div>
-            <label className="block text-xs font-mono uppercase tracking-wider text-muted mb-3 flex items-center justify-between">
-              <span>03 // Sprint Timeline & Velocity</span>
-              <span className="text-green font-semibold">Speed Profile</span>
-            </label>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-mono uppercase tracking-wider text-ink-muted font-semibold">
+                03 // Sprint Timeline &amp; Velocity
+              </span>
+              <Badge variant="teal" mono size="sm">Speed Profile</Badge>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {timelineSpeeds.map((speed) => {
                 const isSpeedSelected = selectedSpeed === speed.id;
@@ -413,29 +457,29 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
                     type="button"
                     onClick={() => setSelectedSpeed(speed.id)}
                     aria-pressed={isSpeedSelected}
-                    className={`relative p-3.5 rounded-xl border text-left transition-colors btn-micro ${
+                    className={`relative p-3.5 rounded-xl border text-left transition-all btn-micro ${
                       isSpeedSelected
-                        ? 'border-green/80 text-text shadow-sm'
-                        : 'border-border/60 bg-surface2/40 hover:border-border text-muted hover:text-text'
+                        ? 'border-emerald-500 bg-emerald-50/70 dark:border-[#6FCF97]/80 dark:bg-[#6FCF97]/10 text-ink shadow-sm'
+                        : 'border-border bg-canvas-subtle/50 hover:border-border-strong hover:bg-surface text-ink-muted hover:text-ink'
                     }`}
                   >
                     {isSpeedSelected && (
                       <motion.span
                         layoutId="estimator-speed-ring"
-                        transition={SNAPPY_SPRING}
-                        className="absolute inset-0 rounded-xl bg-green/10 ring-1 ring-green/45 pointer-events-none"
+                        transition={shouldReduceMotion ? { duration: 0 } : SNAPPY_SPRING}
+                        className="absolute inset-0 rounded-xl ring-1 ring-emerald-500/50 dark:ring-[#6FCF97]/45 pointer-events-none"
                       />
                     )}
                     <div className="relative z-10">
-                      <div className="flex items-center justify-between gap-1 mb-1">
-                        <span className="font-semibold text-xs text-text">{speed.label}</span>
+                      <div className="flex items-center justify-between gap-1.5 mb-1">
+                        <span className="font-semibold text-xs text-ink">{speed.label}</span>
                         {speed.badge && (
-                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface3 text-green">
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-[#6FCF97]/15 dark:text-[#6FCF97] dark:border-[#6FCF97]/30">
                             {speed.badge}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-muted">
+                      <p className="text-[11px] text-ink-muted leading-relaxed">
                         {speed.description ||
                           (speed.id === 'standard'
                             ? 'Balanced sprints with comprehensive unit testing.'
@@ -452,25 +496,26 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
         </div>
 
         {/* Right Live Estimate Breakdown Card */}
-        <div className="lg:col-span-5 flex flex-col justify-between rounded-xl border border-border/80 bg-surface2/70 p-6 sm:p-7 relative overflow-hidden shadow-inner">
-          <div className="space-y-6">
-            <div className="flex items-center justify-between border-b border-border/60 pb-4">
-              <span className="font-mono text-xs uppercase tracking-wider text-muted">// Live Scope Breakdown</span>
-              <div className="flex items-center gap-1.5 text-xs text-green font-mono">
-                <span className="w-2 h-2 rounded-full bg-green animate-pulse" />
-                <span>Zero Hidden Fees</span>
-              </div>
+        <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-border bg-canvas-subtle p-6 sm:p-7 relative overflow-hidden">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <span className="font-mono text-xs uppercase tracking-wider text-ink-muted font-semibold">
+                // Live Scope Breakdown
+              </span>
+              <Badge variant="emerald" dot mono size="sm">
+                Zero Hidden Fees
+              </Badge>
             </div>
 
             {/* Architecture Stack Tag Chips */}
             {(calculation.project?.recommendedStack || []).length > 0 && (
               <div>
-                <div className="text-xs font-mono text-muted mb-2">Recommended Engine:</div>
+                <div className="text-xs font-mono text-ink-muted mb-2">Recommended Engine:</div>
                 <div className="flex flex-wrap gap-1.5">
                   {calculation.project.recommendedStack.map((tech) => (
                     <span
                       key={tech}
-                      className="px-2.5 py-1 rounded-md bg-surface3 border border-border/80 text-[11px] font-mono text-cyan"
+                      className="px-2.5 py-1 rounded-md bg-surface border border-border text-[11px] font-mono text-ink font-medium"
                     >
                       {tech}
                     </span>
@@ -480,114 +525,126 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
             )}
 
             {/* Price Calculations */}
-            <div className="space-y-2.5 font-mono text-xs">
-              <div className="flex justify-between text-muted">
+            <div className="space-y-2.5 font-mono text-xs tabular-nums">
+              <div className="flex justify-between text-ink-muted">
                 <span>Base Platform:</span>
-                <span className="text-text font-semibold">
+                <span className="text-ink font-semibold">
                   {currency}{calculation.basePrice.toLocaleString('en-IN')}
                 </span>
               </div>
-              <div className="flex justify-between text-muted">
+              <div className="flex justify-between text-ink-muted">
                 <span>Selected Add-Ons ({selectedFeatures.length}):</span>
-                <span className="text-text font-semibold">
+                <span className="text-ink font-semibold">
                   +{currency}{calculation.featuresCost.toLocaleString('en-IN')}
                 </span>
               </div>
               {Number(calculation.speed?.multiplier || 1) > 1.0 && (
-                <div className="flex justify-between text-muted">
+                <div className="flex justify-between text-ink-muted">
                   <span>Sprint Acceleration:</span>
-                  <span className="text-amber">+{Math.round((Number(calculation.speed.multiplier) - 1) * 100)}%</span>
+                  <span className="text-amber-700 font-semibold">
+                    +{Math.round((Number(calculation.speed.multiplier) - 1) * 100)}%
+                  </span>
                 </div>
               )}
               {promoActive && applyPromo && calculation.discountAmount > 0 && (
-                <div className="flex justify-between text-green">
+                <div className="flex justify-between text-emerald-700 font-semibold">
                   <span className="flex items-center gap-1">
-                    <Percent size={11} />
+                    <Percent className="w-3 h-3" />
                     <span>Promo Discount ({promoDiscount}%):</span>
                   </span>
                   <span>-{currency}{calculation.discountAmount.toLocaleString('en-IN')}</span>
                 </div>
               )}
               {gstEnabled && calculation.gstAmount > 0 && (
-                <div className="flex justify-between text-muted">
+                <div className="flex justify-between text-ink-muted">
                   <span>GST ({gstPercentage}%):</span>
-                  <span className="text-text">+{currency}{calculation.gstAmount.toLocaleString('en-IN')}</span>
+                  <span className="text-ink">+{currency}{calculation.gstAmount.toLocaleString('en-IN')}</span>
                 </div>
               )}
             </div>
 
             {/* Promo Code Toggle */}
             {promoActive && promoDiscount > 0 && (
-              <div className="pt-2">
-                <label className="flex items-center gap-2 text-xs font-mono cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={applyPromo}
-                    onChange={(e) => setApplyPromo(e.target.checked)}
-                    className="rounded border-border text-amber focus:ring-amber bg-surface3"
-                  />
-                  <span className="text-muted">
-                    Apply active studio discount code (<span className="text-amber font-semibold">{activePromoCode}</span>)
-                  </span>
-                </label>
+              <div className="pt-1 p-3 rounded-xl bg-surface border border-border">
+                <Switch
+                  checked={applyPromo}
+                  onCheckedChange={setApplyPromo}
+                  label={
+                    <span className="text-xs font-medium text-ink">
+                      Apply studio discount code{' '}
+                      <span className="font-mono font-semibold text-emerald-700">{activePromoCode}</span>
+                    </span>
+                  }
+                />
               </div>
             )}
 
             {/* Big Total & Timeline */}
-            <div className="p-4 rounded-xl bg-ink/70 border border-border/80 space-y-3">
+            <div className="p-5 rounded-xl bg-surface border border-emerald-200 dark:border-[#E8A33D]/30 shadow-card space-y-3">
               <div>
-                <div className="text-[11px] font-mono text-muted uppercase tracking-wider">Ballpark Investment</div>
-                <div className="flex items-baseline gap-2 mt-0.5">
+                <div className="text-[11px] font-mono text-ink-muted uppercase tracking-wider">
+                  Ballpark Investment
+                </div>
+                <div className="flex items-baseline gap-2 mt-1">
                   <AnimatePresence mode="wait">
                     <motion.span
                       key={calculation.finalEstimate}
-                      initial={{ opacity: 0.4, y: 4 }}
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0.4, y: 4 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0.4, y: -4 }}
-                      transition={{ duration: 0.18 }}
-                      className="font-display text-3xl sm:text-4xl font-bold text-amber inline-block"
+                      exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0.4, y: -4 }}
+                      transition={{ duration: 0.16 }}
+                      className="font-display text-3xl sm:text-4xl font-bold text-emerald-700 dark:text-[#E8A33D] inline-block tabular-nums"
                     >
                       {currency}{calculation.finalEstimate.toLocaleString('en-IN')}
                     </motion.span>
                   </AnimatePresence>
-                  <span className="text-xs font-mono text-muted">/ milestone-fixed</span>
+                  <span className="text-xs font-mono text-ink-muted">/ milestone-fixed</span>
                 </div>
               </div>
 
               {advancePercentage > 0 && (
-                <div className="flex items-center justify-between pt-2 border-t border-border/50 text-[11px] font-mono text-muted">
+                <div className="flex items-center justify-between pt-2.5 border-t border-border text-[11px] font-mono text-ink-muted">
                   <span className="flex items-center gap-1.5">
-                    <Wallet size={12} className="text-amber" />
+                    <Wallet className="w-3.5 h-3.5 text-emerald-700" />
                     <span>Kickoff Advance ({advancePercentage}%):</span>
                   </span>
-                  <span className="text-text font-semibold">
+                  <span className="text-ink font-semibold tabular-nums">
                     {currency}{calculation.advanceAmount.toLocaleString('en-IN')}
                   </span>
                 </div>
               )}
 
-              <div className="flex items-center gap-2 pt-2 border-t border-border/50 text-xs font-mono text-cyan">
-                <Clock size={14} className="text-cyan shrink-0" />
-                <span>Estimated Timeline: ~{calculation.estimatedWeeks} Weeks ({calculation.estimatedDays} Days)</span>
+              <div className="flex items-center gap-2 pt-2.5 border-t border-border text-xs font-mono text-teal-700 font-medium">
+                <Clock className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                <span>
+                  Estimated Timeline: ~{calculation.estimatedWeeks} Weeks ({calculation.estimatedDays} Days)
+                </span>
               </div>
             </div>
           </div>
 
           {/* Action CTA */}
-          <div className="mt-6 pt-4 border-t border-border/60 space-y-2.5">
-            <MagneticButton className="w-full" strength={0.14}>
-              <button
+          <div className="mt-6 pt-5 border-t border-border space-y-2.5">
+            <MagneticButton className="w-full" strength={0.12}>
+              <Button
                 type="button"
+                variant="primary"
+                size="lg"
+                fullWidth
+                rightIcon={<ArrowRight className="w-4 h-4 arrow-nudge-icon" />}
                 onClick={handleProceedToContact}
-                className="w-full group py-3 px-5 rounded-xl bg-amber hover:bg-amber/90 text-ink font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-glow-amber/25 hover:shadow-glow-amber-lg btn-micro"
+                className="group"
               >
-                <span>Lock In This Scope &amp; Book Sprint</span>
-                <ArrowRight size={16} className="arrow-nudge-icon" />
-              </button>
+                Lock In This Scope &amp; Book Sprint
+              </Button>
             </MagneticButton>
+
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
+                leftIcon={<Printer className="w-3.5 h-3.5" />}
                 onClick={() =>
                   openPrintableEstimate({
                     studioName: settings?.companyName || 'Syntax Studio',
@@ -602,30 +659,32 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
                     promoDiscount,
                     gstEnabled,
                     gstPercentage,
-                    advancePercentage
+                    advancePercentage,
                   })
                 }
-                className="flex-1 py-2 px-3 rounded-lg bg-surface border border-border text-xs font-mono text-muted hover:text-text hover:border-cyan/50 transition-colors flex items-center justify-center gap-1.5"
+                className="flex-1 font-mono"
               >
-                <Printer size={13} />
-                <span>Download Scope PDF</span>
-              </button>
+                Download Scope PDF
+              </Button>
               {kickoffUpiUri && (
-                <a
+                <Button
+                  as="a"
                   href={kickoffUpiUri}
-                  className="flex-1 py-2 px-3 rounded-lg bg-cyan/10 border border-cyan/30 text-xs font-mono text-cyan hover:bg-cyan/20 transition-colors flex items-center justify-center gap-1.5"
+                  variant="soft"
+                  size="sm"
+                  leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
+                  className="flex-1 font-mono"
                 >
-                  <ExternalLink size={13} />
-                  <span>UPI Advance ({currency}{calculation.advanceAmount.toLocaleString('en-IN')})</span>
-                </a>
+                  UPI Advance ({currency}{calculation.advanceAmount.toLocaleString('en-IN')})
+                </Button>
               )}
             </div>
-            <p className="text-[11px] text-center text-muted mt-1 font-mono">
+            <p className="text-[11px] text-center text-ink-muted pt-1 font-mono">
               Pre-fills your inquiry details • 14-day warranty included • Zero obligation
             </p>
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

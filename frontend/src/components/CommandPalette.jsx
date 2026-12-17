@@ -186,7 +186,7 @@ export default function CommandPalette() {
           exit="exit"
           onClick={() => setIsOpen(false)}
           style={{ overscrollBehavior: 'contain' }}
-          className="fixed inset-0 z-[130] bg-ink/80 backdrop-blur-md flex items-start justify-center pt-[12vh] px-3 sm:px-4"
+          className="fixed inset-0 z-[130] bg-slate-950/45 dark:bg-[#0B0F14]/80 backdrop-blur-sm flex items-start justify-center pt-[12vh] px-3 sm:px-4"
         >
           <motion.div
             variants={modalPanelVariants}
@@ -197,11 +197,11 @@ export default function CommandPalette() {
             aria-modal="true"
             aria-label="Studio command palette"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-2xl glass-2 shadow-2xl overflow-hidden border border-border/90"
+            className="w-full max-w-xl rounded-2xl bg-surface shadow-elevated overflow-hidden border border-border"
           >
             {/* Search Input Header */}
-            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border/80 bg-surface2/60">
-              <Search size={16} className="text-amber shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border bg-canvas-subtle/80">
+              <Search size={16} className="text-emerald-700 dark:text-[#E8A33D] shrink-0" aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"
@@ -210,13 +210,13 @@ export default function CommandPalette() {
                 onKeyDown={handleInputKeyDown}
                 placeholder="Jump to project, service, blog, or action..."
                 aria-label="Search studio routes and case studies"
-                className="flex-1 bg-transparent text-sm font-mono text-text placeholder:text-muted/70 focus:outline-none min-w-0"
+                className="flex-1 bg-transparent text-sm font-mono text-ink placeholder:text-ink-subtle focus:outline-none min-w-0"
               />
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Close command palette"
-                className="p-1 rounded-md text-muted hover:text-text hover:bg-surface2 transition-colors"
+                className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface border border-transparent hover:border-border transition-colors"
               >
                 <X size={15} />
               </button>
@@ -225,7 +225,7 @@ export default function CommandPalette() {
             {/* Results List */}
             <div className="max-h-[55vh] overflow-y-auto p-2 space-y-1">
               {filteredItems.length === 0 ? (
-                <div className="py-10 text-center font-mono text-xs text-muted">
+                <div className="py-10 text-center font-mono text-xs text-ink-muted">
                   No matching pages, case studies, or commands found.
                 </div>
               ) : (
@@ -240,32 +240,36 @@ export default function CommandPalette() {
                       onClick={() => handleSelect(item)}
                       className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
                         isHighlighted
-                          ? 'bg-amber/15 border border-amber/40 text-text'
-                          : 'border border-transparent text-muted hover:text-text hover:bg-surface2/60'
+                          ? 'bg-emerald-50 border border-emerald-200 dark:bg-[#E8A33D]/15 dark:border-[#E8A33D]/40 text-ink'
+                          : 'border border-transparent text-ink-muted hover:text-ink hover:bg-canvas-subtle'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                             isHighlighted
-                              ? 'bg-amber text-ink border-amber'
-                              : 'bg-surface2 border-border text-cyan'
+                              ? 'bg-emerald-700 text-white border-emerald-700 dark:bg-[#E8A33D] dark:text-[#0B0F14] dark:border-[#E8A33D]'
+                              : 'bg-canvas-subtle border-border text-emerald-700 dark:text-[#5FC8C8]'
                           }`}
                         >
                           <Icon size={15} />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-display font-semibold text-text truncate">
+                          <div className="text-xs sm:text-sm font-display font-semibold text-ink truncate">
                             {item.label}
                           </div>
-                          <div className="text-[10px] font-mono text-muted truncate">
+                          <div className="text-[11px] font-mono text-ink-muted truncate">
                             {item.group} • {item.hint}
                           </div>
                         </div>
                       </div>
                       <ArrowRight
                         size={14}
-                        className={`shrink-0 ${isHighlighted ? 'text-amber' : 'text-border'}`}
+                        className={`shrink-0 ${
+                          isHighlighted
+                            ? 'text-emerald-700 dark:text-[#E8A33D]'
+                            : 'text-border-strong'
+                        }`}
                       />
                     </button>
                   );
@@ -274,13 +278,15 @@ export default function CommandPalette() {
             </div>
 
             {/* Keyboard Hint Footer */}
-            <div className="px-4 py-2.5 border-t border-border/70 bg-surface2/40 flex items-center justify-between text-[10px] font-mono text-muted">
+            <div className="px-4 py-2.5 border-t border-border bg-canvas-subtle/60 flex items-center justify-between text-[11px] font-mono text-ink-muted">
               <div className="flex items-center gap-3">
                 <span>↑↓ navigate</span>
                 <span>↵ open</span>
                 <span>esc close</span>
               </div>
-              <span className="text-cyan">syntax.studio // cmd_palette</span>
+              <span className="text-emerald-700 dark:text-[#5FC8C8] font-semibold">
+                syntax.studio // cmd
+              </span>
             </div>
           </motion.div>
         </motion.div>

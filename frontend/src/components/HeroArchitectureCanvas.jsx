@@ -1,217 +1,228 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  Scene,
-  PerspectiveCamera,
-  WebGLRenderer,
-  Group,
-  IcosahedronGeometry,
-  WireframeGeometry,
-  LineBasicMaterial,
-  LineSegments,
-  OctahedronGeometry,
-  PointsMaterial,
-  Points,
-  RingGeometry,
-  MeshBasicMaterial,
-  Mesh,
-  DoubleSide,
-  Clock,
-} from 'three';
+import React, { useState } from 'react';
+import { Globe, Server, Database, ShieldCheck, Zap, Layers, Lock, Activity } from 'lucide-react';
+
+const ARCH_NODES = [
+  {
+    id: 'edge',
+    label: 'Edge Client',
+    sub: 'React 19 + CDN',
+    role: 'SSR-ready bundle, optimized assets, zero-CLS view transitions',
+    protocol: 'HTTPS / TLS 1.3',
+    icon: Globe,
+    x: 82,
+    y: 52,
+  },
+  {
+    id: 'guard',
+    label: 'OWASP Guard',
+    sub: 'CSP + CSRF + Rate Limit',
+    role: 'HttpOnly cookies, strict CORS, Zod schema input validation',
+    protocol: 'Zero-Trust Middleware',
+    icon: ShieldCheck,
+    x: 258,
+    y: 52,
+  },
+  {
+    id: 'api',
+    label: 'API Core',
+    sub: 'Node.js + Express',
+    role: 'Stateless REST handlers, structured audit logs, atomic writes',
+    protocol: 'REST / JSON',
+    icon: Server,
+    x: 170,
+    y: 132,
+  },
+  {
+    id: 'cache',
+    label: 'Cache Layer',
+    sub: 'Redis / TTL',
+    role: 'In-flight request deduplication & sub-millisecond reads',
+    protocol: 'RESP / Memory',
+    icon: Zap,
+    x: 82,
+    y: 212,
+  },
+  {
+    id: 'data',
+    label: 'Primary Store',
+    sub: 'Firestore / SQL',
+    role: 'Row-level security rules, indexed queries, audit trail',
+    protocol: 'ACID / NoSQL',
+    icon: Database,
+    x: 258,
+    y: 212,
+  },
+];
+
+const CONNECTIONS = [
+  { from: 'edge', to: 'guard', path: 'M 118 52 L 222 52' },
+  { from: 'edge', to: 'api', path: 'M 98 76 Q 124 106 148 118' },
+  { from: 'guard', to: 'api', path: 'M 242 76 Q 216 106 192 118' },
+  { from: 'api', to: 'cache', path: 'M 148 148 Q 124 174 98 188' },
+  { from: 'api', to: 'data', path: 'M 192 148 Q 216 174 242 188' },
+  { from: 'cache', to: 'data', path: 'M 118 212 L 222 212' },
+];
 
 /**
- * Lightweight, lazy-loaded 3D interactive architecture canvas powered by Three.js.
- * - Renders an abstract icosahedron wireframe + orbiting cyan/amber nodes.
- * - Automatically falls back to a clean static SVG architectural mesh on WebGL failure,
- *   reduced-motion preference, or low-power/narrow mobile viewports.
- * - Pauses rendering when scrolled out of view or tab is hidden and disposes all GPU resources cleanly.
+ * Lightweight, interactive SVG + CSS system architecture topology diagram.
+ * Supports both Light & Green and Dark (#0B0F14 / #121821 / #E8A33D / #5FC8C8) themes.
  */
 export default function HeroArchitectureCanvas({ className = '' }) {
-  const mountRef = useRef(null);
-  const [fallbackMode, setFallbackMode] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      setFallbackMode(true);
-      return undefined;
-    }
-
-    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    const isNarrow = window.innerWidth < 768;
-    const lowCores = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2;
-
-    if (prefersReduced || isNarrow || lowCores) {
-      setFallbackMode(true);
-      return undefined;
-    }
-
-    const container = mountRef.current;
-    if (!container) return undefined;
-
-    let renderer;
-    let scene;
-    let camera;
-    let rafId = 0;
-    let isVisible = true;
-    let pointerX = 0;
-    let pointerY = 0;
-
-    try {
-      const width = container.clientWidth || 380;
-      const height = container.clientHeight || 380;
-
-      scene = new Scene();
-      camera = new PerspectiveCamera(42, width / height, 0.1, 100);
-      camera.position.z = 5.4;
-
-      renderer = new WebGLRenderer({
-        alpha: true,
-        antialias: true,
-        powerPreference: 'low-power',
-      });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-      renderer.setSize(width, height);
-      renderer.setClearColor(0x000000, 0);
-
-      container.innerHTML = '';
-      container.appendChild(renderer.domElement);
-      renderer.domElement.style.width = '100%';
-      renderer.domElement.style.height = '100%';
-      renderer.domElement.style.display = 'block';
-
-      const group = new Group();
-      scene.add(group);
-
-      // Outer geodesic wireframe core
-      const icoGeo = new IcosahedronGeometry(1.55, 1);
-      const wireGeo = new WireframeGeometry(icoGeo);
-      const wireMat = new LineBasicMaterial({
-        color: 0x5fc8c8,
-        transparent: true,
-        opacity: 0.38,
-      });
-      const wireframe = new LineSegments(wireGeo, wireMat);
-      group.add(wireframe);
-
-      // Inner amber architectural octahedron
-      const innerGeo = new OctahedronGeometry(0.88, 0);
-      const innerWire = new WireframeGeometry(innerGeo);
-      const innerMat = new LineBasicMaterial({
-        color: 0xe8a33d,
-        transparent: true,
-        opacity: 0.62,
-      });
-      const innerMesh = new LineSegments(innerWire, innerMat);
-      group.add(innerMesh);
-
-      // Vertex nodes (points)
-      const pointsMat = new PointsMaterial({
-        color: 0xe8a33d,
-        size: 0.06,
-        transparent: true,
-        opacity: 0.85,
-      });
-      const vertexPoints = new Points(icoGeo, pointsMat);
-      group.add(vertexPoints);
-
-      // Subtle orbital ring
-      const ringGeo = new RingGeometry(2.05, 2.075, 64);
-      const ringMat = new MeshBasicMaterial({
-        color: 0x5fc8c8,
-        side: DoubleSide,
-        transparent: true,
-        opacity: 0.22,
-      });
-      const ring = new Mesh(ringGeo, ringMat);
-      ring.rotation.x = Math.PI / 2.6;
-      ring.rotation.y = Math.PI / 7;
-      group.add(ring);
-
-      const handlePointerMove = (e) => {
-        const rect = container.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        pointerX = ((e.clientX - rect.left) / rect.width - 0.5) * 0.65;
-        pointerY = ((e.clientY - rect.top) / rect.height - 0.5) * 0.65;
-      };
-
-      const handleResize = () => {
-        if (!container || !renderer || !camera) return;
-        const w = container.clientWidth || 380;
-        const h = container.clientHeight || 380;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-      };
-
-      const observer = new IntersectionObserver(
-        (entries) => {
-          isVisible = Boolean(entries[0]?.isIntersecting);
-        },
-        { threshold: 0.05 }
-      );
-      observer.observe(container);
-
-      window.addEventListener('pointermove', handlePointerMove, { passive: true });
-      window.addEventListener('resize', handleResize, { passive: true });
-
-      const clock = new Clock();
-      const animate = () => {
-        rafId = requestAnimationFrame(animate);
-        if (!isVisible || document.hidden) return;
-
-        const elapsed = clock.getElapsedTime();
-        group.rotation.y += (pointerX * 0.6 + elapsed * 0.14 - group.rotation.y) * 0.04;
-        group.rotation.x += (-pointerY * 0.45 + Math.sin(elapsed * 0.4) * 0.12 - group.rotation.x) * 0.04;
-        innerMesh.rotation.y = -elapsed * 0.28;
-        innerMesh.rotation.z = elapsed * 0.18;
-        ring.rotation.z = elapsed * 0.12;
-
-        renderer.render(scene, camera);
-      };
-
-      animate();
-
-      return () => {
-        cancelAnimationFrame(rafId);
-        observer.disconnect();
-        window.removeEventListener('pointermove', handlePointerMove);
-        window.removeEventListener('resize', handleResize);
-        icoGeo.dispose();
-        wireGeo.dispose();
-        wireMat.dispose();
-        innerGeo.dispose();
-        innerWire.dispose();
-        innerMat.dispose();
-        pointsMat.dispose();
-        ringGeo.dispose();
-        ringMat.dispose();
-        renderer.dispose();
-      };
-    } catch {
-      setFallbackMode(true);
-      return undefined;
-    }
-  }, []);
-
-  if (fallbackMode) {
-    return (
-      <div className={`flex items-center justify-center select-none pointer-events-none ${className}`} aria-hidden="true">
-        <svg viewBox="0 0 240 240" className="w-56 h-56 opacity-45">
-          <circle cx="120" cy="120" r="88" fill="none" stroke="#5FC8C8" strokeWidth="0.8" strokeDasharray="4 6" />
-          <polygon points="120,38 192,80 192,160 120,202 48,160 48,80" fill="none" stroke="#5FC8C8" strokeWidth="1" opacity="0.55" />
-          <polygon points="120,66 168,120 120,174 72,120" fill="none" stroke="#E8A33D" strokeWidth="1.2" opacity="0.75" />
-          <circle cx="120" cy="38" r="3" fill="#E8A33D" />
-          <circle cx="192" cy="160" r="3" fill="#5FC8C8" />
-          <circle cx="48" cy="160" r="3" fill="#E8A33D" />
-        </svg>
-      </div>
-    );
-  }
+  const [activeId, setActiveId] = useState('api');
+  const activeNode = ARCH_NODES.find((n) => n.id === activeId) || ARCH_NODES[2];
+  const ActiveIcon = activeNode.icon;
 
   return (
     <div
-      ref={mountRef}
-      aria-hidden="true"
-      className={`w-full h-full pointer-events-none select-none ${className}`}
-    />
+      className={`rounded-3xl bg-surface border border-border shadow-elevated overflow-hidden ${className}`}
+      role="region"
+      aria-label="Interactive system architecture diagram"
+    >
+      <style>{`
+        @keyframes ssDashFlow {
+          to { stroke-dashoffset: -20; }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+          .ss-dash-flow { animation: ssDashFlow 1.6s linear infinite; }
+        }
+      `}</style>
+
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-border bg-canvas-subtle/85">
+        <div className="flex items-center gap-2">
+          <span
+            className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-[#6FCF97] motion-safe:animate-pulse"
+            aria-hidden="true"
+          />
+          <span className="font-mono text-xs font-semibold text-ink tracking-tight">
+            architecture.topology
+          </span>
+        </div>
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-[#5FC8C8]/15 dark:border-[#5FC8C8]/35 dark:text-[#5FC8C8] font-mono text-[10px] font-semibold">
+          <Layers size={11} aria-hidden="true" />
+          <span>Full-Stack Flow</span>
+        </span>
+      </div>
+
+      {/* Interactive Diagram Canvas */}
+      <div className="relative px-4 sm:px-5 pt-5 pb-4 dot-grid bg-canvas/70">
+        <div className="relative w-full max-w-[380px] mx-auto aspect-[340/264]">
+          {/* SVG Signal Connections */}
+          <svg
+            viewBox="0 0 340 264"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            aria-hidden="true"
+          >
+            {CONNECTIONS.map((conn) => {
+              const isLinked = conn.from === activeId || conn.to === activeId;
+              return (
+                <g key={`${conn.from}-${conn.to}`}>
+                  <path
+                    d={conn.path}
+                    fill="none"
+                    stroke="currentColor"
+                    className={
+                      isLinked
+                        ? 'text-emerald-200 dark:text-[#5FC8C8]/30'
+                        : 'text-border'
+                    }
+                    strokeWidth={isLinked ? '3.5' : '1.5'}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={conn.path}
+                    fill="none"
+                    stroke="currentColor"
+                    className={`${
+                      isLinked
+                        ? 'text-emerald-600 dark:text-[#E8A33D] ss-dash-flow'
+                        : 'text-border-strong'
+                    }`}
+                    strokeWidth={isLinked ? '2' : '1'}
+                    strokeDasharray={isLinked ? '5 5' : '3 5'}
+                    strokeLinecap="round"
+                  />
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* Interactive Layer Nodes */}
+          {ARCH_NODES.map((node) => {
+            const Icon = node.icon;
+            const isSelected = node.id === activeId;
+            return (
+              <button
+                key={node.id}
+                type="button"
+                onClick={() => setActiveId(node.id)}
+                onMouseEnter={() => setActiveId(node.id)}
+                aria-pressed={isSelected}
+                style={{
+                  left: `${(node.x / 340) * 100}%`,
+                  top: `${(node.y / 264) * 100}%`,
+                }}
+                className={`-translate-x-1/2 -translate-y-1/2 absolute group flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:focus-visible:outline-[#E8A33D] ${
+                  isSelected
+                    ? 'bg-emerald-700 text-white border-emerald-800 shadow-emerald-md dark:bg-[#E8A33D] dark:text-[#0B0F14] dark:border-[#E8A33D] dark:shadow-glow-amber scale-[1.04] z-20'
+                    : 'bg-surface/95 text-ink border-border hover:border-emerald-300 dark:hover:border-[#5FC8C8]/60 shadow-card z-10'
+                }`}
+              >
+                <span
+                  className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                    isSelected
+                      ? 'bg-white/15 text-white dark:bg-[#0B0F14]/15 dark:text-[#0B0F14]'
+                      : 'bg-emerald-50 border border-emerald-200 text-emerald-700 dark:bg-[#1A2230] dark:border-[#26303F] dark:text-[#5FC8C8]'
+                  }`}
+                >
+                  <Icon size={13} strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-display text-[11px] font-semibold leading-tight whitespace-nowrap">
+                    {node.label}
+                  </span>
+                  <span
+                    className={`block font-mono text-[9px] leading-tight whitespace-nowrap ${
+                      isSelected
+                        ? 'text-emerald-100 dark:text-[#0B0F14]/80'
+                        : 'text-ink-subtle'
+                    }`}
+                  >
+                    {node.sub}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Selected Layer Inspector Footer */}
+      <div className="px-4 sm:px-5 py-4 border-t border-border bg-surface space-y-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 dark:bg-[#E8A33D]/15 dark:border-[#E8A33D]/35 dark:text-[#E8A33D] flex items-center justify-center shrink-0 mt-0.5">
+            <ActiveIcon size={15} aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-display text-sm font-bold text-ink">{activeNode.label}</span>
+              <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-canvas-subtle border border-border text-emerald-800 dark:text-[#5FC8C8] font-medium">
+                {activeNode.protocol}
+              </span>
+            </div>
+            <p className="text-xs text-ink-muted leading-relaxed mt-1">{activeNode.role}</p>
+          </div>
+        </div>
+
+        <div className="pt-2.5 border-t border-border/70 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-ink-muted">
+          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-[#6FCF97] font-medium">
+            <Lock size={11} aria-hidden="true" /> Zero-Trust Boundaries
+          </span>
+          <span className="inline-flex items-center gap-1 text-teal-700 dark:text-[#5FC8C8] font-medium">
+            <Activity size={11} aria-hidden="true" /> Click nodes to inspect
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }

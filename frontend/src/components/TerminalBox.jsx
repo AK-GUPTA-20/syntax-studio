@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Copy, Check } from 'lucide-react';
 import { SpotlightCard } from './MotionPrimitives';
@@ -7,6 +7,13 @@ import { SNAPPY_SPRING, STUDIO_EASE } from '../motion/variants';
 export default function TerminalBox({ settings }) {
   const [activeTab, setActiveTab] = useState('studio');
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const agencyName = settings?.companyName || 'Syntax Studio';
   const founders = settings?.founders || ['Akshat Gupta', 'Vasu Singhal'];
@@ -72,23 +79,26 @@ ${teamList}`,
   };
 
   const copyText = () => {
-    navigator.clipboard.writeText(outputs[activeTab]);
+    navigator.clipboard?.writeText?.(outputs[activeTab]).catch(() => null);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   return (
     <SpotlightCard
-      accent="amber"
-      className="rounded-xl glass-2 shadow-2xl shadow-black/60 font-mono text-xs overflow-hidden"
+      accent="emerald"
+      className="rounded-2xl bg-white border border-border shadow-card font-mono text-xs overflow-hidden"
     >
       {/* Top Bar with Terminal Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 border-b border-border/80 bg-surface2/75">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b border-border bg-canvas-subtle/80">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FF5F56]/80 shrink-0" />
-          <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#FFBD2E]/80 shrink-0" />
-          <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#27C93F]/80 shrink-0" />
-          <span className="text-muted ml-1 sm:ml-2 text-[11px] truncate">syntax@agency: ~/studio</span>
+          <span className="w-2.5 h-2.5 rounded-full bg-red-400/80 shrink-0" />
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80 shrink-0" />
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 shrink-0" />
+          <span className="text-ink-muted ml-1.5 text-[11px] truncate font-medium">
+            syntax@studio: ~/spec
+          </span>
         </div>
 
         {/* Tab switchers */}
@@ -102,15 +112,15 @@ ${teamList}`,
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setActiveTab(tab)}
-                className={`relative px-2 py-1 rounded text-[10px] sm:text-[11px] transition-colors shrink-0 ${
-                  isSelected ? 'text-amber font-semibold' : 'text-muted hover:text-text'
+                className={`relative px-2 py-1 rounded-md text-[10px] sm:text-[11px] transition-colors shrink-0 ${
+                  isSelected ? 'text-emerald-900 font-semibold' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 {isSelected && (
                   <motion.span
                     layoutId="terminal-tab-bg"
                     transition={SNAPPY_SPRING}
-                    className="absolute inset-0 rounded bg-amber/15 border border-amber/35"
+                    className="absolute inset-0 rounded-md bg-white border border-emerald-200 shadow-sm"
                   />
                 )}
                 <span className="relative z-10">{tab}.sh</span>
@@ -120,12 +130,12 @@ ${teamList}`,
           <button
             type="button"
             onClick={copyText}
-            className="relative p-1.5 rounded text-muted hover:text-text ml-1 shrink-0 btn-micro"
+            className="relative p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-white ml-1 shrink-0 btn-micro"
             title={copied ? 'Copied!' : 'Copy command output'}
             aria-label={copied ? 'Copied command output' : 'Copy command output'}
           >
             {copied ? (
-              <Check size={13} strokeWidth={2} aria-hidden="true" className="text-green" />
+              <Check size={13} strokeWidth={2} aria-hidden="true" className="text-emerald-700" />
             ) : (
               <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
             )}
@@ -133,8 +143,8 @@ ${teamList}`,
         </div>
       </div>
 
-      {/* Terminal Content Screen */}
-      <div className="p-5 sm:p-6 bg-ink/90 min-h-[215px] overflow-x-auto text-[12px] sm:text-[13px] leading-relaxed">
+      {/* Light Editorial Code Output Screen */}
+      <div className="p-4 sm:p-5 bg-white min-h-[200px] overflow-x-auto text-[11.5px] sm:text-[12.5px] leading-relaxed">
         <AnimatePresence mode="wait">
           <motion.pre
             key={activeTab}
@@ -142,43 +152,43 @@ ${teamList}`,
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.2, ease: STUDIO_EASE }}
-            className="text-text/90 whitespace-pre-wrap font-mono"
+            className="text-ink whitespace-pre-wrap font-mono"
           >
             {outputs[activeTab].split('\n').map((line, idx) => {
               if (line.startsWith('~')) {
                 return (
-                  <div key={idx} className="text-amber font-semibold pb-1">
-                    <span className="text-cyan">➜ </span>
+                  <div key={idx} className="text-emerald-800 font-semibold pb-1.5">
+                    <span className="text-emerald-600">➜ </span>
                     {line}
                   </div>
                 );
               }
-              if (line.includes('"agency"') || line.includes('"status"')) {
+              if (line.includes('"agency"') || line.includes('"status"') || line.trim().startsWith('✔')) {
                 return (
-                  <div key={idx} className="text-green">
+                  <div key={idx} className="text-emerald-700 font-medium">
                     {line}
                   </div>
                 );
               }
-              if (line.includes('"founders"') || line.includes('"architecture_stack"')) {
+              if (line.includes('"founders"') || line.includes('"architecture_stack"') || line.startsWith('[')) {
                 return (
-                  <div key={idx} className="text-cyan">
+                  <div key={idx} className="text-teal-700 font-medium">
                     {line}
                   </div>
                 );
               }
               return (
-                <div key={idx} className="text-text/80">
+                <div key={idx} className="text-ink-muted">
                   {line}
                 </div>
               );
             })}
           </motion.pre>
         </AnimatePresence>
-        <div className="mt-2 flex items-center gap-1.5 text-muted">
-          <span className="text-amber">➜</span>
+        <div className="mt-2 flex items-center gap-1.5 text-ink-subtle">
+          <span className="text-emerald-700 font-semibold">➜</span>
           <span>~</span>
-          <span className="w-2 h-4 bg-amber cursor-blink" />
+          <span className="w-2 h-4 bg-emerald-600 cursor-blink rounded-[1px]" />
         </div>
       </div>
     </SpotlightCard>
