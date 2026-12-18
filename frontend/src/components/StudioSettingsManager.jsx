@@ -2219,7 +2219,7 @@ export default function StudioSettingsManager({
                                     (settings.contactStats || []).filter((_, i) => i !== idx)
                                   )
                                 }
-                                className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg"
+                                className="p-1.5 text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 rounded-lg"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
@@ -2418,7 +2418,7 @@ export default function StudioSettingsManager({
                                     newTiers[idx] = { ...newTiers[idx], features: newFeats };
                                     updateSetting('engagementTiers', newTiers);
                                   }}
-                                  className="p-2 text-ink-muted hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                                  className="p-2 text-ink-muted hover:text-red-700 hover:bg-red-50 dark:hover:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 rounded-lg transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
@@ -2561,7 +2561,7 @@ export default function StudioSettingsManager({
                                     type="button"
                                     aria-label={`Delete field ${field.label}`}
                                     onClick={() => handleDeleteCustomField(sec.id, field.id)}
-                                    className="p-1 text-red-700 hover:bg-red-50 rounded-md"
+                                    className="p-1 text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 rounded-md"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                   </button>

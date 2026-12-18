@@ -78,14 +78,14 @@ test('Firestore Security Rules matrix (requires Firestore Emulator Suite)', { sk
     const userADb = testEnv.authenticatedContext('user_a', { email: 'usera@example.com' }).firestore();
     const adminDb = testEnv.authenticatedContext('admin_uid', { admin: true, email: 'admin@syntaxstudio.dev' }).firestore();
 
-    // 1. Public content & published vs unpublished blogPosts
+    // 1. Public content & published vs unpublished blogPosts (published == true only)
     await assertSucceeds(getDoc(doc(anonDb, 'projects', 'proj_1')));
     await assertSucceeds(getDoc(doc(anonDb, 'blogPosts', 'pub_post')));
     await assertFails(getDoc(doc(anonDb, 'blogPosts', 'draft_post')));
     await assertFails(getDoc(doc(userADb, 'blogPosts', 'draft_post')));
-    await assertSucceeds(getDoc(doc(adminDb, 'blogPosts', 'draft_post')));
+    await assertFails(getDoc(doc(adminDb, 'blogPosts', 'draft_post')));
 
-    // 2. PII & private collection protections for anonymous & non-admin users
+    // 2. Protected server-only collections: all direct client reads/writes denied (Admin SDK only)
     await assertFails(getDoc(doc(anonDb, 'settings', 'general')));
     await assertFails(getDoc(doc(anonDb, 'contactMessages', 'msg_1')));
     await assertFails(getDoc(doc(anonDb, 'auditLogs', 'audit_1')));
@@ -93,15 +93,14 @@ test('Firestore Security Rules matrix (requires Firestore Emulator Suite)', { sk
     await assertFails(getDoc(doc(anonDb, 'adminMfaConfig', 'primary')));
     await assertFails(getDocs(collection(anonDb, 'users')));
 
-    // 3. Document ownership & cross-user isolation + privilege escalation block
-    await assertSucceeds(getDoc(doc(userADb, 'users', 'user_a')));
+    // 3. No direct client access on users collection (prevents PII harvesting & privilege escalation)
+    await assertFails(getDoc(doc(userADb, 'users', 'user_a')));
     await assertFails(getDoc(doc(userADb, 'users', 'user_b')));
     await assertFails(updateDoc(doc(userADb, 'users', 'user_a'), { role: 'admin', name: 'Hacked' }));
-    await assertSucceeds(updateDoc(doc(userADb, 'users', 'user_a'), { name: 'Updated User A' }));
     await assertFails(deleteDoc(doc(userADb, 'users', 'user_a')));
 
-    // 4. Valid public contact submission works; mass-assigning status='paid' fails
-    await assertSucceeds(
+    // 4. All direct contactMessages client writes are denied (must route through Express API)
+    await assertFails(
       setDoc(doc(anonDb, 'contactMessages', 'msg_new'), {
         name: 'Alice Client',
         email: 'alice@example.com',
@@ -118,27 +117,9 @@ test('Firestore Security Rules matrix (requires Firestore Emulator Suite)', { sk
       })
     );
 
-    // 4b. Invalid contact document structures (empty message, invalid email, oversized name)
-    await assertFails(
-      setDoc(doc(anonDb, 'contactMessages', 'msg_empty'), {
-        name: 'Valid Name',
-        email: 'valid@example.com',
-        message: '',
-        status: 'new',
-      })
-    );
-    await assertFails(
-      setDoc(doc(anonDb, 'contactMessages', 'msg_long_name'), {
-        name: 'A'.repeat(205),
-        email: 'valid@example.com',
-        message: 'Normal inquiry body text.',
-        status: 'new',
-      })
-    );
-
-    // 5. Admin privileges & strict backend-only protection on auditLogs, emailVerifications, and adminMfaConfig
-    await assertSucceeds(getDocs(query(collection(adminDb, 'contactMessages'), where('status', '==', 'new'))));
-    await assertSucceeds(updateDoc(doc(adminDb, 'settings', 'general'), { promoCode: 'NEW10' }));
+    // 5. Server-only enforcement holds even for custom-claim client tokens (Admin SDK mediates all privileged access)
+    await assertFails(getDocs(query(collection(adminDb, 'contactMessages'), where('status', '==', 'new'))));
+    await assertFails(updateDoc(doc(adminDb, 'settings', 'general'), { promoCode: 'NEW10' }));
     await assertFails(setDoc(doc(adminDb, 'adminMfaConfig', 'primary'), { enabled: false }));
     await assertFails(getDoc(doc(adminDb, 'adminMfaConfig', 'primary')));
     await assertFails(setDoc(doc(adminDb, 'auditLogs', 'tamper'), { eventType: 'FAKE' }));

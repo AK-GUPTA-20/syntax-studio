@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { Component, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { SNAPPY_SPRING, tabPanelVariants } from '../motion/variants';
 import {
@@ -27,6 +27,8 @@ import {
   XCircle,
   ChevronUp,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   BookOpen,
   Calculator,
   CreditCard,
@@ -63,7 +65,7 @@ import {
   createTestimonialApi,
   updateTestimonialApi,
   deleteTestimonialApi,
-  getSettings,
+  getAdminSettings,
   updateSettingsApi,
   getBlogPosts,
   createBlogPostApi,
@@ -105,6 +107,65 @@ import {
 } from '../components/ui';
 
 const AUDIT_PAGE_SIZE = 100;
+
+class AdminTabErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      message: error?.message || 'Unexpected error rendering this management panel.',
+    };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  componentDidCatch(error, info) {
+    console.error('AdminTabErrorBoundary caught:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <Card padding="lg" className="text-center space-y-4">
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-red-50 border border-red-200 text-red-700 mx-auto">
+            <AlertCircle className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-bold text-ink">
+              Unable to render this admin section
+            </h2>
+            <p className="text-xs font-mono text-ink-muted max-w-md mx-auto break-words">
+              {this.state.message}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2.5">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => this.setState({ hasError: false, message: '' })}
+            >
+              Retry Section
+            </Button>
+            {this.props.onResetTab && (
+              <Button variant="outline" size="sm" onClick={this.props.onResetTab}>
+                Go to Overview
+              </Button>
+            )}
+          </div>
+        </Card>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function AdminDashboardPage() {
   const toast = useToast();
@@ -216,6 +277,12 @@ export default function AdminDashboardPage() {
   const [isEditingTestimonial, setIsEditingTestimonial] = useState(false);
   const [currentTestimonial, setCurrentTestimonial] = useState(null);
   const [savingTestimonial, setSavingTestimonial] = useState(false);
+
+  // Initial snapshots for unsaved-changes modal close guards
+  const initialProjectSnapshotRef = useRef('');
+  const initialMemberSnapshotRef = useRef('');
+  const initialServiceSnapshotRef = useRef('');
+  const initialTestimonialSnapshotRef = useRef('');
 
   const showToast = useCallback(
     (msg, variant = 'info') => {
@@ -399,7 +466,7 @@ export default function AdminDashboardPage() {
         getServices(),
         getTeam(),
         getTestimonials(),
-        getSettings(),
+        getAdminSettings(token),
         getBlogPosts({ includeDrafts: true }),
         getAuditLogsApi(token, AUDIT_PAGE_SIZE),
         getSystemHealthApi(),
@@ -853,7 +920,9 @@ export default function AdminDashboardPage() {
   };
 
   const openCreateProjectModal = () => {
-    setCurrentProject(createEmptyProject());
+    const initial = createEmptyProject();
+    initialProjectSnapshotRef.current = JSON.stringify(initial);
+    setCurrentProject(initial);
     setTechInput('');
     setFeatureInput('');
     setGalleryUrlInput('');
@@ -863,7 +932,7 @@ export default function AdminDashboardPage() {
   };
 
   const openEditProjectModal = (proj) => {
-    setCurrentProject({
+    const initial = {
       ...createEmptyProject(),
       ...proj,
       technologies: Array.isArray(proj.technologies) ? [...proj.technologies] : [],
@@ -873,13 +942,39 @@ export default function AdminDashboardPage() {
       accentColor: proj.accentColor || '#059669',
       priority: proj.priority ?? 99,
       customerRating: proj.customerRating ?? '',
-    });
+    };
+    initialProjectSnapshotRef.current = JSON.stringify(initial);
+    setCurrentProject(initial);
     setTechInput('');
     setFeatureInput('');
     setGalleryUrlInput('');
     setProjectFormError('');
     setIsSlugManuallyEdited(true);
     setIsEditingProject(true);
+  };
+
+  const requestGuardedModalClose = (currentValue, snapshotRef, closeFn, label = 'editor') => {
+    let isDirty = false;
+    try {
+      if (currentValue && snapshotRef.current) {
+        isDirty = JSON.stringify(currentValue) !== snapshotRef.current;
+      }
+    } catch {
+      isDirty = false;
+    }
+    if (!isDirty) {
+      closeFn();
+      return;
+    }
+    confirmAction(
+      'Discard Unsaved Changes?',
+      `You have unsaved edits in this ${label}. Closing now will discard your changes.`,
+      () => {
+        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+        closeFn();
+      },
+      'Discard Changes'
+    );
   };
 
   // Project save & delete
@@ -1740,13 +1835,14 @@ export default function AdminDashboardPage() {
 
         {/* Main Tab Content */}
         <main className="flex-1 w-full min-w-0">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              variants={tabPanelVariants}
-              initial={shouldReduceMotion ? false : 'initial'}
-              animate="animate"
-            >
+          <AdminTabErrorBoundary resetKey={activeTab} onResetTab={() => setActiveTab('overview')}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                variants={tabPanelVariants}
+                initial={shouldReduceMotion ? false : 'initial'}
+                animate="animate"
+              >
               {/* 0. OVERVIEW */}
               {activeTab === 'overview' && (
                 <AdminOverview
@@ -1917,11 +2013,11 @@ export default function AdminDashboardPage() {
                         <Card key={proj.id} variant="interactive" className="overflow-hidden flex flex-col justify-between">
                           <div className="h-36 w-full bg-canvas-subtle relative overflow-hidden border-b border-border">
                             <img
-                              src={
-                                proj.coverImage && !proj.coverImage.startsWith('/images/')
-                                  ? proj.coverImage
-                                  : 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=600&auto=format&fit=crop&q=80'
-                              }
+                              src={proj.coverImage || '/images/og-projects.png'}
+                              onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.src = '/images/og-projects.png';
+                              }}
                               alt={proj.title}
                               width={400}
                               height={144}
@@ -2024,7 +2120,7 @@ export default function AdminDashboardPage() {
                       size="sm"
                       leftIcon={<Plus className="w-4 h-4" />}
                       onClick={() => {
-                        setCurrentMember({
+                        const initial = {
                           name: '',
                           slug: `member-${Date.now().toString().slice(-4)}`,
                           role: 'Full-Stack Developer',
@@ -2056,7 +2152,9 @@ export default function AdminDashboardPage() {
                             linkedin: '',
                             resumeUrl: '',
                           },
-                        });
+                        };
+                        initialMemberSnapshotRef.current = JSON.stringify(initial);
+                        setCurrentMember(initial);
                         setIsEditingMember(true);
                       }}
                     >
@@ -2078,10 +2176,11 @@ export default function AdminDashboardPage() {
                             <div className="flex items-center gap-3.5 min-w-0">
                               <div className="w-14 h-14 rounded-xl bg-canvas-subtle border border-border overflow-hidden shrink-0">
                                 <img
-                                  src={
-                                    mbr.profileImage ||
-                                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300'
-                                  }
+                                  src={mbr.profileImage || '/favicon.png'}
+                                  onError={(e) => {
+                                    e.currentTarget.onerror = null;
+                                    e.currentTarget.src = '/favicon.png';
+                                  }}
                                   alt={mbr.name}
                                   width={56}
                                   height={56}
@@ -2107,7 +2206,7 @@ export default function AdminDashboardPage() {
                                 size="xs"
                                 leftIcon={<Edit className="w-3.5 h-3.5" />}
                                 onClick={() => {
-                                  setCurrentMember({
+                                  const initial = {
                                     ...mbr,
                                     stats: Array.isArray(mbr.stats) ? [...mbr.stats] : [],
                                     skills: Array.isArray(mbr.skills) ? [...mbr.skills] : [],
@@ -2129,7 +2228,9 @@ export default function AdminDashboardPage() {
                                       linkedin: '',
                                       resumeUrl: '',
                                     },
-                                  });
+                                  };
+                                  initialMemberSnapshotRef.current = JSON.stringify(initial);
+                                  setCurrentMember(initial);
                                   setIsEditingMember(true);
                                 }}
                               >
@@ -2139,7 +2240,7 @@ export default function AdminDashboardPage() {
                                 type="button"
                                 aria-label={`Delete team member ${mbr.name}`}
                                 onClick={() => handleDeleteMember(mbr.id, mbr.name)}
-                                className="p-1.5 rounded-lg border border-border text-red-700 hover:bg-red-50 hover:border-red-300 transition-colors"
+                                className="p-1.5 rounded-lg border border-border text-red-700 hover:bg-red-50 hover:border-red-300 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 dark:hover:border-[#EF6E6E]/40 transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
@@ -2225,7 +2326,7 @@ export default function AdminDashboardPage() {
                         size="sm"
                         leftIcon={<Plus className="w-4 h-4" />}
                         onClick={() => {
-                          setCurrentService({
+                          const initial = {
                             code: `0${services.length + 1}`,
                             title: '',
                             shortDescription: '',
@@ -2238,7 +2339,9 @@ export default function AdminDashboardPage() {
                             order: services.length + 1,
                             enabled: true,
                             deliverables: [{ id: Date.now(), text: 'New deliverable', order: 1 }],
-                          });
+                          };
+                          initialServiceSnapshotRef.current = JSON.stringify(initial);
+                          setCurrentService(initial);
                           setServiceTechInput('');
                           setServiceProblemInput('');
                           setIsEditingService(true);
@@ -2315,7 +2418,7 @@ export default function AdminDashboardPage() {
                                       order: i + 1,
                                     }));
                                   }
-                                  setCurrentService({
+                                  const initial = {
                                     ...serv,
                                     problemsSolved: Array.isArray(serv.problemsSolved)
                                       ? [...serv.problemsSolved]
@@ -2324,7 +2427,9 @@ export default function AdminDashboardPage() {
                                       ? [...serv.technologies]
                                       : [],
                                     deliverables: mappedDeliverables,
-                                  });
+                                  };
+                                  initialServiceSnapshotRef.current = JSON.stringify(initial);
+                                  setCurrentService(initial);
                                   setServiceTechInput('');
                                   setServiceProblemInput('');
                                   setIsEditingService(true);
@@ -2371,7 +2476,7 @@ export default function AdminDashboardPage() {
                       size="sm"
                       leftIcon={<Plus className="w-4 h-4" />}
                       onClick={() => {
-                        setCurrentTestimonial({
+                        const initial = {
                           clientName: '',
                           role: '',
                           company: '',
@@ -2380,7 +2485,9 @@ export default function AdminDashboardPage() {
                           projectRef: '',
                           verified: true,
                           isSample: false,
-                        });
+                        };
+                        initialTestimonialSnapshotRef.current = JSON.stringify(initial);
+                        setCurrentTestimonial(initial);
                         setIsEditingTestimonial(true);
                       }}
                     >
@@ -2433,12 +2540,14 @@ export default function AdminDashboardPage() {
                                 type="button"
                                 aria-label={`Edit testimonial from ${test.clientName}`}
                                 onClick={() => {
-                                  setCurrentTestimonial({
+                                  const initial = {
                                     ...test,
                                     content: test.content || test.quote || '',
                                     rating: test.rating ?? 5,
                                     verified: test.verified !== false,
-                                  });
+                                  };
+                                  initialTestimonialSnapshotRef.current = JSON.stringify(initial);
+                                  setCurrentTestimonial(initial);
                                   setIsEditingTestimonial(true);
                                 }}
                                 className="p-1.5 rounded-lg border border-border text-ink-muted hover:text-emerald-700 hover:border-emerald-300 transition-colors"
@@ -2449,7 +2558,7 @@ export default function AdminDashboardPage() {
                                 type="button"
                                 aria-label={`Delete testimonial from ${test.clientName}`}
                                 onClick={() => handleDeleteTestimonial(test.id, test.clientName)}
-                                className="p-1.5 rounded-lg border border-border text-red-700 hover:bg-red-50 hover:border-red-300 transition-colors"
+                                className="p-1.5 rounded-lg border border-border text-red-700 hover:bg-red-50 hover:border-red-300 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 dark:hover:border-[#EF6E6E]/40 transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
@@ -2474,8 +2583,9 @@ export default function AdminDashboardPage() {
                   initialSubTab={settingsSubTab}
                 />
               )}
-            </motion.div>
-          </AnimatePresence>
+              </motion.div>
+            </AnimatePresence>
+          </AdminTabErrorBoundary>
         </main>
       </div>
 
@@ -2602,13 +2712,31 @@ export default function AdminDashboardPage() {
       {/* Project Edit Modal */}
       <Modal
         open={Boolean(isEditingProject && currentProject)}
-        onClose={() => setIsEditingProject(false)}
+        onClose={() =>
+          requestGuardedModalClose(
+            currentProject,
+            initialProjectSnapshotRef,
+            () => setIsEditingProject(false),
+            'project case study'
+          )
+        }
         title={currentProject?.id ? 'Edit Project Case Study' : 'Create New Case Study'}
         description="Configure portfolio metadata, technical narrative, gallery screenshots, and client feedback."
         size="xl"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setIsEditingProject(false)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                requestGuardedModalClose(
+                  currentProject,
+                  initialProjectSnapshotRef,
+                  () => setIsEditingProject(false),
+                  'project case study'
+                )
+              }
+            >
               Cancel
             </Button>
             <Button
@@ -2643,7 +2771,7 @@ export default function AdminDashboardPage() {
                 folder="/syntax-studio/projects"
                 token={token}
                 onUploadComplete={(url) => {
-                  setCurrentProject({ ...currentProject, coverImage: url });
+                  setCurrentProject((prev) => (prev ? { ...prev, coverImage: url } : prev));
                   if (url) showToast('Project image uploaded to ImageKit!', 'success');
                 }}
               />
@@ -3035,9 +3163,10 @@ export default function AdminDashboardPage() {
                 token={token}
                 onUploadComplete={(url) => {
                   if (!url) return;
-                  setCurrentProject({
-                    ...currentProject,
-                    images: [...(currentProject.images || []), url],
+                  setCurrentProject((prev) => {
+                    if (!prev) return prev;
+                    const existing = Array.isArray(prev.images) ? prev.images : [];
+                    return { ...prev, images: [...existing, url] };
                   });
                   showToast('Gallery screenshot added!', 'success');
                 }}
@@ -3082,6 +3211,40 @@ export default function AdminDashboardPage() {
                         decoding="async"
                         className="w-full h-full object-cover"
                       />
+                      <div className="absolute top-1 left-1 flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          aria-label={`Move gallery screenshot ${idx + 1} left`}
+                          onClick={() =>
+                            setCurrentProject((prev) => {
+                              if (!prev || !Array.isArray(prev.images) || idx === 0) return prev;
+                              const nextImages = [...prev.images];
+                              [nextImages[idx - 1], nextImages[idx]] = [nextImages[idx], nextImages[idx - 1]];
+                              return { ...prev, images: nextImages };
+                            })
+                          }
+                          className="p-0.5 rounded bg-slate-900/80 text-white hover:bg-emerald-700 disabled:opacity-35 disabled:pointer-events-none"
+                        >
+                          <ChevronLeft className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === currentProject.images.length - 1}
+                          aria-label={`Move gallery screenshot ${idx + 1} right`}
+                          onClick={() =>
+                            setCurrentProject((prev) => {
+                              if (!prev || !Array.isArray(prev.images) || idx >= prev.images.length - 1) return prev;
+                              const nextImages = [...prev.images];
+                              [nextImages[idx + 1], nextImages[idx]] = [nextImages[idx], nextImages[idx + 1]];
+                              return { ...prev, images: nextImages };
+                            })
+                          }
+                          className="p-0.5 rounded bg-slate-900/80 text-white hover:bg-emerald-700 disabled:opacity-35 disabled:pointer-events-none"
+                        >
+                          <ChevronRight className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                      </div>
                       <button
                         type="button"
                         aria-label={`Remove gallery screenshot ${idx + 1}`}
@@ -3149,7 +3312,14 @@ export default function AdminDashboardPage() {
       {/* Team Member Edit Modal */}
       <Modal
         open={Boolean(isEditingMember && currentMember)}
-        onClose={() => setIsEditingMember(false)}
+        onClose={() =>
+          requestGuardedModalClose(
+            currentMember,
+            initialMemberSnapshotRef,
+            () => setIsEditingMember(false),
+            'team profile'
+          )
+        }
         title={
           currentMember?.id
             ? `Edit Founder Profile (${currentMember.name || 'Member'})`
@@ -3158,7 +3328,18 @@ export default function AdminDashboardPage() {
         size="xl"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setIsEditingMember(false)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                requestGuardedModalClose(
+                  currentMember,
+                  initialMemberSnapshotRef,
+                  () => setIsEditingMember(false),
+                  'team profile'
+                )
+              }
+            >
               Cancel
             </Button>
             <Button
@@ -3183,7 +3364,7 @@ export default function AdminDashboardPage() {
                 folder="/syntax-studio/team"
                 token={token}
                 onUploadComplete={(url) => {
-                  setCurrentMember({ ...currentMember, profileImage: url });
+                  setCurrentMember((prev) => (prev ? { ...prev, profileImage: url } : prev));
                   if (url) showToast('Profile photo uploaded to ImageKit!', 'success');
                 }}
               />
@@ -3441,7 +3622,7 @@ export default function AdminDashboardPage() {
                         stats: (currentMember.stats || []).filter((_, i) => i !== idx),
                       })
                     }
-                    className="col-span-1 p-2 text-red-700 hover:bg-red-50 rounded-lg"
+                    className="col-span-1 p-2 text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 rounded-lg"
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -3505,7 +3686,7 @@ export default function AdminDashboardPage() {
                         skills: (currentMember.skills || []).filter((_, i) => i !== idx),
                       })
                     }
-                    className="col-span-1 p-2 text-red-700 hover:bg-red-50 rounded-lg"
+                    className="col-span-1 p-2 text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 rounded-lg"
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -3519,12 +3700,30 @@ export default function AdminDashboardPage() {
       {/* Service Edit Modal */}
       <Modal
         open={Boolean(isEditingService && currentService)}
-        onClose={() => setIsEditingService(false)}
+        onClose={() =>
+          requestGuardedModalClose(
+            currentService,
+            initialServiceSnapshotRef,
+            () => setIsEditingService(false),
+            'service module'
+          )
+        }
         title={currentService?.id ? 'Edit Service & Pricing' : 'Add New Service'}
         size="xl"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setIsEditingService(false)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                requestGuardedModalClose(
+                  currentService,
+                  initialServiceSnapshotRef,
+                  () => setIsEditingService(false),
+                  'service module'
+                )
+              }
+            >
               Cancel
             </Button>
             <Button
@@ -3853,7 +4052,7 @@ export default function AdminDashboardPage() {
                             });
                             setCurrentService({ ...currentService, deliverables: newDels });
                           }}
-                          className="p-2 rounded-lg text-red-700 hover:bg-red-50 shrink-0"
+                          className="p-2 rounded-lg text-red-700 hover:bg-red-50 dark:text-[#EF6E6E] dark:hover:bg-[#EF6E6E]/10 shrink-0"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -3869,12 +4068,30 @@ export default function AdminDashboardPage() {
       {/* Testimonial Edit Modal */}
       <Modal
         open={Boolean(isEditingTestimonial && currentTestimonial)}
-        onClose={() => setIsEditingTestimonial(false)}
+        onClose={() =>
+          requestGuardedModalClose(
+            currentTestimonial,
+            initialTestimonialSnapshotRef,
+            () => setIsEditingTestimonial(false),
+            'testimonial'
+          )
+        }
         title={currentTestimonial?.id ? 'Edit Testimonial' : 'Add Testimonial'}
         size="lg"
         footer={
           <>
-            <Button variant="secondary" size="sm" onClick={() => setIsEditingTestimonial(false)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                requestGuardedModalClose(
+                  currentTestimonial,
+                  initialTestimonialSnapshotRef,
+                  () => setIsEditingTestimonial(false),
+                  'testimonial'
+                )
+              }
+            >
               Cancel
             </Button>
             <Button

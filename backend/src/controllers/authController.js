@@ -26,6 +26,9 @@ import {
   recordChallengeFailure,
   checkMfaAccountLockout,
   clearChallengeState,
+  checkPasswordLockout,
+  recordPasswordFailure,
+  clearPasswordFailures,
 } from '../services/mfaService.js';
 import { resolveAdminUser } from '../middleware/authMiddleware.js';
 
@@ -46,6 +49,24 @@ const PRIMARY_ADMIN_USER = {
 
 export const adminLogin = async (req, res, next) => {
   try {
+    const lockout = await checkPasswordLockout(PRIMARY_ADMIN_USER.uid);
+    if (lockout.locked) {
+      await logAuditEvent({
+        eventType: AuditEventType.AUTH_LOGIN_FAILURE,
+        actor: req.ip,
+        ip: req.ip,
+        userAgent: req.headers['user-agent'],
+        status: 'BLOCKED',
+        details: { reason: 'Account password lockout active' },
+      });
+      return ApiResponse.error(
+        res,
+        'Too many failed login attempts. Please wait 15 minutes before retrying.',
+        'ACCOUNT_LOCKED',
+        429
+      );
+    }
+
     const { password } = req.body;
     if (!password || typeof password !== 'string') {
       return ApiResponse.error(res, 'Password is required', null, 400);
@@ -64,16 +85,27 @@ export const adminLogin = async (req, res, next) => {
     }
 
     if (!isPasswordValid) {
+      const failureInfo = await recordPasswordFailure(PRIMARY_ADMIN_USER.uid);
       await logAuditEvent({
         eventType: AuditEventType.AUTH_LOGIN_FAILURE,
         actor: req.ip,
         ip: req.ip,
         userAgent: req.headers['user-agent'],
-        status: 'FAILURE',
-        details: { reason: 'Incorrect credentials' },
+        status: failureInfo.locked ? 'BLOCKED' : 'FAILURE',
+        details: { reason: 'Incorrect credentials', attempts: failureInfo.attempts },
       });
+      if (failureInfo.locked) {
+        return ApiResponse.error(
+          res,
+          'Too many failed login attempts. Please wait 15 minutes before retrying.',
+          'ACCOUNT_LOCKED',
+          429
+        );
+      }
       return ApiResponse.error(res, 'Invalid credentials. Access denied.', null, 401);
     }
+
+    await clearPasswordFailures(PRIMARY_ADMIN_USER.uid);
 
     const mfaStatus = await getMfaStatus();
 
@@ -295,18 +327,37 @@ export const verifyAdminMfaChallenge = async (req, res, next) => {
 
 export const verifyAdminStepUp = async (req, res, next) => {
   try {
+    const lockout = await checkMfaAccountLockout(PRIMARY_ADMIN_USER.uid);
+    if (lockout.locked) {
+      return ApiResponse.error(
+        res,
+        'Too many failed MFA attempts. Please wait 15 minutes before retrying.',
+        'MFA_LOCKED',
+        429
+      );
+    }
+
     const { code, recoveryCode } = req.body;
     const assertion = await verifyMfaAssertion({ code, recoveryCode });
 
     if (!assertion.valid) {
+      const failureInfo = await recordChallengeFailure(null, null, PRIMARY_ADMIN_USER.uid);
       await logAuditEvent({
         eventType: AuditEventType.AUTH_STEP_UP_FAILED,
         actor: req.adminUser?.email || 'admin',
         ip: req.ip,
         userAgent: req.headers['user-agent'],
         status: 'BLOCKED',
-        details: { reason: assertion.reason },
+        details: { reason: assertion.reason, accountLocked: failureInfo.accountLocked },
       });
+      if (failureInfo.accountLocked) {
+        return ApiResponse.error(
+          res,
+          'Too many failed MFA attempts. Please wait 15 minutes before retrying.',
+          'MFA_LOCKED',
+          429
+        );
+      }
       return ApiResponse.error(res, assertion.reason || 'Step-up verification failed', null, 403);
     }
 
@@ -431,25 +482,30 @@ export const verifyAdmin = async (req, res) => {
 };
 
 export const adminLogout = async (req, res) => {
-  // Revoke JWT jti server-side so any copied cookie or Bearer token becomes unusable immediately
+  // Revoke BOTH cookie and Bearer JWT jtis server-side so no session token remains reusable
   try {
     const cookieToken = getAdminTokenFromCookies(req);
     const bearer = req.headers?.authorization?.startsWith('Bearer ')
       ? req.headers.authorization.slice('Bearer '.length).trim()
       : '';
-    const token = cookieToken || bearer;
-    if (token) {
-      const decoded = await verifyAdminJwtAsync(token);
-      if (decoded?.jti) {
-        await revokeTokenJtiAsync(decoded.jti, decoded.exp);
-        await logAuditEvent({
-          eventType: AuditEventType.AUTH_LOGOUT,
-          actor: decoded.email || 'admin',
-          ip: req.ip,
-          userAgent: req.headers['user-agent'],
-          status: 'SUCCESS',
-          details: { revokedJti: true },
-        });
+    const tokens = Array.from(new Set([cookieToken, bearer].filter((t) => typeof t === 'string' && t.trim())));
+
+    for (const token of tokens) {
+      try {
+        const decoded = await verifyAdminJwtAsync(token);
+        if (decoded?.jti) {
+          await revokeTokenJtiAsync(decoded.jti, decoded.exp);
+          await logAuditEvent({
+            eventType: AuditEventType.AUTH_LOGOUT,
+            actor: decoded.email || 'admin',
+            ip: req.ip,
+            userAgent: req.headers['user-agent'],
+            status: 'SUCCESS',
+            details: { revokedJti: true },
+          });
+        }
+      } catch {
+        // Ignore already expired/invalid individual token on logout
       }
     }
   } catch {

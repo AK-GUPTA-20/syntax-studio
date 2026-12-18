@@ -328,6 +328,9 @@ export const getFirestore = () => {
   if (isRealFirebase && dbInstance) {
     return dbInstance;
   }
+  if (config.nodeEnv === 'production') {
+    throw new Error('CRITICAL: Firebase Admin Firestore is required in production mode.');
+  }
   if (!global._mockFirestoreInstance) {
     global._mockFirestoreInstance = new MockFirestore();
   }
@@ -338,9 +341,15 @@ export const getAdminAuth = () => {
   if (isRealFirebase) {
     return admin.auth();
   }
+  if (config.nodeEnv === 'production') {
+    throw new Error('CRITICAL: Firebase Admin Auth is required in production mode.');
+  }
   return {
     verifyIdToken: async (token) => {
-      if (token === config.adminAccessToken || token === 'admin_token_valid') {
+      if (config.adminAccessToken && token === config.adminAccessToken) {
+        return { uid: 'admin_1', email: 'admin@syntaxstudio.dev', role: 'admin' };
+      }
+      if (config.nodeEnv !== 'production' && token === 'admin_token_valid') {
         return { uid: 'admin_1', email: 'admin@syntaxstudio.dev', role: 'admin' };
       }
       throw new Error('Invalid token');

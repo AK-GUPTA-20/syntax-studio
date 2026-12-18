@@ -182,7 +182,7 @@ export default function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center sm:justify-between gap-4 font-mono text-xs text-ink-muted text-center sm:text-left">
+        <div className="pt-8 pb-12 sm:pb-2 flex flex-col sm:flex-row items-center sm:justify-between gap-4 font-mono text-xs text-ink-muted text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
             <span>
               © {currentYear} {settings?.companyName || 'Syntax Studio'}. Founded by {foundersName}.

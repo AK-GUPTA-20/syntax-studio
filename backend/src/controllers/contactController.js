@@ -6,7 +6,84 @@ import { sendConfirmationEmail, sendInvoiceEmail } from '../services/emailServic
 import { sanitizeInput, sanitizeObject } from '../utils/sanitize.js';
 import { config } from '../config/env.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
-import { getCachedSettingsEntry } from './settingsController.js';
+import { getCachedSettingsEntry, DEFAULT_ESTIMATOR_CONFIG } from './settingsController.js';
+
+/**
+ * Recomputes inquiry estimate totals authoritatively on the server from studio estimator settings.
+ * Prevents client-side price/quotedAmount tampering before persistence and invoicing.
+ */
+function computeServerEstimateDetails(rawEstimate, currentSettings, isValidPromoApplied) {
+  if (!rawEstimate || typeof rawEstimate !== 'object') {
+    return { estimateDetails: null, quotedAmount: null };
+  }
+
+  const estCfg = currentSettings?.estimatorConfig || DEFAULT_ESTIMATOR_CONFIG;
+  const projectTypes = Array.isArray(estCfg.projectTypes) && estCfg.projectTypes.length > 0
+    ? estCfg.projectTypes
+    : DEFAULT_ESTIMATOR_CONFIG.projectTypes;
+  const featureAddons = Array.isArray(estCfg.featureAddons)
+    ? estCfg.featureAddons
+    : DEFAULT_ESTIMATOR_CONFIG.featureAddons;
+  const timelineSpeeds = Array.isArray(estCfg.timelineSpeeds) && estCfg.timelineSpeeds.length > 0
+    ? estCfg.timelineSpeeds
+    : DEFAULT_ESTIMATOR_CONFIG.timelineSpeeds;
+
+  const projectTypeKey = sanitizeInput(String(rawEstimate.projectTypeId || rawEstimate.projectType || ''), 80);
+  const matchedType = projectTypes.find(
+    (pt) => pt.id === projectTypeKey || String(pt.title || '').toLowerCase() === projectTypeKey.toLowerCase()
+  );
+
+  if (!matchedType) {
+    return { estimateDetails: null, quotedAmount: null };
+  }
+
+  const rawFeatureIds = Array.isArray(rawEstimate.selectedFeatures) ? rawEstimate.selectedFeatures : [];
+  const uniqueFeatureIds = Array.from(
+    new Set(rawFeatureIds.map((f) => sanitizeInput(String(f || ''), 80)).filter(Boolean))
+  ).slice(0, 25);
+
+  const matchedFeatures = uniqueFeatureIds
+    .map((fid) => featureAddons.find((a) => a.id === fid || a.label === fid))
+    .filter(Boolean);
+
+  const timelineKey = sanitizeInput(String(rawEstimate.timelineId || rawEstimate.timeline || ''), 80);
+  const matchedTimeline =
+    timelineSpeeds.find(
+      (tl) => tl.id === timelineKey || String(tl.label || '').toLowerCase() === timelineKey.toLowerCase()
+    ) || timelineSpeeds[0];
+
+  const basePrice = Number(matchedType.basePrice) || 0;
+  const addonsTotal = matchedFeatures.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+  const multiplier = Number(matchedTimeline?.multiplier) || 1;
+  const rawTotal = Math.max(0, Math.round((basePrice + addonsTotal) * multiplier));
+
+  const discountPct = isValidPromoApplied
+    ? Math.max(0, Math.min(100, Number(currentSettings?.discountPercentage ?? config.discountPercentage ?? 10)))
+    : 0;
+  const discountAmount = isValidPromoApplied && discountPct > 0
+    ? Math.round((rawTotal * discountPct) / 100)
+    : 0;
+  const finalEstimate = Math.max(0, rawTotal - discountAmount);
+
+  const totalDays = (Number(matchedType.baseWeeks) || 2) * 7 + matchedFeatures.reduce((s, f) => s + (Number(f.days) || 0), 0);
+  const weeks = Math.max(1, Math.round(totalDays / Math.max(multiplier, 1) / 7));
+
+  return {
+    quotedAmount: finalEstimate,
+    estimateDetails: {
+      ...sanitizeObject(rawEstimate),
+      projectTypeId: matchedType.id,
+      projectTypeTitle: matchedType.title,
+      selectedFeatures: matchedFeatures.map((f) => f.id),
+      timelineId: matchedTimeline?.id || 'standard',
+      rawTotal,
+      discountAmount,
+      finalEstimate,
+      weeks,
+      serverComputedQuote: true,
+    },
+  };
+}
 
 const contactService = new FirestoreService('contactMessages');
 const usersService = new FirestoreService('users');
@@ -78,15 +155,17 @@ export const submitContactForm = async (req, res, next) => {
     const submittedCode = sanitizeInput(code || promoCode || '', 50);
     let validatedCode = null;
     let discountApplied = null;
+    let isPromoMatch = false;
+    let currentSettings = null;
+
+    try {
+      const entry = await getCachedSettingsEntry();
+      currentSettings = entry?.data || null;
+    } catch {
+      // non-fatal
+    }
 
     if (submittedCode) {
-      let currentSettings = null;
-      try {
-        const entry = await getCachedSettingsEntry();
-        currentSettings = entry?.data || null;
-      } catch (err) {
-        // non-fatal
-      }
       const activeCode = (currentSettings?.promoCode || config.promoCode || 'syntaxStudio').trim();
       const discountPercent = currentSettings?.discountPercentage ?? config.discountPercentage ?? 10;
       const isPromoActive = currentSettings?.promoActive !== false;
@@ -94,10 +173,17 @@ export const submitContactForm = async (req, res, next) => {
       if (isPromoActive && submittedCode.toLowerCase() === activeCode.toLowerCase()) {
         validatedCode = activeCode;
         discountApplied = `${discountPercent}% OFF`;
+        isPromoMatch = true;
       } else {
         validatedCode = submittedCode;
       }
     }
+
+    const { estimateDetails: computedEstimate, quotedAmount: authoritativeQuote } = computeServerEstimateDetails(
+      estimateDetails,
+      currentSettings,
+      isPromoMatch
+    );
 
     // Whitelist and sanitize all message fields (Mass assignment defense)
     const messageDoc = {
@@ -112,10 +198,8 @@ export const submitContactForm = async (req, res, next) => {
       promoCode: validatedCode,
       discountApplied,
       termsAccepted: Boolean(termsAccepted),
-      estimateDetails: estimateDetails && typeof estimateDetails === 'object' ? sanitizeObject(estimateDetails) : null,
-      quotedAmount: estimateDetails && Number.isFinite(Number(estimateDetails.finalEstimate))
-        ? Math.max(0, Number(estimateDetails.finalEstimate))
-        : null,
+      estimateDetails: computedEstimate,
+      quotedAmount: authoritativeQuote,
       paymentStatus: 'unpaid',
       message: sanitizeInput(message || '', 3000),
       verificationStatus: 'verified',
@@ -344,7 +428,7 @@ export const captureBlueprintUnlock = async (req, res, next) => {
       message: `Unlocked architectural blueprint: ${unlockConfig.headline || 'SaaS Scaling Blueprint'}`,
       source: 'blueprint_unlock',
       verificationStatus: 'lead_capture',
-      verificationMethod: 'email',
+      verificationMethod: 'lead_capture',
       isEmailVerified: false,
       isPhoneVerified: false,
       status: 'unread',

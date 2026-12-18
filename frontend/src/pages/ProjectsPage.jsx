@@ -520,7 +520,7 @@ export default function ProjectsPage() {
                 </div>
 
                 {/* Per-page selector */}
-                <div className="flex items-center gap-1 h-8 px-2 rounded-lg border border-border bg-canvas-subtle">
+                <div className="flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2 rounded-lg border border-border bg-canvas-subtle">
                   <span className="text-[11px] font-mono text-ink-muted mr-1 hidden sm:inline">Per page:</span>
                   {PER_PAGE_OPTIONS.map((n) => (
                     <button
@@ -529,7 +529,7 @@ export default function ProjectsPage() {
                       aria-label={`Show ${n} projects per page`}
                       aria-pressed={itemsPerPage === n}
                       onClick={() => handlePerPageChange(n)}
-                      className={`w-7 h-6 rounded text-[11px] font-mono font-semibold transition-colors ${
+                      className={`min-w-[44px] min-h-[44px] sm:min-w-[30px] sm:min-h-[26px] rounded text-[11px] font-mono font-semibold transition-colors flex items-center justify-center ${
                         itemsPerPage === n
                           ? 'bg-emerald-700 text-white dark:bg-[#E8A33D] dark:text-[#0B0F14]'
                           : 'text-ink-muted hover:text-ink'
@@ -552,14 +552,14 @@ export default function ProjectsPage() {
                     value={searchQuery}
                     onChange={(e) => handleSearchChange(e.target.value)}
                     placeholder="Search stack, title…"
-                    className="h-8 pl-8 pr-7 rounded-lg bg-surface border border-border text-xs font-mono text-ink placeholder:text-ink-subtle focus:border-emerald-600 dark:focus:border-[#5FC8C8] outline-none transition-colors w-48"
+                    className="min-h-[44px] sm:min-h-[36px] pl-8 pr-8 rounded-lg bg-surface border border-border text-xs font-mono text-ink placeholder:text-ink-subtle focus:border-emerald-600 dark:focus:border-[#5FC8C8] outline-none transition-colors w-full sm:w-56"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       aria-label="Clear search query"
                       onClick={() => handleSearchChange('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] flex items-center justify-center text-ink-muted hover:text-ink"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -571,7 +571,7 @@ export default function ProjectsPage() {
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="h-8 px-2.5 rounded-lg text-xs font-mono text-emerald-700 hover:bg-emerald-50 font-semibold flex items-center gap-1 transition-colors"
+                    className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-xs font-mono text-emerald-700 hover:bg-emerald-50 dark:text-[#5FC8C8] dark:hover:bg-[#5FC8C8]/15 font-semibold flex items-center gap-1 transition-colors"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" /> Reset
                   </button>
@@ -655,7 +655,7 @@ export default function ProjectsPage() {
                   key={p}
                   type="button"
                   onClick={() => handlePageChange(p)}
-                  className={`w-7 h-7 rounded-lg text-[11px] font-mono font-semibold transition-colors ${
+                  className={`min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-[11px] font-mono font-semibold transition-colors ${
                     safePage === p
                       ? 'bg-emerald-700 text-white dark:bg-[#E8A33D] dark:text-[#0B0F14]'
                       : 'bg-surface border border-border text-ink-muted hover:text-ink hover:border-emerald-300 dark:hover:border-[#5FC8C8]/40'

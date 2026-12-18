@@ -41,7 +41,7 @@ router.get('/mfa/status', adminLimiter, requireAdmin, requireRole('admin'), getA
 router.post('/mfa/step-up', authLimiter, requireAdmin, requireRole('admin'), validateZod({ body: zodStepUpSchema }), verifyAdminStepUp);
 router.post(
   '/mfa/recovery-codes/regenerate',
-  adminLimiter,
+  authLimiter,
   requireAdmin,
   requireRole('admin'),
   requireStepUp({ forceFreshCode: true }),
@@ -49,7 +49,7 @@ router.post(
 );
 router.post(
   '/mfa/reset',
-  adminLimiter,
+  authLimiter,
   requireAdmin,
   requireRole('admin'),
   requireStepUp({ forceFreshCode: true }),

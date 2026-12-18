@@ -448,10 +448,72 @@ export async function getCachedSettingsEntry() {
   });
 }
 
+/**
+ * Strips disabled payment credentials & private blueprint download URLs before
+ * returning studio settings to unauthenticated public callers.
+ */
+export function sanitizePublicSettings(settings) {
+  if (!settings || typeof settings !== 'object') return settings;
+  const pub = { ...settings };
+
+  if (pub.paymentDetails && typeof pub.paymentDetails === 'object') {
+    const pd = { ...pub.paymentDetails };
+    if (pd.enabled === false) {
+      pub.paymentDetails = {
+        enabled: false,
+        currencyCode: pd.currencyCode || 'INR',
+        currencySymbol: pd.currencySymbol || '₹',
+        acceptedMethods: [],
+      };
+    } else {
+      if (pd.showUpiDetails === false) {
+        pd.upiId = '';
+        pd.upiMerchantName = '';
+        pd.qrCodeImage = '';
+      }
+      if (pd.showBankDetails === false) {
+        pd.bankName = '';
+        pd.accountHolderName = '';
+        pd.accountNumber = '';
+        pd.ifscCode = '';
+        pd.branchName = '';
+        pd.swiftCode = '';
+      }
+      if (pd.showPaymentLink === false) {
+        pd.paymentLink = '';
+      }
+      if (pd.gstEnabled !== true) {
+        pd.gstNumber = '';
+      }
+      pub.paymentDetails = pd;
+    }
+  }
+
+  if (pub.unlockableCaseStudy && typeof pub.unlockableCaseStudy === 'object') {
+    const { blueprintUrl: _hiddenBlueprintUrl, ...publicBlueprintMeta } = pub.unlockableCaseStudy;
+    pub.unlockableCaseStudy = publicBlueprintMeta;
+  }
+
+  return pub;
+}
+
 export const getSettings = async (req, res, next) => {
   try {
     const { data, etag, cacheStatus } = await getCachedSettingsEntry();
-    return sendPublicCachedResponse(res, req, 'Studio settings retrieved', data, { etag, cacheStatus });
+    const publicData = sanitizePublicSettings(data);
+    return sendPublicCachedResponse(res, req, 'Studio settings retrieved', publicData, { etag, cacheStatus });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAdminSettings = async (req, res, next) => {
+  try {
+    const { data } = await getCachedSettingsEntry();
+    if (typeof res.setHeader === 'function') {
+      res.setHeader('Cache-Control', 'private, no-store');
+    }
+    return ApiResponse.success(res, 'Admin studio settings retrieved', data);
   } catch (error) {
     next(error);
   }

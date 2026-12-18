@@ -41,6 +41,16 @@ const SENSITIVE_KEYS = new Set([
   'ssn'
 ]);
 
+const SENSITIVE_QUERY_PARAM_RE = /([?&](?:email|proof|emailverificationproof|token|otp|code|firebasetoken)=)[^&#\s]*/gi;
+
+/**
+ * Strips PII and verification proofs from URL query strings before logging.
+ */
+export function redactUrlQuerySecrets(urlOrText) {
+  if (typeof urlOrText !== 'string') return urlOrText;
+  return urlOrText.replace(SENSITIVE_QUERY_PARAM_RE, '$1[REDACTED]');
+}
+
 /**
  * Recursively redacts sensitive fields in an object or array.
  * @param {any} data
@@ -52,11 +62,12 @@ export function sanitizeLogData(data, depth = 0) {
   if (data === null || data === undefined) return data;
 
   if (typeof data === 'string') {
+    let cleaned = redactUrlQuerySecrets(data);
     // Check if string looks like Bearer token
-    if (/bearer\s+[a-zA-Z0-9._-]+/i.test(data)) {
-      return data.replace(/bearer\s+([a-zA-Z0-9._-]+)/gi, 'Bearer [REDACTED_TOKEN]');
+    if (/bearer\s+[a-zA-Z0-9._-]+/i.test(cleaned)) {
+      cleaned = cleaned.replace(/bearer\s+([a-zA-Z0-9._-]+)/gi, 'Bearer [REDACTED_TOKEN]');
     }
-    return data;
+    return cleaned;
   }
 
   if (Array.isArray(data)) {

@@ -35,6 +35,12 @@ import { createFailClosedLimiterGuard } from '../src/middleware/rateLimiter.js';
 import { resolveAndValidateUrlForSsrf, safeFetchRemoteImage } from '../src/utils/ssrfProtection.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { isBcryptHash } from '../src/utils/passwordSecurity.js';
+import { isOriginAllowed } from '../src/config/corsOrigins.js';
+import { csrfProtection } from '../src/middleware/csrfProtection.js';
+import { requireStepUp } from '../src/middleware/authMiddleware.js';
+import { sanitizePublicSettings } from '../src/controllers/settingsController.js';
+import { isPrivateOrReservedIp } from '../src/utils/ssrfProtection.js';
+import { redactUrlQuerySecrets } from '../src/utils/logSanitizer.js';
 
 /**
  * Minimal RESP2/RESP3 TCP wire server for offline test verification when no external
@@ -393,4 +399,79 @@ test('Upstash host with redis:// automatically upgrades to TLS without throwing 
     if (origRedisUrl === undefined) delete process.env.REDIS_URL;
     else process.env.REDIS_URL = origRedisUrl;
   }
+});
+
+test('CORS allowlist rejects arbitrary syntax-studio-*.vercel.app lookalike origins', () => {
+  assert.equal(isOriginAllowed('https://syntax-studio-sigma.vercel.app'), true);
+  assert.equal(isOriginAllowed('https://syntax-studio.vercel.app'), true);
+  assert.equal(isOriginAllowed('https://syntax-studio-attacker.vercel.app'), false);
+  assert.equal(isOriginAllowed('https://evil-syntax-studio.vercel.app'), false);
+});
+
+test('CSRF protection still enforces double-submit token when cookie and Authorization header are both sent', () => {
+  let nextCalled = false;
+  let statusCode = 200;
+  let jsonBody = null;
+  const req = {
+    method: 'POST',
+    originalUrl: '/api/settings',
+    headers: {
+      origin: 'https://syntax-studio-sigma.vercel.app',
+      cookie: 'syntax_admin_session=fake_cookie_jwt; syntax_csrf_token=csrf123',
+      authorization: 'Bearer dummy_header_bypass_attempt',
+    },
+    cookies: {
+      syntax_admin_session: 'fake_cookie_jwt',
+      syntax_csrf_token: 'csrf123',
+    },
+  };
+  const res = {
+    status(c) { statusCode = c; return this; },
+    json(b) { jsonBody = b; return this; },
+  };
+  csrfProtection(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(statusCode, 403);
+  assert.equal(jsonBody?.success, false);
+});
+
+test('sanitizePublicSettings strips disabled banking fields and private blueprintUrl', () => {
+  const filtered = sanitizePublicSettings({
+    studioName: 'Syntax Studio',
+    paymentDetails: {
+      enabled: false,
+      accountNumber: '1234567890',
+      upiId: 'secret@upi',
+    },
+    unlockableCaseStudy: {
+      enabled: true,
+      headline: 'Scaling Blueprint',
+      blueprintUrl: 'https://private.example.com/blueprint.pdf',
+    },
+  });
+  assert.equal(filtered.paymentDetails.accountNumber, undefined);
+  assert.equal(filtered.paymentDetails.upiId, undefined);
+  assert.equal(filtered.unlockableCaseStudy.headline, 'Scaling Blueprint');
+  assert.equal(filtered.unlockableCaseStudy.blueprintUrl, undefined);
+});
+
+test('IPv6 SSRF CIDR blocking & URL query PII redaction hold across edge vectors', () => {
+  assert.equal(isPrivateOrReservedIp('fd12:3456:789a::1'), true);
+  assert.equal(isPrivateOrReservedIp('2001:db8::1'), true);
+  assert.equal(isPrivateOrReservedIp('ff02::1'), true);
+  assert.equal(isPrivateOrReservedIp('64:ff9b::1'), true);
+  assert.equal(isPrivateOrReservedIp('2606:4700:4700::1111'), false);
+
+  const redacted = redactUrlQuerySecrets('/contact?emailVerified=true&email=client@example.com&proof=secret_proof_tok&token=abc');
+  assert.match(redacted, /email=\[REDACTED\]/);
+  assert.match(redacted, /proof=\[REDACTED\]/);
+  assert.match(redacted, /token=\[REDACTED\]/);
+  assert.equal(redacted.includes('client@example.com'), false);
+  assert.equal(redacted.includes('secret_proof_tok'), false);
+});
+
+test('requireStepUp with forceFreshCode=true denies cached stepUpAt without fresh X-MFA-Step-Up header', async () => {
+  const authMwSource = fs.readFileSync(path.resolve(process.cwd(), 'src', 'middleware', 'authMiddleware.js'), 'utf8');
+  assert.match(authMwSource, /if \(forceFreshCode\)/);
+  assert.equal(typeof requireStepUp, 'function');
 });

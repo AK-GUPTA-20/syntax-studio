@@ -3,27 +3,39 @@ import { getAdminAuth } from '../firebase/firebaseAdmin.js';
 import { verifyAdminJwtAsync } from '../utils/jwtSecurity.js';
 import { getAdminTokenFromCookies } from '../utils/cookieSession.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
-import { getMfaStatus, verifyMfaAssertion } from '../services/mfaService.js';
+import {
+  getMfaStatus,
+  verifyMfaAssertion,
+  checkMfaAccountLockout,
+  recordChallengeFailure,
+} from '../services/mfaService.js';
 
 /**
  * Extracts raw admin credential token from HttpOnly session cookie (preferred)
  * or Authorization Bearer header (for programmatic callers / Firebase Admin tokens / tests).
+ * Rejects ambiguous requests that send both a cookie and a different Bearer token.
  */
 function extractAuthToken(req) {
-  const cookieToken = getAdminTokenFromCookies(req);
-  if (cookieToken && typeof cookieToken === 'string' && cookieToken.trim()) {
-    return { token: cookieToken.trim(), source: 'cookie' };
-  }
+  const cookieTokenRaw = getAdminTokenFromCookies(req);
+  const cookieToken = typeof cookieTokenRaw === 'string' && cookieTokenRaw.trim() ? cookieTokenRaw.trim() : '';
 
   const authHeader = req.headers?.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const bearer = authHeader.slice('Bearer '.length).trim();
-    if (bearer) {
-      return { token: bearer, source: 'bearer' };
-    }
+  const bearerToken =
+    authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+
+  if (cookieToken && bearerToken && cookieToken !== bearerToken) {
+    return { token: null, source: 'conflict', conflict: true };
   }
 
-  return { token: null, source: null };
+  if (cookieToken) {
+    return { token: cookieToken, source: 'cookie', conflict: false };
+  }
+
+  if (bearerToken) {
+    return { token: bearerToken, source: 'bearer', conflict: false };
+  }
+
+  return { token: null, source: null, conflict: false };
 }
 
 /**
@@ -41,6 +53,14 @@ export async function resolveAdminUser(req) {
   try {
     const decoded = await verifyAdminJwtAsync(token);
     if (decoded && decoded.role === 'admin' && decoded.mfaVerified !== false) {
+      const mfaStatus = await getMfaStatus();
+      const tokenIssuedAtMs = Number(decoded.issuedAtMs || (decoded.iat ? decoded.iat * 1000 : 0));
+      if (mfaStatus.sessionInvalidatedBefore && tokenIssuedAtMs < mfaStatus.sessionInvalidatedBefore) {
+        return null;
+      }
+      if (mfaStatus.enrolled && decoded.mfaVerified !== true) {
+        return null;
+      }
       return { ...decoded, authSource: source };
     }
   } catch {
@@ -147,6 +167,16 @@ export function requireStepUp({ maxAgeSeconds = 15 * 60, forceFreshCode = false 
         return next();
       }
 
+      const lockout = await checkMfaAccountLockout('admin_primary');
+      if (lockout.locked) {
+        return ApiResponse.error(
+          res,
+          'Too many failed MFA verification attempts. Please wait 15 minutes before retrying.',
+          'MFA_LOCKED',
+          429
+        );
+      }
+
       const inlineStepUpCode =
         typeof req.headers?.['x-mfa-step-up'] === 'string'
           ? req.headers['x-mfa-step-up'].trim()
@@ -167,20 +197,38 @@ export function requireStepUp({ maxAgeSeconds = 15 * 60, forceFreshCode = false 
           return next();
         }
 
+        const failureInfo = await recordChallengeFailure(null, null, 'admin_primary');
         await logAuditEvent({
           eventType: AuditEventType.AUTH_STEP_UP_FAILED,
           actor: req.adminUser?.email || 'admin',
           ip: req.ip,
           userAgent: req.headers['user-agent'],
           status: 'BLOCKED',
-          details: { path: req.originalUrl, reason: result.reason },
+          details: { path: req.originalUrl, reason: result.reason, accountLocked: failureInfo.accountLocked },
         });
+        if (failureInfo.accountLocked) {
+          return ApiResponse.error(
+            res,
+            'Too many failed MFA verification attempts. Please wait 15 minutes before retrying.',
+            'MFA_LOCKED',
+            429
+          );
+        }
         return ApiResponse.error(res, result.reason || 'Invalid step-up MFA code.', 'STEP_UP_INVALID', 403);
+      }
+
+      if (forceFreshCode) {
+        return ApiResponse.error(
+          res,
+          'A fresh authenticator code in X-MFA-Step-Up is required for this security operation.',
+          'STEP_UP_REQUIRED',
+          428
+        );
       }
 
       const stepUpAt = Number(req.adminUser?.stepUpAt || 0);
       const ageMs = Date.now() - stepUpAt;
-      const effectiveMaxMs = forceFreshCode ? 60 * 1000 : maxAgeSeconds * 1000;
+      const effectiveMaxMs = maxAgeSeconds * 1000;
 
       if (stepUpAt > 0 && ageMs >= 0 && ageMs <= effectiveMaxMs) {
         return next();

@@ -14,6 +14,7 @@ import { noSqlInjectionSanitizer } from './middleware/noSqlInjectionSanitizer.js
 import { hppProtection } from './middleware/hppProtection.js';
 import { getRedisStatus } from './config/redisClient.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { redactUrlQuerySecrets } from './utils/logSanitizer.js';
 
 // Route imports
 import projectRoutes from './routes/projectRoutes.js';
@@ -111,8 +112,9 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
-// Request logger
+// Request logger (scrub PII & verification query parameters)
 if (config.nodeEnv !== 'test') {
+  morgan.token('url', (req) => redactUrlQuerySecrets(req.originalUrl || req.url || ''));
   app.use(morgan('dev'));
 }
 
@@ -153,7 +155,7 @@ app.use('/api/services', publicOrAdminMutationLimiter, serviceRoutes);
 app.use('/api/testimonials', publicOrAdminMutationLimiter, testimonialRoutes);
 app.use('/api/blog', publicOrAdminMutationLimiter, blogRoutes);
 app.use('/api/settings', publicOrAdminMutationLimiter, settingsRoutes);
-app.use('/api/contact', contactRoutes);
+app.use('/api/contact', sameOriginResource, contactRoutes);
 app.use('/api/auth', sameOriginResource, authRoutes);
 app.use('/api/upload', sameOriginResource, uploadRoutes);
 app.use('/api/verification', verificationRoutes);

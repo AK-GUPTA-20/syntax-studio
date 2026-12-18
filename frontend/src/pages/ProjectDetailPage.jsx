@@ -18,6 +18,8 @@ import {
   Gauge,
   Star,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { getProjectBySlug, getProjects, getSettings } from '../api/client';
 import { SafeExternalLink, safeWindowOpen } from '../utils/security';
@@ -27,6 +29,7 @@ import { CaseStudyDetailSkeleton } from '../components/SkeletonLoader';
 import { Reveal, KineticText, MagneticButton } from '../components/MotionPrimitives';
 import { modalBackdropVariants, modalPanelVariants } from '../motion/variants';
 import { Badge, Breadcrumbs, Button, Card, EmptyState } from '../components/ui';
+import { getLenisInstance } from '../motion/useSmoothScrollAndGsap';
 
 export default function ProjectDetailPage() {
   const { slug } = useParams();
@@ -38,14 +41,17 @@ export default function ProjectDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [isLightboxZoomed, setIsLightboxZoomed] = useState(false);
   const [touchStartX, setTouchStartX] = useState(null);
   const lastTriggerRef = useRef(null);
+  const lightboxRef = useRef(null);
 
   const galleryImages = Array.isArray(project?.images) ? project.images : [];
   const lightboxImage = lightboxIndex !== null ? galleryImages[lightboxIndex] : null;
 
   const closeLightbox = () => {
     setLightboxIndex(null);
+    setIsLightboxZoomed(false);
     // Restore focus back to the gallery trigger that opened the lightbox
     requestAnimationFrame(() => {
       lastTriggerRef.current?.focus?.();
@@ -54,29 +60,59 @@ export default function ProjectDetailPage() {
 
   useEffect(() => {
     if (lightboxIndex === null || galleryImages.length === 0) return undefined;
+    const lenis = getLenisInstance();
+    const prevOverflow = document.body.style.overflow;
+    lenis?.stop?.();
+    document.body.style.overflow = 'hidden';
+
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setLightboxIndex(null);
+        setIsLightboxZoomed(false);
         requestAnimationFrame(() => lastTriggerRef.current?.focus?.());
       } else if (e.key === 'ArrowRight') {
+        setIsLightboxZoomed(false);
         setLightboxIndex((i) => (i + 1) % galleryImages.length);
       } else if (e.key === 'ArrowLeft') {
+        setIsLightboxZoomed(false);
         setLightboxIndex((i) => (i - 1 + galleryImages.length) % galleryImages.length);
+      } else if (e.key === 'z' || e.key === 'Z') {
+        setIsLightboxZoomed((z) => !z);
+      } else if (e.key === 'Tab' && lightboxRef.current) {
+        const focusables = Array.from(
+          lightboxRef.current.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      lenis?.start?.();
+    };
   }, [lightboxIndex, galleryImages.length]);
 
   const handlePrevImage = (e) => {
     e?.stopPropagation?.();
     if (!galleryImages.length) return;
+    setIsLightboxZoomed(false);
     setLightboxIndex((i) => (i - 1 + galleryImages.length) % galleryImages.length);
   };
 
   const handleNextImage = (e) => {
     e?.stopPropagation?.();
     if (!galleryImages.length) return;
+    setIsLightboxZoomed(false);
     setLightboxIndex((i) => (i + 1) % galleryImages.length);
   };
 
@@ -257,8 +293,7 @@ export default function ProjectDetailPage() {
             <img
               style={{ viewTransitionName: 'project-hero-image' }}
               src={optimizeImageUrl(
-                project.coverImage ||
-                  'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80',
+                project.coverImage || '/images/og-projects.png',
                 { width: 1200, height: 630, quality: 82 }
               )}
               alt={project.title}
@@ -268,13 +303,12 @@ export default function ProjectDetailPage() {
               {...{ fetchpriority: 'high' }}
               onError={(e) => {
                 e.currentTarget.onerror = null;
-                e.currentTarget.src =
-                  'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80';
+                e.currentTarget.src = '/images/og-projects.png';
               }}
               className="w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-slate-950/15 group-hover:bg-slate-950/25 transition-all flex items-center justify-center">
-              <div className="px-5 py-2.5 rounded-xl bg-surface/95 border border-emerald-200 text-ink font-mono text-xs font-semibold flex items-center gap-2 shadow-elevated backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="px-5 py-2.5 rounded-xl bg-surface/95 border border-emerald-200 text-ink font-mono text-xs font-semibold flex items-center gap-2 shadow-elevated backdrop-blur-md opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
                 {hasLiveDeploy ? (
                   <>
                     <ExternalLink className="w-4 h-4 text-emerald-700" aria-hidden="true" />
@@ -424,13 +458,12 @@ export default function ProjectDetailPage() {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {project.keyFeatures.map((feat, idx) => (
-                <div
-                  key={idx}
-                  className="p-4 rounded-xl border border-border bg-surface shadow-card flex items-start gap-3"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="text-xs sm:text-sm text-ink leading-snug">{feat}</span>
-                </div>
+                <Reveal key={idx} delayMs={(idx % 4) * 55}>
+                  <div className="p-4 rounded-xl border border-border bg-surface shadow-card flex items-start gap-3 h-full">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="text-xs sm:text-sm text-ink leading-snug">{feat}</span>
+                  </div>
+                </Reveal>
               ))}
             </div>
           </section>
@@ -615,6 +648,7 @@ export default function ProjectDetailPage() {
           <AnimatePresence>
             {lightboxImage && (
               <motion.div
+                ref={lightboxRef}
                 key="project-lightbox"
                 variants={shouldReduceMotion ? undefined : modalBackdropVariants}
                 initial={shouldReduceMotion ? { opacity: 1 } : 'initial'}
@@ -651,16 +685,32 @@ export default function ProjectDetailPage() {
                       {project.title}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={closeLightbox}
-                    autoFocus
-                    aria-label="Close screenshot preview"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs font-mono text-ink hover:border-emerald-400 transition-colors btn-micro shrink-0"
-                  >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>close [esc]</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setIsLightboxZoomed((z) => !z)}
+                      aria-pressed={isLightboxZoomed}
+                      aria-label={isLightboxZoomed ? 'Reset zoom' : 'Zoom in screenshot'}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs font-mono text-ink hover:border-emerald-400 transition-colors btn-micro shrink-0"
+                    >
+                      {isLightboxZoomed ? (
+                        <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      <span className="hidden xs:inline">{isLightboxZoomed ? '1x' : 'zoom'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeLightbox}
+                      autoFocus
+                      aria-label="Close screenshot preview"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface border border-border text-xs font-mono text-ink hover:border-emerald-400 transition-colors btn-micro shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>close [esc]</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Center Image Stage */}
@@ -678,18 +728,23 @@ export default function ProjectDetailPage() {
 
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="relative flex-1 h-full min-w-0 min-h-0 flex items-center justify-center"
+                    className={`relative flex-1 h-full min-w-0 min-h-0 flex items-center justify-center ${
+                      isLightboxZoomed ? 'overflow-auto' : ''
+                    }`}
                   >
                     <motion.img
                       key={lightboxImage}
                       variants={shouldReduceMotion ? undefined : modalPanelVariants}
                       initial={shouldReduceMotion ? { opacity: 1 } : 'initial'}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      animate={{ opacity: 1, scale: isLightboxZoomed ? 1.65 : 1, y: 0 }}
                       exit={shouldReduceMotion ? { opacity: 0 } : 'exit'}
+                      onClick={() => setIsLightboxZoomed((z) => !z)}
                       src={optimizeImageUrl(lightboxImage, { width: 1400, quality: 88 })}
                       alt={`${project.title} screenshot ${lightboxIndex + 1}`}
                       decoding="async"
-                      className="max-w-full max-h-full w-auto h-auto rounded-xl border border-white/20 shadow-2xl object-contain select-none"
+                      className={`max-w-full max-h-full w-auto h-auto rounded-xl border border-white/20 shadow-2xl object-contain select-none transition-transform duration-200 ${
+                        isLightboxZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'
+                      }`}
                     />
                   </div>
 

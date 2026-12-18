@@ -195,8 +195,7 @@ export default function MemberPortfolioPage() {
               <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden border-2 border-emerald-200 bg-canvas-subtle profile-pulse shadow-elevated">
                 <img
                   src={optimizeImageUrl(
-                    member.profileImage ||
-                      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80',
+                    member.profileImage || '/favicon.png',
                     { width: 320, height: 320, quality: 80 }
                   )}
                   alt={member.name}
@@ -207,8 +206,7 @@ export default function MemberPortfolioPage() {
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
-                    e.currentTarget.src =
-                      'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80';
+                    e.currentTarget.src = '/favicon.png';
                   }}
                 />
               </div>
@@ -324,7 +322,7 @@ export default function MemberPortfolioPage() {
               <BookOpen className="w-4 h-4" aria-hidden="true" />
               <span>// Education &amp; Credentials</span>
             </div>
-            <h3 className="font-display text-lg font-bold text-ink">{member.education.degree}</h3>
+            <h2 className="font-display text-lg font-bold text-ink">{member.education.degree}</h2>
             <p className="text-sm text-ink font-medium">{member.education.institution}</p>
             <div className="flex items-center gap-3 text-xs font-mono text-ink-muted pt-1">
               <Badge variant="emerald" mono size="sm">
@@ -513,9 +511,9 @@ export default function MemberPortfolioPage() {
         variant="elevated"
         className="p-6 sm:p-8 lg:p-10 text-center space-y-4 bg-gradient-to-br from-surface via-surface to-emerald-50/60 dark:to-[#1A2230]/80"
       >
-        <h3 className="font-display text-2xl font-bold text-ink tracking-tight">
+        <h2 className="font-display text-2xl font-bold text-ink tracking-tight">
           Connect directly with {member.name}
-        </h3>
+        </h2>
         <p className="text-sm text-ink-muted max-w-lg mx-auto leading-relaxed">
           Need direct consulting, technical advisory, or want to discuss full-stack contract work? Reach out directly.
         </p>

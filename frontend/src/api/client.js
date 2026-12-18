@@ -207,7 +207,8 @@ export const getProjects = async (params = {}, options = {}) => {
 };
 
 export const getProjectBySlug = async (slug, options = {}) => {
-  return cachedGet(`projects:slug:${slug}`, `/projects/${slug}`, options);
+  const safeSlug = encodeURIComponent(String(slug ?? '').trim());
+  return cachedGet(`projects:slug:${safeSlug}`, `/projects/${safeSlug}`, options);
 };
 
 export const getTeam = async (options = {}) => {
@@ -215,7 +216,8 @@ export const getTeam = async (options = {}) => {
 };
 
 export const getTeamMemberBySlug = async (slug, options = {}) => {
-  return cachedGet(`team:slug:${slug}`, `/team/${slug}`, options);
+  const safeSlug = encodeURIComponent(String(slug ?? '').trim());
+  return cachedGet(`team:slug:${safeSlug}`, `/team/${safeSlug}`, options);
 };
 
 export const getServices = async (options = {}) => {
@@ -237,12 +239,13 @@ export const getBlogPosts = async (options = {}) => {
 };
 
 export const getBlogPostBySlug = async (slug, options = {}) => {
+  const safeSlug = encodeURIComponent(String(slug ?? '').trim());
   if (options.token || options.skipCache) {
     const reqOpts = options.token ? { headers: { ...authHeader(options.token) } } : {};
-    const res = await request(`/blog/${slug}`, reqOpts);
+    const res = await request(`/blog/${safeSlug}`, reqOpts);
     return res.data;
   }
-  return cachedGet(`blog:slug:${slug}`, `/blog/${slug}`, options);
+  return cachedGet(`blog:slug:${safeSlug}`, `/blog/${safeSlug}`, options);
 };
 
 export const submitContact = async (formData) => {
@@ -371,7 +374,7 @@ export const getInquiries = async (token) => {
 };
 
 export const updateInquiry = async (id, payload, token) => {
-  const res = await request(`/contact/${id}`, {
+  const res = await request(`/contact/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
@@ -380,7 +383,7 @@ export const updateInquiry = async (id, payload, token) => {
 };
 
 export const deleteInquiry = async (id, token, stepUpCode = '') => {
-  const res = await request(`/contact/${id}`, {
+  const res = await request(`/contact/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: {
       ...authHeader(token),
@@ -391,7 +394,7 @@ export const deleteInquiry = async (id, token, stepUpCode = '') => {
 };
 
 export const sendInquiryInvoiceApi = async (id, payload, token, stepUpCode = '') => {
-  const res = await request(`/contact/${id}/send-invoice`, {
+  const res = await request(`/contact/${encodeURIComponent(id)}/send-invoice`, {
     method: 'POST',
     headers: {
       ...authHeader(token),
@@ -421,7 +424,7 @@ export const createProjectApi = async (payload, token) => {
 };
 
 export const updateProjectApi = async (id, payload, token) => {
-  const res = await request(`/projects/${id}`, {
+  const res = await request(`/projects/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
@@ -431,7 +434,7 @@ export const updateProjectApi = async (id, payload, token) => {
 };
 
 export const deleteProjectApi = async (id, token, stepUpCode = '') => {
-  const res = await request(`/projects/${id}`, {
+  const res = await request(`/projects/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: {
       ...authHeader(token),
@@ -443,7 +446,7 @@ export const deleteProjectApi = async (id, token, stepUpCode = '') => {
 };
 
 export const updateTeamMemberApi = async (id, payload, token) => {
-  const res = await request(`/team/${id}`, {
+  const res = await request(`/team/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
@@ -463,7 +466,7 @@ export const createServiceApi = async (payload, token) => {
 };
 
 export const updateServiceApi = async (id, payload, token) => {
-  const res = await request(`/services/${id}`, {
+  const res = await request(`/services/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
@@ -473,7 +476,7 @@ export const updateServiceApi = async (id, payload, token) => {
 };
 
 export const deleteServiceApi = async (id, token, stepUpCode = '') => {
-  const res = await request(`/services/${id}`, {
+  const res = await request(`/services/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: {
       ...authHeader(token),
@@ -497,6 +500,13 @@ export const uploadImageApi = async (fileData, fileName, folder = '/syntax-studi
 // Studio settings API (cached + deduplicated in-memory)
 export const getSettings = async (options = {}) => {
   return cachedGet('settings:general', '/settings', options);
+};
+
+export const getAdminSettings = async (token = '') => {
+  const res = await request('/settings/admin', {
+    headers: { ...authHeader(token) },
+  });
+  return res.data;
 };
 
 export const updateSettingsApi = async (payload, token, stepUpCode = '') => {
@@ -524,7 +534,7 @@ export const createTeamMemberApi = async (payload, token) => {
 };
 
 export const deleteTeamMemberApi = async (id, token, stepUpCode = '') => {
-  const res = await request(`/team/${id}`, {
+  const res = await request(`/team/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: {
       ...authHeader(token),
@@ -547,7 +557,7 @@ export const createTestimonialApi = async (payload, token) => {
 };
 
 export const updateTestimonialApi = async (id, payload, token) => {
-  const res = await request(`/testimonials/${id}`, {
+  const res = await request(`/testimonials/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
@@ -557,7 +567,7 @@ export const updateTestimonialApi = async (id, payload, token) => {
 };
 
 export const deleteTestimonialApi = async (id, token, stepUpCode = '') => {
-  const res = await request(`/testimonials/${id}`, {
+  const res = await request(`/testimonials/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: {
       ...authHeader(token),
@@ -618,7 +628,7 @@ export const createBlogPostApi = async (payload, token) => {
 };
 
 export const updateBlogPostApi = async (id, payload, token) => {
-  const res = await request(`/blog/${id}`, {
+  const res = await request(`/blog/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { ...authHeader(token) },
     body: JSON.stringify(payload),
@@ -628,7 +638,7 @@ export const updateBlogPostApi = async (id, payload, token) => {
 };
 
 export const deleteBlogPostApi = async (id, token, stepUpCode = '') => {
-  const res = await request(`/blog/${id}`, {
+  const res = await request(`/blog/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: {
       ...authHeader(token),

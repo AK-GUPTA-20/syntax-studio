@@ -73,15 +73,39 @@ export function initAnalytics() {
   }
 }
 
+function sanitizeAnalyticsUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    ['email', 'proof', 'emailVerificationProof', 'token', 'otp', 'code', 'firebaseToken'].forEach((k) =>
+      parsed.searchParams.delete(k)
+    );
+    return parsed.toString();
+  } catch {
+    return window.location.origin + window.location.pathname;
+  }
+}
+
 export function trackPageView(path, title) {
   if (typeof window === 'undefined' || typeof window.gtag !== 'function' || !GA_MEASUREMENT_ID) {
     return;
   }
-  if (!isTrackablePath(path)) return;
+  const safePath = (() => {
+    try {
+      const parsed = new URL(path, 'https://syntax-studio.local');
+      ['email', 'proof', 'emailVerificationProof', 'token', 'otp', 'code', 'firebaseToken'].forEach((k) =>
+        parsed.searchParams.delete(k)
+      );
+      return `${parsed.pathname}${parsed.search}`;
+    } catch {
+      return String(path || '/').split('?')[0];
+    }
+  })();
+
+  if (!isTrackablePath(safePath)) return;
 
   window.gtag('event', 'page_view', {
-    page_path: path,
-    page_location: window.location.href,
+    page_path: safePath,
+    page_location: sanitizeAnalyticsUrl(window.location.href),
     page_title: title || document.title,
     send_to: GA_MEASUREMENT_ID,
   });

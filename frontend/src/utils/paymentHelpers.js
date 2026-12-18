@@ -96,23 +96,25 @@ export function openPrintableEstimate({
   <title>Scope &amp; Investment Estimate — ${escapeHtmlText(studioName)}</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; margin: 0; padding: 32px; background: #fff; }
-    .sheet { max-width: 760px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; }
-    .head { background: #0b0f19; color: #f8fafc; padding: 24px 28px; display: flex; justify-content: space-between; align-items: center; }
-    .head h1 { margin: 0; font-size: 22px; }
-    .head p { margin: 4px 0 0; color: #94a3b8; font-size: 12px; }
-    .badge { font-family: monospace; font-size: 11px; color: #e8a33d; border: 1px solid #e8a33d; padding: 4px 10px; border-radius: 999px; }
+    body { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0F172A; margin: 0; padding: 32px; background: #F8FAF9; }
+    .sheet { max-width: 760px; margin: 0 auto; border: 1px solid #E2E8E5; border-radius: 14px; overflow: hidden; background: #FFFFFF; box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.08); }
+    .head { background: linear-gradient(135deg, #064E3B 0%, #047857 100%); color: #FFFFFF; padding: 24px 28px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .head h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .head p { margin: 4px 0 0; color: #D1FAE5; font-size: 12px; }
+    .badge { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #064E3B; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 5px 11px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
     .body { padding: 28px; }
-    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
-    .section-title { font-family: monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #0284c7; margin: 20px 0 10px; font-weight: 700; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #E2E8E5; font-size: 13px; }
+    .section-title { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #047857; margin: 20px 0 10px; font-weight: 700; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #E2E8E5; }
+    th { color: #475569; font-weight: 600; font-size: 12px; }
     th:last-child, td:last-child { text-align: right; }
-    .total-row td { font-weight: 800; font-size: 16px; border-top: 2px solid #0f172a; border-bottom: none; padding-top: 14px; }
-    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-top: 16px; font-size: 12.5px; line-height: 1.6; }
-    .actions { text-align: right; margin-bottom: 16px; }
-    .print-btn { background: #e8a33d; color: #0b0f19; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
-    @media print { .actions { display: none; } body { padding: 0; } .sheet { border: none; } }
+    .total-row td { font-weight: 800; font-size: 16px; color: #047857; border-top: 2px solid #047857; border-bottom: none; padding-top: 14px; }
+    .box { background: #F8FAF9; border: 1px solid #E2E8E5; border-radius: 10px; padding: 14px 16px; margin-top: 16px; font-size: 12.5px; line-height: 1.6; }
+    .actions { text-align: right; margin-bottom: 16px; max-width: 760px; margin-left: auto; margin-right: auto; }
+    .print-btn { background: #047857; color: #FFFFFF; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .print-btn:hover { background: #065F46; }
+    @media print { .actions { display: none; } body { padding: 0; background: #fff; } .sheet { border: none; box-shadow: none; } }
   </style>
 </head>
 <body>

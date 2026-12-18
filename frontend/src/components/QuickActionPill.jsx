@@ -33,7 +33,7 @@ export default function QuickActionPill() {
   return (
     <aside
       aria-label="Quick action reachout menu"
-      className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 transition-all duration-300 ${
+      className={`fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 transition-all duration-300 ${
         showOnMobile || isOpen
           ? 'opacity-100 translate-y-0'
           : 'opacity-0 translate-y-3 pointer-events-none sm:opacity-100 sm:translate-y-0 sm:pointer-events-auto'
@@ -90,7 +90,7 @@ export default function QuickActionPill() {
               </Link>
 
               <a
-                href="https://wa.me/9027278481?text=Hi%20Syntax%20Studio%2C%20I%20would%20like%20to%20discuss%20a%20project%20scope."
+                href="https://wa.me/919027278481?text=Hi%20Syntax%20Studio%2C%20I%20would%20like%20to%20discuss%20a%20project%20scope."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-between p-2.5 rounded-xl bg-canvas-subtle border border-border hover:border-teal-300 hover:bg-teal-50/60 dark:hover:border-[#5FC8C8]/50 dark:hover:bg-[#5FC8C8]/10 transition-all text-xs group"

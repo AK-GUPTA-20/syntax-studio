@@ -10,21 +10,44 @@ import {
   Terminal,
 } from 'lucide-react';
 import { getBlogPostBySlug, getBlogPosts } from '../api/client';
-import { toTrustedHtml } from '../utils/security';
+import { toTrustedHtml } from '../utils/richTextSanitizer';
+import { sanitizeUrl, SafeExternalLink } from '../utils/security';
 import SEO, { SITE_ORIGIN } from '../components/SEO';
-import { BLOG_OG_IMAGES } from '../utils/seoHelpers';
+import { BLOG_OG_IMAGES, optimizeImageUrl } from '../utils/seoHelpers';
 import { Reveal, KineticText } from '../components/MotionPrimitives';
 import { Badge, Breadcrumbs, Button, Card, EmptyState, SkeletonText } from '../components/ui';
 
 function renderInlineMarkdown(text = '') {
-  const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = String(text).split(/(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
   return parts.map((part, idx) => {
+    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (linkMatch) {
+      const safeHref = sanitizeUrl(linkMatch[2], '');
+      if (!safeHref || safeHref === '#') {
+        return <span key={idx}>{linkMatch[1]}</span>;
+      }
+      if (safeHref.startsWith('/')) {
+        return (
+          <Link key={idx} viewTransition to={safeHref} className="text-emerald-700 dark:text-[#5FC8C8] underline font-medium">
+            {linkMatch[1]}
+          </Link>
+        );
+      }
+      return (
+        <SafeExternalLink key={idx} href={safeHref} className="text-emerald-700 dark:text-[#5FC8C8] underline font-medium">
+          {linkMatch[1]}
+        </SafeExternalLink>
+      );
+    }
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
         <strong key={idx} className="font-semibold text-ink">
           {part.slice(2, -2)}
         </strong>
       );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
     }
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return (
@@ -257,6 +280,24 @@ export default function BlogPostDetailPage() {
         </div>
       </header>
 
+      {post.coverImage && (
+        <div className="max-w-prose mx-auto mb-10 rounded-2xl overflow-hidden border border-border bg-canvas-subtle shadow-card aspect-[16/9]">
+          <img
+            src={optimizeImageUrl(post.coverImage, { width: 1200, height: 675, quality: 82 })}
+            alt={`${post.title} cover image`}
+            width={1200}
+            height={675}
+            loading="eager"
+            decoding="async"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = '/images/og-blog.png';
+            }}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      )}
+
       {/* Article Body Content (Editorial max-w-prose) */}
       {hasHtml ? (
         <article
@@ -311,6 +352,30 @@ export default function BlogPostDetailPage() {
               }
 
               const lines = trimmed.split('\n');
+              if (lines.every((line) => /^\s*>\s?/.test(line))) {
+                return (
+                  <blockquote
+                    key={idx}
+                    className="border-l-4 border-emerald-600 dark:border-[#E8A33D] bg-canvas-subtle px-4 py-3 rounded-r-xl text-sm sm:text-base text-ink-muted italic space-y-1"
+                  >
+                    {lines.map((line, qIdx) => (
+                      <p key={qIdx}>{renderInlineMarkdown(line.replace(/^\s*>\s?/, ''))}</p>
+                    ))}
+                  </blockquote>
+                );
+              }
+              if (lines.every((line) => /^\s*\d+\.\s+/.test(line))) {
+                return (
+                  <ol
+                    key={idx}
+                    className="list-decimal pl-6 space-y-2 text-sm sm:text-base text-ink-muted leading-relaxed"
+                  >
+                    {lines.map((line, liIdx) => (
+                      <li key={liIdx}>{renderInlineMarkdown(line.replace(/^\s*\d+\.\s+/, ''))}</li>
+                    ))}
+                  </ol>
+                );
+              }
               if (lines.every((line) => /^\s*[-*]\s+/.test(line))) {
                 return (
                   <ul

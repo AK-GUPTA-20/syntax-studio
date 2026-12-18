@@ -233,3 +233,16 @@ export async function getCurrentUserIdToken() {
   }
   return null;
 }
+
+/**
+ * Signs out any temporary Firebase Phone Auth session after contact submission/reset.
+ */
+export async function signOutFirebaseAuth() {
+  try {
+    if (auth.currentUser) {
+      await signOut(auth);
+    }
+  } catch {
+    // Non-fatal cleanup
+  }
+}

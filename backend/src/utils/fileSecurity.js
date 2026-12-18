@@ -82,8 +82,9 @@ export function validateUploadFile(fileInput, fileName = '') {
   const isJpeg = buffer.length >= 3 &&
     buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF;
 
-  const isPng = buffer.length >= 4 &&
-    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47;
+  const isPng = buffer.length >= 8 &&
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47 &&
+    buffer[4] === 0x0D && buffer[5] === 0x0A && buffer[6] === 0x1A && buffer[7] === 0x0A;
 
   const isGif = buffer.length >= 4 &&
     buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x38;
@@ -147,10 +148,8 @@ export function sanitizeFileName(fileName, defaultExtension = '.jpg') {
   }
 
   const namePart = baseName.slice(0, lastDot).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 50) || 'upload';
-  const extPart = baseName.slice(lastDot).toLowerCase().replace(/[^a-z0-9.]/g, '');
-
-  const validExts = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
-  const safeExt = validExts.includes(extPart) ? extPart : defaultExtension;
+  // Normalize final filename extension strictly to the detected binary signature type
+  const safeExt = defaultExtension;
 
   return `${namePart}_${Date.now()}${safeExt}`;
 }

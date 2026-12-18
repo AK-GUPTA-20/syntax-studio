@@ -119,6 +119,7 @@ export function generateAdminJwt(payload, expiresIn = DEFAULT_EXPIRATION) {
       email: payload.email || 'admin@syntaxstudio.dev',
       name: payload.name || 'Agency Administrator',
       jti: payload.jti || crypto.randomBytes(16).toString('hex'),
+      issuedAtMs: payload.issuedAtMs || nowMs,
       mfaVerified: payload.mfaVerified !== undefined ? Boolean(payload.mfaVerified) : true,
       stepUpAt: payload.stepUpAt || nowMs,
     },

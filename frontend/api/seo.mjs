@@ -448,6 +448,7 @@ const NOINDEX_ROUTES = {
     title: '404 — Page Not Found',
     description: 'The requested page could not be found on Syntax Studio.',
     noindex: true,
+    statusCode: 404,
   },
 };
 
@@ -474,37 +475,37 @@ async function fetchJsonWithTimeout(url, timeoutMs = 1800) {
 
 function renderSsrShell({ heading, intro, sectionsHtml = '', links = [] }) {
   const extraLinks = links
-    .map((l) => `<li><a href="${escapeHtml(l.href)}" style="color:#5FC8C8">${escapeHtml(l.label)}</a></li>`)
+    .map((l) => `<li><a href="${escapeHtml(l.href)}" style="color:#047857">${escapeHtml(l.label)}</a></li>`)
     .join('');
 
   return [
-    `<!-- SSR_BODY_START --><div style="min-height:100vh;background:#0B0F14;color:#E8EDF2;font-family:Inter,system-ui,sans-serif;padding:24px;max-width:1120px;margin:0 auto">`,
-    `<header style="border-bottom:1px solid #26303F;padding-bottom:16px;margin-bottom:32px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center">`,
-    `<a href="/" style="color:#E8A33D;font-weight:700;text-decoration:none">syntax.studio</a>`,
+    `<!-- SSR_BODY_START --><div style="min-height:100vh;background:#F8FAF9;color:#0F172A;font-family:'Plus Jakarta Sans',system-ui,sans-serif;padding:24px;max-width:1120px;margin:0 auto">`,
+    `<header style="border-bottom:1px solid #E2E8E5;padding-bottom:16px;margin-bottom:32px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center">`,
+    `<a href="/" style="color:#047857;font-weight:700;text-decoration:none">syntax.studio</a>`,
     `<nav aria-label="Main navigation" style="display:flex;flex-wrap:wrap;gap:16px">`,
-    `<a href="/projects" style="color:#E8EDF2">Work</a>`,
-    `<a href="/services" style="color:#E8EDF2">Services</a>`,
-    `<a href="/about" style="color:#E8EDF2">About</a>`,
-    `<a href="/team" style="color:#E8EDF2">Team</a>`,
-    `<a href="/blog" style="color:#E8EDF2">Blog</a>`,
-    `<a href="/contact" style="color:#E8A33D">Contact</a>`,
+    `<a href="/projects" style="color:#0F172A">Work</a>`,
+    `<a href="/services" style="color:#0F172A">Services</a>`,
+    `<a href="/about" style="color:#0F172A">About</a>`,
+    `<a href="/team" style="color:#0F172A">Team</a>`,
+    `<a href="/blog" style="color:#0F172A">Blog</a>`,
+    `<a href="/contact" style="color:#047857;font-weight:600">Contact</a>`,
     `</nav></header>`,
     `<main>`,
     `<h1>${escapeHtml(heading)}</h1>`,
-    intro ? `<p style="color:#8A97A8;line-height:1.6">${escapeHtml(intro)}</p>` : '',
+    intro ? `<p style="color:#475569;line-height:1.6">${escapeHtml(intro)}</p>` : '',
     sectionsHtml,
     extraLinks ? `<section><h2>Explore Related Pages</h2><ul>${extraLinks}</ul></section>` : '',
     `</main>`,
-    `<footer style="border-top:1px solid #26303F;margin-top:40px;padding-top:16px;display:flex;flex-wrap:wrap;gap:16px;font-size:14px">`,
-    `<a href="/" style="color:#8A97A8">Home</a>`,
-    `<a href="/projects" style="color:#8A97A8">Projects</a>`,
-    `<a href="/services" style="color:#8A97A8">Services</a>`,
-    `<a href="/blog" style="color:#8A97A8">Blog</a>`,
-    `<a href="/about" style="color:#8A97A8">About</a>`,
-    `<a href="/team" style="color:#8A97A8">Team</a>`,
-    `<a href="/contact" style="color:#8A97A8">Contact</a>`,
-    `<a href="/privacy" style="color:#8A97A8">Privacy Policy</a>`,
-    `<a href="/terms" style="color:#8A97A8">Terms &amp; Conditions</a>`,
+    `<footer style="border-top:1px solid #E2E8E5;margin-top:40px;padding-top:16px;display:flex;flex-wrap:wrap;gap:16px;font-size:14px">`,
+    `<a href="/" style="color:#475569">Home</a>`,
+    `<a href="/projects" style="color:#475569">Projects</a>`,
+    `<a href="/services" style="color:#475569">Services</a>`,
+    `<a href="/blog" style="color:#475569">Blog</a>`,
+    `<a href="/about" style="color:#475569">About</a>`,
+    `<a href="/team" style="color:#475569">Team</a>`,
+    `<a href="/contact" style="color:#475569">Contact</a>`,
+    `<a href="/privacy" style="color:#475569">Privacy Policy</a>`,
+    `<a href="/terms" style="color:#475569">Terms &amp; Conditions</a>`,
     `</footer></div><!-- SSR_BODY_END -->`,
   ].join('');
 }
@@ -993,6 +994,7 @@ async function resolveRouteMeta(pathname) {
       title: 'Case Study Not Found',
       description: 'The requested project case study could not be found on Syntax Studio.',
       noindex: true,
+      statusCode: 404,
     };
   }
 
@@ -1011,6 +1013,7 @@ async function resolveRouteMeta(pathname) {
         title: 'Service Not Found',
         description: 'The requested engineering service module could not be found.',
         noindex: true,
+        statusCode: 404,
       };
     }
     if (FALLBACK_SERVICES[slug]) {
@@ -1020,6 +1023,7 @@ async function resolveRouteMeta(pathname) {
       title: 'Service Not Found',
       description: 'The requested engineering service module could not be found.',
       noindex: true,
+      statusCode: 404,
     };
   }
 
@@ -1037,6 +1041,7 @@ async function resolveRouteMeta(pathname) {
       title: 'Founder Profile Not Found',
       description: 'The requested team profile could not be found on Syntax Studio.',
       noindex: true,
+      statusCode: 404,
     };
   }
 
@@ -1054,6 +1059,7 @@ async function resolveRouteMeta(pathname) {
       title: 'Article Not Found',
       description: 'The requested engineering article could not be located on Syntax Studio.',
       noindex: true,
+      statusCode: 404,
     };
   }
 
@@ -1061,6 +1067,7 @@ async function resolveRouteMeta(pathname) {
     title: '404 — Page Not Found',
     description: 'The requested page could not be found on Syntax Studio.',
     noindex: true,
+    statusCode: 404,
   };
 }
 
@@ -1171,7 +1178,7 @@ export default async function handler(req, res) {
     );
 
     const bodyHtml = meta.noindex
-      ? `<!-- SSR_BODY_START --><div style="min-height:100vh;background:#0B0F14;color:#E8EDF2;padding:24px"><h1>${escapeHtml(meta.title || 'Page Not Available')}</h1><p>${escapeHtml(meta.description || '')}</p><a href="/" style="color:#E8A33D">Return Home</a></div><!-- SSR_BODY_END -->`
+      ? `<!-- SSR_BODY_START --><div style="min-height:100vh;background:#F8FAF9;color:#0F172A;font-family:'Plus Jakarta Sans',system-ui,sans-serif;padding:24px;max-width:720px;margin:0 auto"><h1>${escapeHtml(meta.title || 'Page Not Available')}</h1><p style="color:#475569">${escapeHtml(meta.description || '')}</p><a href="/" style="color:#047857;font-weight:600">Return Home</a></div><!-- SSR_BODY_END -->`
       : meta.bodyHtml;
 
     if (bodyHtml && renderedHtml.includes('<!-- SSR_BODY_START -->')) {
@@ -1181,13 +1188,14 @@ export default async function handler(req, res) {
       );
     }
 
+    const statusCode = meta.statusCode || 200;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    if (pathname.startsWith('/admin')) {
+    if (statusCode === 404 || pathname.startsWith('/admin')) {
       res.setHeader('Cache-Control', 'no-store');
     } else {
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400');
     }
-    res.status(200).send(renderedHtml);
+    res.status(statusCode).send(renderedHtml);
   } catch (err) {
     console.error('SEO HTML handler fallback:', err?.message || err);
     try {

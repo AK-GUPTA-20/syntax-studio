@@ -504,10 +504,21 @@ export function DataTable({
                     <tr
                       key={rowKey}
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
+                      tabIndex={onRowClick ? 0 : undefined}
+                      onKeyDown={
+                        onRowClick
+                          ? (e) => {
+                              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                                e.preventDefault();
+                                onRowClick(row);
+                              }
+                            }
+                          : undefined
+                      }
                       className={[
                         'transition-colors',
                         isSelected ? 'bg-emerald-50/50 dark:bg-[#E8A33D]/10' : 'hover:bg-canvas-subtle/70',
-                        onRowClick ? 'cursor-pointer' : '',
+                        onRowClick ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 dark:focus-visible:outline-[#E8A33D]' : '',
                       ]
                         .filter(Boolean)
                         .join(' ')}

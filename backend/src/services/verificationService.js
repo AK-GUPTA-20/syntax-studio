@@ -143,14 +143,15 @@ export const sendVerificationCode = async (rawEmail) => {
     expiresInMinutes: OTP_EXPIRY_MINUTES
   });
 
+  const isNonProd = config.nodeEnv !== 'production';
   return {
     email,
     expiresInMinutes: OTP_EXPIRY_MINUTES,
     cooldownSeconds: COOLDOWN_SECONDS,
-    devFallback: emailRes?.devFallback || false,
-    devNotice: emailRes?.devNotice || null,
-    devOtp: emailRes?.devFallback ? otp : undefined,
-    devVerificationUrl: emailRes?.devFallback ? verificationUrl : undefined
+    devFallback: isNonProd ? Boolean(emailRes?.devFallback) : false,
+    devNotice: isNonProd ? emailRes?.devNotice || null : null,
+    devOtp: isNonProd && emailRes?.devFallback ? otp : undefined,
+    devVerificationUrl: isNonProd && emailRes?.devFallback ? verificationUrl : undefined
   };
 };
 

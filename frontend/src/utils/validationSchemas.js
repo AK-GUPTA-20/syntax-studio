@@ -34,5 +34,5 @@ export const contactInquirySchema = z.object({
     .string()
     .trim()
     .min(10, 'Please share a brief description of your project (at least 10 characters)')
-    .max(5000, 'Project description cannot exceed 5,000 characters'),
+    .max(3000, 'Project description cannot exceed 3,000 characters'),
 });

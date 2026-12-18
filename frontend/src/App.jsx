@@ -1,4 +1,4 @@
-import React, { useEffect, lazy, Suspense } from 'react';
+import React, { Component, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation, Link } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import Navbar from './components/Navbar';
@@ -27,6 +27,7 @@ const TermsPage = lazy(() => import('./pages/TermsPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const BlogPage = lazy(() => import('./pages/BlogPage'));
 const BlogPostDetailPage = lazy(() => import('./pages/BlogPostDetailPage'));
+const CommandPalette = lazy(() => import('./components/CommandPalette'));
 
 function RouteLoader() {
   return (
@@ -47,7 +48,7 @@ function RouteLoader() {
   );
 }
 
-// Scroll to top on route change or scroll to hash anchor (synced with Lenis)
+// Scroll to top on route change or scroll to hash anchor (synced with Lenis + dynamic mount observer)
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
@@ -57,17 +58,37 @@ function ScrollToTop() {
     const lenis = getLenisInstance();
 
     if (hash) {
-      const timerId = setTimeout(() => {
-        const el = document.getElementById(hash.replace('#', ''));
-        if (el) {
-          if (lenis && !prefersReducedMotion) {
-            lenis.scrollTo(el, { offset: -88, duration: 0.9 });
-          } else {
-            el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-          }
+      const targetId = hash.replace('#', '');
+      const scrollToTarget = (el) => {
+        if (!el) return false;
+        if (lenis && !prefersReducedMotion) {
+          lenis.scrollTo(el, { offset: -88, duration: 0.9 });
+        } else {
+          el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
         }
+        return true;
+      };
+
+      let observer = null;
+      let fallbackTimer = null;
+      const timerId = setTimeout(() => {
+        if (scrollToTarget(document.getElementById(targetId))) return;
+        observer = new MutationObserver(() => {
+          const el = document.getElementById(targetId);
+          if (scrollToTarget(el)) {
+            observer?.disconnect();
+            if (fallbackTimer) clearTimeout(fallbackTimer);
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        fallbackTimer = setTimeout(() => observer?.disconnect(), 2500);
       }, 60);
-      return () => clearTimeout(timerId);
+
+      return () => {
+        clearTimeout(timerId);
+        if (fallbackTimer) clearTimeout(fallbackTimer);
+        observer?.disconnect();
+      };
     }
 
     if (lenis) {
@@ -131,6 +152,59 @@ function NotFoundPage() {
   );
 }
 
+class AppErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      message: error?.message || 'An unexpected rendering error occurred.',
+    };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('Application ErrorBoundary caught:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-5 py-24 space-y-4">
+          <Badge variant="red" size="md" mono>
+            RENDER_RECOVERY
+          </Badge>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+            Something went wrong while rendering this view
+          </h1>
+          <p className="text-sm text-ink-muted max-w-md font-mono break-words">
+            {this.state.message}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => this.setState({ hasError: false, message: '' })}
+            >
+              Try Again
+            </Button>
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => window.location.reload()}
+            >
+              Reload Page
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
@@ -157,36 +231,43 @@ export default function App() {
 
           <ScrollToTop />
           <AnalyticsTracker />
-          <Navbar />
+          {!isAdminRoute && <Navbar />}
+          {!isAdminRoute && (
+            <Suspense fallback={null}>
+              <CommandPalette />
+            </Suspense>
+          )}
 
           <main id="main-content" className="flex-1 relative z-10 w-full min-w-0 max-w-full overflow-x-clip">
-            <Suspense fallback={<RouteLoader />}>
-              <div key={location.pathname} className="page-enter">
-                <Routes location={location}>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/projects" element={<ProjectsPage />} />
-                  <Route path="/projects/:slug" element={<ProjectDetailPage />} />
-                  <Route path="/services" element={<ServicesPage />} />
-                  <Route path="/services/:slug" element={<ServiceDetailPage />} />
-                  <Route path="/about" element={<AboutPage />} />
-                  <Route path="/team" element={<TeamPage />} />
-                  <Route path="/team/:slug" element={<MemberPortfolioPage />} />
-                  <Route path="/contact" element={<ContactPage />} />
-                  <Route path="/blog" element={<BlogPage />} />
-                  <Route path="/blog/:slug" element={<BlogPostDetailPage />} />
-                  <Route path="/terms" element={<TermsPage />} />
-                  <Route path="/privacy" element={<PrivacyPolicyPage />} />
-                  <Route path="/admin" element={<AdminDashboardPage />} />
-                  <Route path="/not-available" element={<ProjectNotAvailablePage />} />
-                  <Route path="/404" element={<ProjectNotAvailablePage />} />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Routes>
-              </div>
-            </Suspense>
+            <AppErrorBoundary>
+              <Suspense fallback={<RouteLoader />}>
+                <div key={location.pathname} className="page-enter">
+                  <Routes location={location}>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/projects" element={<ProjectsPage />} />
+                    <Route path="/projects/:slug" element={<ProjectDetailPage />} />
+                    <Route path="/services" element={<ServicesPage />} />
+                    <Route path="/services/:slug" element={<ServiceDetailPage />} />
+                    <Route path="/about" element={<AboutPage />} />
+                    <Route path="/team" element={<TeamPage />} />
+                    <Route path="/team/:slug" element={<MemberPortfolioPage />} />
+                    <Route path="/contact" element={<ContactPage />} />
+                    <Route path="/blog" element={<BlogPage />} />
+                    <Route path="/blog/:slug" element={<BlogPostDetailPage />} />
+                    <Route path="/terms" element={<TermsPage />} />
+                    <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                    <Route path="/admin" element={<AdminDashboardPage />} />
+                    <Route path="/not-available" element={<ProjectNotAvailablePage />} />
+                    <Route path="/404" element={<NotFoundPage />} />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Routes>
+                </div>
+              </Suspense>
+            </AppErrorBoundary>
           </main>
 
-          <QuickActionPill />
-          <Footer />
+          {!isAdminRoute && <QuickActionPill />}
+          {!isAdminRoute && <Footer />}
         </div>
       </ToastProvider>
     </MotionConfig>

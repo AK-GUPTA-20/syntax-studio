@@ -381,7 +381,7 @@ export function KineticText({
             <span className="inline-block overflow-hidden align-bottom pb-[0.06em] -mb-[0.06em]">
               <motion.span
                 className={`inline-block ${isHighlighted ? highlightClassName : ''}`}
-                initial={immediate ? { y: '90%', opacity: 0.25 } : false}
+                initial={immediate ? { y: '24%', opacity: 1 } : false}
                 animate={immediate ? { y: '0%', opacity: 1 } : undefined}
                 whileInView={immediate ? undefined : { y: '0%', opacity: 1 }}
                 viewport={immediate ? undefined : { once: true, amount: 0.2 }}

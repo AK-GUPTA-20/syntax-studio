@@ -508,21 +508,33 @@ export default function ProjectEstimator({ settings = null, promoDiscount: propD
             </div>
 
             {/* Architecture Stack Tag Chips */}
-            {(calculation.project?.recommendedStack || []).length > 0 && (
-              <div>
-                <div className="text-xs font-mono text-ink-muted mb-2">Recommended Engine:</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {calculation.project.recommendedStack.map((tech) => (
-                    <span
-                      key={tech}
-                      className="px-2.5 py-1 rounded-md bg-surface border border-border text-[11px] font-mono text-ink font-medium"
-                    >
-                      {tech}
-                    </span>
-                  ))}
+            {(() => {
+              const stackChips = (calculation.project?.recommendedStack || [])
+                .map((tech) => {
+                  const clean = String(tech || '').trim();
+                  if (!clean) return null;
+                  if (/^domain$/i.test(clean)) return 'Custom Domain + TLS';
+                  if (/^database$/i.test(clean)) return 'Firestore / SQL DB';
+                  return clean;
+                })
+                .filter(Boolean);
+              if (stackChips.length === 0) return null;
+              return (
+                <div>
+                  <div className="text-xs font-mono text-ink-muted mb-2">Recommended Engine:</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {stackChips.map((tech) => (
+                      <span
+                        key={tech}
+                        className="px-2.5 py-1 rounded-md bg-surface border border-border text-[11px] font-mono text-ink font-medium"
+                      >
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Price Calculations */}
             <div className="space-y-2.5 font-mono text-xs tabular-nums">

@@ -1,6 +1,6 @@
 import { FirestoreService } from '../services/firestoreService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
-import { sanitizeInput, sanitizeSlug } from '../utils/sanitize.js';
+import { sanitizeInput, sanitizeObject, sanitizeSlug } from '../utils/sanitize.js';
 import { logAuditEvent, AuditEventType } from '../services/auditLogger.js';
 import {
   getOrLoadCached,
@@ -33,27 +33,55 @@ const ALLOWED_TEAM_FIELDS = [
   'order'
 ];
 
+function sanitizeTeamUrl(val) {
+  const cleaned = sanitizeInput(String(val ?? ''), 1000);
+  return cleaned.replace(/[\u0000-\u001F\u007F]/g, '').replace(/^\s*(javascript|vbscript|data|file|blob)\s*:/gi, '');
+}
+
+function sanitizeNestedTeamUrls(val) {
+  if (Array.isArray(val)) {
+    return val.map((item) => sanitizeNestedTeamUrls(item));
+  }
+  if (val && typeof val === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (['url', 'href', 'link', 'github', 'linkedin', 'twitter', 'website', 'portfolio', 'avatar'].includes(k.toLowerCase())) {
+        out[k] = typeof v === 'string' ? sanitizeTeamUrl(v) : sanitizeNestedTeamUrls(v);
+      } else {
+        out[k] = sanitizeNestedTeamUrls(v);
+      }
+    }
+    return sanitizeObject(out);
+  }
+  if (typeof val === 'string') {
+    return sanitizeInput(val, 500);
+  }
+  return val;
+}
+
 function pickTeamData(rawBody) {
   const picked = {};
   for (const field of ALLOWED_TEAM_FIELDS) {
     if (field in rawBody) {
       const val = rawBody[field];
-      if (typeof val === 'string') {
-        picked[field] = sanitizeInput(val, ['bio', 'shortBio', 'quote'].includes(field) ? 3000 : 500);
-      } else if (field === 'slug' && typeof val === 'string') {
+      if (field === 'slug' && typeof val === 'string') {
         picked[field] = sanitizeSlug(val);
+      } else if (field === 'avatar' && typeof val === 'string') {
+        picked[field] = sanitizeTeamUrl(val);
+      } else if (typeof val === 'string') {
+        picked[field] = sanitizeInput(val, ['bio', 'shortBio', 'quote'].includes(field) ? 3000 : 500);
       } else if (field === 'rolesTypewriter' && Array.isArray(val)) {
         picked[field] = val.map(r => sanitizeInput(String(r), 100)).filter(Boolean);
       } else if (field === 'skills' && Array.isArray(val)) {
-        picked[field] = val; // Can be categorized objects or strings
+        picked[field] = sanitizeNestedTeamUrls(val);
       } else if (['socials', 'contact', 'education'].includes(field) && typeof val === 'object' && val !== null) {
-        picked[field] = val;
+        picked[field] = sanitizeNestedTeamUrls(val);
       } else if (['journey', 'stats'].includes(field) && Array.isArray(val)) {
-        picked[field] = val;
+        picked[field] = sanitizeNestedTeamUrls(val);
       } else if (field === 'order') {
         picked[field] = parseInt(val, 10) || 0;
       } else {
-        picked[field] = val;
+        picked[field] = typeof val === 'object' && val !== null ? sanitizeNestedTeamUrls(val) : val;
       }
     }
   }

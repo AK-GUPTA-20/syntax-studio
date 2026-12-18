@@ -75,7 +75,24 @@ export const validateContactInput = [
     .isBoolean().withMessage('Terms acceptance must be a boolean value'),
   body('estimateDetails')
     .optional({ values: 'null' })
-    .isObject().withMessage('Estimate details must be an object'),
+    .isObject().withMessage('Estimate details must be an object')
+    .custom((val) => {
+      if (val.projectTypeId !== undefined && typeof val.projectTypeId !== 'string') {
+        throw new Error('Invalid estimate project type ID');
+      }
+      if (val.timelineId !== undefined && typeof val.timelineId !== 'string') {
+        throw new Error('Invalid estimate timeline ID');
+      }
+      if (val.selectedFeatures !== undefined) {
+        if (!Array.isArray(val.selectedFeatures) || val.selectedFeatures.length > 25) {
+          throw new Error('Invalid estimate feature selection');
+        }
+      }
+      if (val.finalEstimate !== undefined && (!Number.isFinite(Number(val.finalEstimate)) || Number(val.finalEstimate) < 0)) {
+        throw new Error('Invalid estimate amount');
+      }
+      return true;
+    }),
 
   (req, res, next) => {
     const errors = validationResult(req);

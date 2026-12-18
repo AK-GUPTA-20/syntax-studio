@@ -25,6 +25,16 @@ function useNativeDialogSync({
   closeOnEscape,
 }) {
   const pressedOutsideRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  const openRef = useRef(open);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -60,22 +70,26 @@ function useNativeDialogSync({
     if (!dialog) return;
 
     const handleCancel = (e) => {
+      // Ignore bubbling 'cancel' events from nested controls such as <input type="file">
+      if (e.target !== dialog) return;
       if (!closeOnEscape) {
         e.preventDefault();
         return;
       }
       e.preventDefault();
-      onClose?.();
+      onCloseRef.current?.();
     };
 
-    const handleClose = () => {
+    const handleClose = (e) => {
+      if (e.target !== dialog) return;
       dialog.returnValue = '';
-      if (open) {
-        onClose?.();
+      if (openRef.current) {
+        onCloseRef.current?.();
       }
     };
 
     const isOutside = (e) => {
+      if (e.clientX === 0 && e.clientY === 0) return false;
       const rect = dialog.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return false;
       return (
@@ -93,7 +107,7 @@ function useNativeDialogSync({
     const handlePointerUp = (e) => {
       if (closeOnBackdrop && pressedOutsideRef.current && isOutside(e)) {
         pressedOutsideRef.current = false;
-        onClose?.();
+        onCloseRef.current?.();
       } else {
         pressedOutsideRef.current = false;
       }
@@ -110,7 +124,7 @@ function useNativeDialogSync({
       dialog.removeEventListener('pointerdown', handlePointerDown);
       dialog.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [dialogRef, open, onClose, closeOnBackdrop, closeOnEscape]);
+  }, [dialogRef, closeOnBackdrop, closeOnEscape]);
 }
 
 /**
@@ -142,11 +156,7 @@ export function Modal({
     closeOnEscape,
   });
 
-  const closedByAttr = !closeOnEscape
-    ? 'none'
-    : closeOnBackdrop
-    ? 'any'
-    : 'closerequest';
+  const closedByAttr = closeOnEscape ? 'closerequest' : 'none';
 
   return (
     <dialog
@@ -165,12 +175,12 @@ export function Modal({
             <div className="flex items-start justify-between gap-4 px-5 py-4 sm:px-6 border-b border-border bg-surface">
               <div className="min-w-0">
                 {title && (
-                  <h1
+                  <h2
                     id={titleId}
                     className="font-display text-lg font-bold text-ink tracking-tight"
                   >
                     {title}
-                  </h1>
+                  </h2>
                 )}
                 {description && (
                   <p id={descId} className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed">
@@ -302,11 +312,7 @@ export function SlideOverSheet({
     closeOnEscape,
   });
 
-  const closedByAttr = !closeOnEscape
-    ? 'none'
-    : closeOnBackdrop
-    ? 'any'
-    : 'closerequest';
+  const closedByAttr = closeOnEscape ? 'closerequest' : 'none';
 
   const sideMargin = side === 'left' ? 'mr-auto ml-0' : 'ml-auto mr-0';
 
@@ -329,12 +335,12 @@ export function SlideOverSheet({
           <div className="flex items-start justify-between gap-4 px-5 py-4 sm:px-6 border-b border-border bg-surface">
             <div className="min-w-0">
               {title && (
-                <h1
+                <h2
                   id={titleId}
                   className="font-display text-lg font-bold text-ink tracking-tight"
                 >
                   {title}
-                </h1>
+                </h2>
               )}
               {description && (
                 <p id={descId} className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed">

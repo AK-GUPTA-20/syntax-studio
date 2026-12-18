@@ -137,6 +137,12 @@ export const updateBlogPost = async (req, res, next) => {
   try {
     const { id } = req.params;
     const cleanData = pickBlogData(req.body);
+    if (cleanData.slug) {
+      const existingBySlug = await blogService.getByField('slug', cleanData.slug);
+      if (existingBySlug && existingBySlug.id !== id) {
+        return ApiResponse.error(res, `Post with slug '${cleanData.slug}' already exists`, null, 409);
+      }
+    }
     const updated = await blogService.update(id, cleanData);
     if (!updated) {
       return ApiResponse.error(res, `Blog post with id '${id}' not found`, null, 404);

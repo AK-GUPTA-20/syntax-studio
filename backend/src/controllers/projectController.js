@@ -67,9 +67,10 @@ const URL_FIELDS = new Set([
 ]);
 
 function sanitizeProjectUrl(val) {
-  const cleaned = sanitizeInput(String(val), 1000);
-  // Strip dangerous schemes like data: or file: in addition to javascript:/vbscript:
-  return cleaned.replace(/^\s*(data|file|blob)\s*:/gi, '');
+  const cleaned = sanitizeInput(String(val ?? ''), 1000)
+    .replace(/[\u0000-\u001F\u007F]/g, '');
+  // Strip dangerous schemes including javascript:/vbscript:/data:/file:/blob:
+  return cleaned.replace(/^\s*(javascript|vbscript|data|file|blob)\s*:/gi, '');
 }
 
 function pickProjectData(rawBody) {

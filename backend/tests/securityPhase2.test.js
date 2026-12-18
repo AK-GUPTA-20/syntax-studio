@@ -445,15 +445,14 @@ test('API negative security tests: HPP, NoSQL injection, Prototype Pollution, SS
   assert.equal(nosqlQueryNext, false);
   assert.equal(nosqlQueryRes.statusCode, 400);
 
-  // 2b. NoSQL injection & prototype pollution in body stripped cleanly
+  // 2b. NoSQL injection & prototype pollution in body is rejected fail-closed with 400
   const maliciousPayload = JSON.parse('{"email":{"$gt":""},"__proto__":{"polluted":true},"name":"Test"}');
   const nosqlReq = { body: maliciousPayload, query: {}, params: {}, headers: {}, ip: '127.0.0.1', originalUrl: '/api/contact' };
   const nosqlRes = createMockRes();
   let nosqlNext = false;
   noSqlInjectionSanitizer(nosqlReq, nosqlRes, () => { nosqlNext = true; });
-  assert.equal(nosqlNext, true);
-  assert.equal('$gt' in (nosqlReq.body.email || {}), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(nosqlReq.body, '__proto__'), false);
+  assert.equal(nosqlNext, false);
+  assert.equal(nosqlRes.statusCode, 400);
   assert.equal(Object.prototype.polluted, undefined);
 
   // 3. SSRF blocks metadata, loopback, private subnets

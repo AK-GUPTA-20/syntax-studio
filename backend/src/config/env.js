@@ -69,7 +69,7 @@ const hasValidBcryptHash = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(adminPass
 export const config = {
   port: parseInt(process.env.PORT, 10) || 5000,
   nodeEnv,
-  clientUrl: (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, ''),
+  clientUrl: ((process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0] || 'http://localhost:5173').trim().replace(/\/+$/, ''),
   adminSecretKey,
   jwtSecret,
   adminPasswordHash,

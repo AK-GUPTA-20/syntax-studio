@@ -4,7 +4,7 @@ import { ArrowUpRight, ExternalLink, Globe, AlertTriangle, Star } from 'lucide-r
 import { SafeExternalLink, safeWindowOpen } from '../utils/security';
 import { optimizeImageUrl } from '../utils/seoHelpers';
 
-export default function ProjectCard({ project }) {
+export default function ProjectCard({ project, priority = false }) {
   const navigate = useNavigate();
   const {
     slug,
@@ -33,7 +33,7 @@ export default function ProjectCard({ project }) {
   };
 
   const displayImage = optimizeImageUrl(
-    coverImage || 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80',
+    coverImage || '/images/og-projects.png',
     { width: 800, height: 420, quality: 80 }
   );
 
@@ -107,11 +107,12 @@ export default function ProjectCard({ project }) {
           alt={title}
           width={800}
           height={420}
-          loading="lazy"
+          loading={priority ? 'eager' : 'lazy'}
+          {...(priority ? { fetchpriority: 'high' } : {})}
           decoding="async"
           onError={(e) => {
             e.currentTarget.onerror = null;
-            e.currentTarget.src = 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80';
+            e.currentTarget.src = '/images/og-projects.png';
           }}
           className="w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover/img:scale-105"
         />

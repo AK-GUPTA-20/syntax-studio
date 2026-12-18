@@ -8,7 +8,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   ShieldCheck,
-  Sparkles,
+  Search,
 } from 'lucide-react';
 import { getSettings } from '../api/client';
 import { SNAPPY_SPRING } from '../motion/variants';
@@ -88,7 +88,7 @@ export default function Navbar() {
         }`}
       >
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-700 text-white dark:bg-[#0B0F14] dark:text-[#E8A33D] font-mono text-[10px] font-semibold tracking-wide shrink-0">
-          <Sparkles size={11} strokeWidth={2} aria-hidden="true" />
+          <ShieldCheck size={11} strokeWidth={2} aria-hidden="true" />
           <span>Free Audit</span>
         </span>
         <span className="hidden sm:inline-block text-emerald-900/85 dark:text-[#0B0F14]/90 font-medium">
@@ -118,7 +118,7 @@ export default function Navbar() {
             to="/"
             className="flex items-center gap-2.5 text-base tracking-tight hover:opacity-90 transition-opacity shrink-0 group"
           >
-            <div className="w-8 h-8 rounded-xl bg-emerald-700 border border-emerald-800 group-hover:bg-emerald-800 text-white dark:bg-[#1A2230] dark:border-[#26303F] dark:group-hover:border-[#E8A33D]/60 dark:text-[#E8A33D] flex items-center justify-center shadow-emerald-sm dark:shadow-none transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-[#1A2230] border border-[#26303F] group-hover:border-[#E8A33D]/60 text-[#E8A33D] flex items-center justify-center shadow-sm transition-colors">
               <Terminal size={16} strokeWidth={1.9} aria-hidden="true" />
             </div>
             <span className="font-display font-bold text-lg text-ink whitespace-nowrap tracking-tight">
@@ -184,8 +184,18 @@ export default function Navbar() {
             </div>
           </nav>
 
-          {/* CTA, ThemeToggle & Admin Links */}
+          {/* CTA, Command Palette, ThemeToggle & Admin Links */}
           <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('syntax-open-command-palette'))}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-surface hover:border-emerald-300 hover:text-emerald-700 dark:hover:border-[#5FC8C8]/50 dark:hover:text-[#5FC8C8] text-ink-muted text-xs font-mono transition-colors btn-micro shadow-sm"
+              title="Search or jump to page (Ctrl/Cmd+K)"
+              aria-label="Open quick command palette"
+            >
+              <Search size={14} strokeWidth={1.75} aria-hidden="true" />
+              <kbd className="text-[11px] font-mono opacity-80">⌘K</kbd>
+            </button>
             <ThemeToggle size="sm" />
             <Link
               viewTransition
@@ -220,6 +230,14 @@ export default function Navbar() {
 
           {/* Mobile & Tablet Menu Button */}
           <div className="flex items-center gap-1.5 lg:hidden shrink-0">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('syntax-open-command-palette'))}
+              className="p-2 rounded-lg border border-border bg-surface text-ink-muted hover:text-emerald-700 dark:hover:text-[#5FC8C8] btn-micro"
+              aria-label="Open quick command search"
+            >
+              <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
             <ThemeToggle size="sm" />
             <Link
               viewTransition

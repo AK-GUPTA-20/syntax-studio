@@ -63,8 +63,9 @@ export function csrfProtection(req, res, next) {
   }
 
   // 3. Double-submit CSRF token enforcement for cookie-authenticated sessions
+  // Never bypass CSRF checks when a cookie is sent alongside an Authorization header
   const hasSessionCookie = Boolean(getAdminTokenFromCookies(req));
-  if (hasSessionCookie && !req.headers.authorization) {
+  if (hasSessionCookie) {
     const csrfCookie = getCsrfTokenFromCookies(req);
     const csrfHeader = req.headers['x-csrf-token'];
     if (!safeCompareTokens(csrfCookie, typeof csrfHeader === 'string' ? csrfHeader.trim() : '')) {

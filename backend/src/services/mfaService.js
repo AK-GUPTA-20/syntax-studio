@@ -21,12 +21,26 @@ const TOTP_DIGITS = 6;
 const MAX_CHALLENGE_ATTEMPTS = 5;
 const MAX_ACCOUNT_MFA_ATTEMPTS = 12;
 const ACCOUNT_MFA_LOCK_WINDOW_SEC = 15 * 60;
+const MAX_PASSWORD_ATTEMPTS = 10;
+const PASSWORD_LOCK_WINDOW_SEC = 15 * 60;
 const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-// Track failed MFA verification attempts per challenge token JTI & per account (local dev fallback)
+// Track failed MFA verification attempts & password attempts (local dev/test fallback)
 const challengeFailures = new Map();
 const accountMfaFailures = new Map();
+const passwordFailures = new Map();
 const MAX_TRACKED_CHALLENGES = 1000;
+
+// Process-level mutex serializes MFA read-modify-write operations in-memory / MockFirestore
+let mfaMutexTail = Promise.resolve();
+async function withMfaMutex(fn) {
+  const run = mfaMutexTail.then(() => fn(), () => fn());
+  mfaMutexTail = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
 
 function deriveMfaKey() {
   const masterKey = config.adminSecretKey || config.jwtSecret;
@@ -234,6 +248,44 @@ export async function clearChallengeState(jti, expSeconds, accountId = 'admin_pr
   }
 }
 
+export async function checkPasswordLockout(accountId = 'admin_primary') {
+  if (isRedisConfigured() || isRedisMandatory()) {
+    const count = await redisGetInt(`auth:pwd:${accountId}`);
+    return { locked: count >= MAX_PASSWORD_ATTEMPTS, attempts: count };
+  }
+
+  const now = Date.now();
+  const entry = passwordFailures.get(accountId);
+  if (!entry || entry.expiresAt <= now) {
+    if (entry) passwordFailures.delete(accountId);
+    return { locked: false, attempts: 0 };
+  }
+  return { locked: entry.attempts >= MAX_PASSWORD_ATTEMPTS, attempts: entry.attempts };
+}
+
+export async function recordPasswordFailure(accountId = 'admin_primary') {
+  if (isRedisConfigured() || isRedisMandatory()) {
+    const attempts = await redisIncrWithExpiry(`auth:pwd:${accountId}`, PASSWORD_LOCK_WINDOW_SEC);
+    return { attempts, locked: attempts >= MAX_PASSWORD_ATTEMPTS };
+  }
+
+  const now = Date.now();
+  const entry = passwordFailures.get(accountId);
+  const attempts = entry && entry.expiresAt > now ? entry.attempts + 1 : 1;
+  passwordFailures.set(accountId, {
+    attempts,
+    expiresAt: now + PASSWORD_LOCK_WINDOW_SEC * 1000,
+  });
+  return { attempts, locked: attempts >= MAX_PASSWORD_ATTEMPTS };
+}
+
+export async function clearPasswordFailures(accountId = 'admin_primary') {
+  passwordFailures.delete(accountId);
+  if (isRedisConfigured() || isRedisMandatory()) {
+    await redisDel(`auth:pwd:${accountId}`);
+  }
+}
+
 async function readPrimaryRecord() {
   try {
     return await mfaDb.getById(PRIMARY_MFA_DOC_ID);
@@ -248,6 +300,39 @@ async function savePrimaryRecord(data) {
     return mfaDb.update(PRIMARY_MFA_DOC_ID, data);
   }
   return mfaDb.create({ ...data, id: PRIMARY_MFA_DOC_ID });
+}
+
+/**
+ * Atomically reads and updates the primary MFA record. Uses Firestore transactions when available
+ * and serializes access via an in-process mutex to eliminate TOCTOU replay/recovery-code races.
+ */
+async function updatePrimaryRecordAtomic(mutator) {
+  return withMfaMutex(async () => {
+    const db = mfaDb.db;
+    if (db && typeof db.runTransaction === 'function') {
+      return db.runTransaction(async (tx) => {
+        const docRef = db.collection('adminMfaConfig').doc(PRIMARY_MFA_DOC_ID);
+        const snap = await tx.get(docRef);
+        const current = snap.exists ? { id: snap.id, ...snap.data() } : null;
+        const nextUpdate = await mutator(current);
+        if (nextUpdate && typeof nextUpdate === 'object') {
+          if (snap.exists) {
+            tx.update(docRef, nextUpdate);
+          } else {
+            tx.set(docRef, nextUpdate);
+          }
+        }
+        return nextUpdate;
+      });
+    }
+
+    const current = await readPrimaryRecord();
+    const nextUpdate = await mutator(current);
+    if (nextUpdate && typeof nextUpdate === 'object') {
+      await savePrimaryRecord(nextUpdate);
+    }
+    return nextUpdate;
+  });
 }
 
 /**
@@ -267,6 +352,7 @@ export async function getMfaStatus() {
     remainingRecoveryCodes: enrolled ? recoveryHashes.length : 0,
     pendingSetup: Boolean(!enrolled && record?.pendingEncryptedSecret),
     webAuthnSupported: false,
+    sessionInvalidatedBefore: Number(record?.sessionInvalidatedBefore || 0),
   };
 }
 
@@ -319,145 +405,160 @@ export async function startMfaEnrollment() {
  * Confirms pending TOTP enrollment with a live authenticator code, activates MFA, and returns one-time recovery codes.
  */
 export async function confirmMfaEnrollment(code) {
-  const record = await readPrimaryRecord();
-  if (!record?.pendingEncryptedSecret) {
-    const err = new Error('No pending MFA setup found. Start MFA enrollment first.');
-    err.status = 400;
-    throw err;
-  }
+  let result = null;
+  await updatePrimaryRecordAtomic(async (record) => {
+    if (!record?.pendingEncryptedSecret) {
+      const err = new Error('No pending MFA setup found. Start MFA enrollment first.');
+      err.status = 400;
+      throw err;
+    }
 
-  const secretBase32 = decryptSecret(record.pendingEncryptedSecret);
-  const check = validateTotpToken(secretBase32, code, null);
-  if (!check.valid) {
-    const err = new Error(check.reason);
-    err.status = 401;
-    throw err;
-  }
+    const secretBase32 = decryptSecret(record.pendingEncryptedSecret);
+    const check = validateTotpToken(secretBase32, code, null);
+    if (!check.valid) {
+      const err = new Error(check.reason);
+      err.status = 401;
+      throw err;
+    }
 
-  const recoveryCodes = generateRecoveryCodes(8);
-  const recoveryCodeHashes = recoveryCodes.map((c) => hashRecoveryCode(c));
+    const recoveryCodes = generateRecoveryCodes(8);
+    const recoveryCodeHashes = recoveryCodes.map((c) => hashRecoveryCode(c));
 
-  await savePrimaryRecord({
-    enabled: true,
-    encryptedSecret: record.pendingEncryptedSecret,
-    pendingEncryptedSecret: '',
-    pendingCreatedAt: '',
-    recoveryCodeHashes,
-    lastAcceptedStep: check.matchedStep,
-    enrolledAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    result = {
+      enabled: true,
+      recoveryCodes,
+      remainingRecoveryCodes: recoveryCodes.length,
+    };
+
+    return {
+      enabled: true,
+      encryptedSecret: record.pendingEncryptedSecret,
+      pendingEncryptedSecret: '',
+      pendingCreatedAt: '',
+      recoveryCodeHashes,
+      lastAcceptedStep: check.matchedStep,
+      enrolledAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
   });
 
-  return {
-    enabled: true,
-    recoveryCodes,
-    remainingRecoveryCodes: recoveryCodes.length,
-  };
+  return result;
 }
 
 /**
  * Verifies either a 6-digit TOTP code (with replay protection) OR a one-time recovery code.
  */
 export async function verifyMfaAssertion({ code, recoveryCode }) {
-  const record = await readPrimaryRecord();
-  if (!record?.enabled || !record?.encryptedSecret) {
-    const err = new Error('Admin MFA is not enrolled.');
-    err.status = 400;
-    throw err;
-  }
-
-  if (recoveryCode && typeof recoveryCode === 'string' && recoveryCode.trim()) {
-    const normalized = normalizeRecoveryCode(recoveryCode);
-    if (normalized.length < 8) {
-      return { valid: false, reason: 'Invalid recovery code format.' };
+  let outcome = null;
+  await updatePrimaryRecordAtomic(async (record) => {
+    if (!record?.enabled || !record?.encryptedSecret) {
+      const err = new Error('Admin MFA is not enrolled.');
+      err.status = 400;
+      throw err;
     }
-    const candidateHash = hashRecoveryCode(normalized);
+
+    if (recoveryCode && typeof recoveryCode === 'string' && recoveryCode.trim()) {
+      const normalized = normalizeRecoveryCode(recoveryCode);
+      if (normalized.length < 8) {
+        outcome = { valid: false, reason: 'Invalid recovery code format.' };
+        return null;
+      }
+      const candidateHash = hashRecoveryCode(normalized);
+      const existingHashes = Array.isArray(record.recoveryCodeHashes) ? record.recoveryCodeHashes : [];
+      const matchIndex = existingHashes.findIndex((storedHash) => {
+        if (typeof storedHash !== 'string' || storedHash.length !== candidateHash.length) return false;
+        return crypto.timingSafeEqual(Buffer.from(storedHash), Buffer.from(candidateHash));
+      });
+
+      if (matchIndex === -1) {
+        outcome = { valid: false, reason: 'Invalid or already-used recovery code.' };
+        return null;
+      }
+
+      const updatedHashes = existingHashes.filter((_, idx) => idx !== matchIndex);
+      outcome = {
+        valid: true,
+        method: 'recovery_code',
+        remainingRecoveryCodes: updatedHashes.length,
+      };
+      return {
+        recoveryCodeHashes: updatedHashes,
+        lastRecoveryUsedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    const secretBase32 = decryptSecret(record.encryptedSecret);
+    const totpResult = validateTotpToken(secretBase32, code, record.lastAcceptedStep);
+    if (!totpResult.valid) {
+      outcome = totpResult;
+      return null;
+    }
+
     const existingHashes = Array.isArray(record.recoveryCodeHashes) ? record.recoveryCodeHashes : [];
-    const matchIndex = existingHashes.findIndex((storedHash) => {
-      if (typeof storedHash !== 'string' || storedHash.length !== candidateHash.length) return false;
-      return crypto.timingSafeEqual(Buffer.from(storedHash), Buffer.from(candidateHash));
-    });
-
-    if (matchIndex === -1) {
-      return { valid: false, reason: 'Invalid or already-used recovery code.' };
-    }
-
-    const updatedHashes = existingHashes.filter((_, idx) => idx !== matchIndex);
-    await savePrimaryRecord({
-      recoveryCodeHashes: updatedHashes,
-      lastRecoveryUsedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    });
-
-    return {
+    outcome = {
       valid: true,
-      method: 'recovery_code',
-      remainingRecoveryCodes: updatedHashes.length,
+      method: 'totp',
+      remainingRecoveryCodes: existingHashes.length,
     };
-  }
-
-  const secretBase32 = decryptSecret(record.encryptedSecret);
-  const totpResult = validateTotpToken(secretBase32, code, record.lastAcceptedStep);
-  if (!totpResult.valid) {
-    return totpResult;
-  }
-
-  await savePrimaryRecord({
-    lastAcceptedStep: totpResult.matchedStep,
-    lastVerifiedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    return {
+      lastAcceptedStep: totpResult.matchedStep,
+      lastVerifiedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
   });
 
-  const existingHashes = Array.isArray(record.recoveryCodeHashes) ? record.recoveryCodeHashes : [];
-  return {
-    valid: true,
-    method: 'totp',
-    remainingRecoveryCodes: existingHashes.length,
-  };
+  return outcome;
 }
 
 /**
  * Rotates all one-time recovery codes (requires step-up authentication at controller/middleware layer).
  */
 export async function regenerateRecoveryCodes() {
-  const record = await readPrimaryRecord();
-  if (!record?.enabled || !record?.encryptedSecret) {
-    const err = new Error('Admin MFA must be enrolled before regenerating recovery codes.');
-    err.status = 400;
-    throw err;
-  }
+  let result = null;
+  await updatePrimaryRecordAtomic(async (record) => {
+    if (!record?.enabled || !record?.encryptedSecret) {
+      const err = new Error('Admin MFA must be enrolled before regenerating recovery codes.');
+      err.status = 400;
+      throw err;
+    }
 
-  const recoveryCodes = generateRecoveryCodes(8);
-  const recoveryCodeHashes = recoveryCodes.map((c) => hashRecoveryCode(c));
+    const recoveryCodes = generateRecoveryCodes(8);
+    const recoveryCodeHashes = recoveryCodes.map((c) => hashRecoveryCode(c));
 
-  await savePrimaryRecord({
-    recoveryCodeHashes,
-    updatedAt: new Date().toISOString(),
+    result = {
+      recoveryCodes,
+      remainingRecoveryCodes: recoveryCodes.length,
+    };
+
+    return {
+      recoveryCodeHashes,
+      updatedAt: new Date().toISOString(),
+    };
   });
 
-  return {
-    recoveryCodes,
-    remainingRecoveryCodes: recoveryCodes.length,
-  };
+  return result;
 }
 
 /**
  * Resets MFA configuration so the admin must immediately re-enroll on next login.
- * Requires step-up verification.
+ * Also sets sessionInvalidatedBefore so every previously issued session is invalidated globally.
  */
 export async function resetMfaConfig() {
-  await savePrimaryRecord({
+  const nowMs = Date.now();
+  await updatePrimaryRecordAtomic(async () => ({
     enabled: false,
     encryptedSecret: '',
     pendingEncryptedSecret: '',
     pendingCreatedAt: '',
     recoveryCodeHashes: [],
     lastAcceptedStep: null,
+    sessionInvalidatedBefore: nowMs,
     resetAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-  });
+  }));
 
-  return { enabled: false };
+  return { enabled: false, sessionInvalidatedBefore: nowMs };
 }
 
 /**
@@ -466,6 +567,7 @@ export async function resetMfaConfig() {
 export async function clearMfaForTest() {
   challengeFailures.clear();
   accountMfaFailures.clear();
+  passwordFailures.clear();
   try {
     await mfaDb.delete(PRIMARY_MFA_DOC_ID);
   } catch {

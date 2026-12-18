@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
-import { useSearchParams, useLocation } from 'react-router-dom';
+import { useSearchParams, useLocation, Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Mail,
@@ -48,6 +48,7 @@ import {
   sendPhoneOtp,
   confirmPhoneOtp,
   getCurrentUserIdToken,
+  signOutFirebaseAuth,
 } from '../firebase/firebaseClient';
 import { onAuthStateChanged } from 'firebase/auth';
 import { Badge, Button, Card, useToast } from '../components/ui';
@@ -60,32 +61,41 @@ const STEPS = [
 ];
 
 const STATS = [
-  { value: '50+', label: 'Projects Delivered', icon: Award },
+  { value: 'Custom', label: 'Production Code', icon: Award },
   { value: '24h', label: 'Response SLA', icon: Clock },
   { value: '100%', label: 'IP Ownership', icon: GitBranch },
-  { value: '30d', label: 'Launch Warranty', icon: ShieldCheck },
+  { value: '14d', label: 'Launch Warranty', icon: ShieldCheck },
 ];
 
 const PROCESS_STEPS = [
   { num: '01', title: 'Brief & Discovery', desc: 'We analyze your requirements and ask targeted technical questions.' },
   { num: '02', title: 'Scope & Estimate', desc: 'You receive a detailed scope document with timeline and pricing.' },
   { num: '03', title: 'Build & Iterate', desc: 'Development with weekly milestones and live preview deployments.' },
-  { num: '04', title: 'Launch & Handoff', desc: 'Production deployment, code repo transfer, and 30-day warranty.' },
+  { num: '04', title: 'Launch & Handoff', desc: 'Production deployment, code repo transfer, and 14-day warranty.' },
 ];
 
 const FIREBASE_TEST_NUMBERS = ['+919876543210', '+919027278481', '+919999999999'];
 
-function StepIndicator({ currentStep }) {
+function StepIndicator({ currentStep, onSelectStep, canNavigateTo }) {
   const shouldReduceMotion = useReducedMotion();
   return (
-    <div className="flex items-center justify-center gap-0 mb-6 sm:mb-8 select-none max-w-full overflow-hidden px-1">
+    <div className="flex items-center justify-center gap-0 mb-6 sm:mb-8 select-none max-w-full overflow-hidden px-1" role="navigation" aria-label="Inquiry steps">
       {STEPS.map((step, idx) => {
         const Icon = step.icon;
         const isActive = currentStep === step.id;
         const isDone = currentStep > step.id;
+        const clickable = typeof canNavigateTo === 'function' ? canNavigateTo(step.id) : isDone;
         return (
           <React.Fragment key={step.id}>
-            <div className="flex flex-col items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={!clickable && !isActive}
+              onClick={() => clickable && !isActive && onSelectStep?.(step.id)}
+              aria-current={isActive ? 'step' : undefined}
+              className={`flex flex-col items-center gap-1.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-xl px-1 py-0.5 ${
+                clickable && !isActive ? 'cursor-pointer' : isActive ? 'cursor-default' : 'cursor-not-allowed opacity-75'
+              }`}
+            >
               <motion.div
                 animate={{ scale: !shouldReduceMotion && isActive ? 1.07 : 1 }}
                 transition={shouldReduceMotion ? { duration: 0 } : SNAPPY_SPRING}
@@ -114,7 +124,7 @@ function StepIndicator({ currentStep }) {
               >
                 {step.label}
               </span>
-            </div>
+            </button>
             {idx < STEPS.length - 1 && (
               <div className="w-5 xs:w-8 sm:w-16 h-[2px] mx-0.5 sm:mx-1.5 mb-1 sm:mb-6 rounded bg-border overflow-hidden shrink">
                 <motion.div
@@ -188,7 +198,7 @@ function StatusBadge({ verified, label }) {
 }
 
 export default function ContactPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
   const toast = useToast();
@@ -277,7 +287,19 @@ export default function ContactPage() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem('syntax_contact_draft_v1', JSON.stringify(formData));
+      const hasDraftContent = Boolean(
+        formData.name.trim() ||
+        formData.email.trim() ||
+        formData.company.trim() ||
+        formData.phone.trim() ||
+        formData.code.trim() ||
+        formData.message.trim()
+      );
+      if (hasDraftContent) {
+        sessionStorage.setItem('syntax_contact_draft_v1', JSON.stringify(formData));
+      } else {
+        sessionStorage.removeItem('syntax_contact_draft_v1');
+      }
     } catch {
       /* ignore storage quota errors */
     }
@@ -375,13 +397,13 @@ export default function ContactPage() {
       setFormData((p) => ({ ...p, email: decoded }));
       setEmailSuccess('Email verified successfully! You can now submit your inquiry.');
       setEmailError(null);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      setSearchParams({}, { replace: true });
     } else if (errorParam) {
       setEmailError(decodeURIComponent(errorParam));
       if (emailParam) setFormData((p) => ({ ...p, email: decodeURIComponent(emailParam) }));
-      window.history.replaceState({}, document.title, window.location.pathname);
+      setSearchParams({}, { replace: true });
     }
-  }, [searchParams]);
+  }, [searchParams, setSearchParams]);
 
   // Subscribe once to Firebase Auth state (reads current phone via phoneRef)
   useEffect(() => {
@@ -874,6 +896,8 @@ export default function ContactPage() {
       setEmailOtpSent(false);
       setEmailSuccess(null);
       setStep(1);
+      await signOutFirebaseAuth();
+      resetRecaptchaVerifier('recaptcha-container');
       try {
         localStorage.removeItem('syntax_contact_draft');
         sessionStorage.removeItem('syntax_contact_draft_v1');
@@ -1003,7 +1027,19 @@ export default function ContactPage() {
                 </div>
 
                 <div className="px-3 sm:px-8 pt-4 sm:pt-5">
-                  <StepIndicator currentStep={step} />
+                  <StepIndicator
+                    currentStep={step}
+                    onSelectStep={(targetStep) => {
+                      setErrorMessage(null);
+                      setStep(targetStep);
+                    }}
+                    canNavigateTo={(targetStep) =>
+                      targetStep <= step ||
+                      (targetStep === 2 && canProceedStep1) ||
+                      (targetStep === 3 && canProceedStep1 && canProceedStep2) ||
+                      (targetStep === 4 && canProceedStep1 && canProceedStep2 && canProceedStep3)
+                    }
+                  />
                 </div>
 
                 {/* Promo Banner */}
@@ -1619,6 +1655,7 @@ export default function ContactPage() {
                                 name="message"
                                 required
                                 rows={5}
+                                maxLength={3000}
                                 value={formData.message}
                                 onChange={handleChange}
                                 onBlur={() => handleBlur('message')}
@@ -1676,14 +1713,69 @@ export default function ContactPage() {
                                 </div>
                               </div>
                               {isEmailVerified ? (
-                                <p className="text-xs font-mono text-emerald-800 dark:text-[#6FCF97] flex items-center gap-1.5">
-                                  <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                                  {verifiedEmail}
+                                <p className="text-xs font-mono text-emerald-800 dark:text-[#6FCF97] flex items-center gap-1.5 break-all">
+                                  <CheckCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>{verifiedEmail}</span>
                                 </p>
                               ) : (
-                                <p className="text-xs font-mono text-ink-muted">
-                                  Go back to Step 1 to verify your email address.
-                                </p>
+                                <div className="space-y-2.5">
+                                  <div className="flex items-center justify-between gap-2 text-xs font-mono text-ink-muted">
+                                    <span className="truncate">{formData.email || 'No email entered'}</span>
+                                    <Button
+                                      type="button"
+                                      variant="soft"
+                                      size="sm"
+                                      onClick={handleSendEmailVerification}
+                                      disabled={
+                                        emailSendingOtp ||
+                                        !formData.email ||
+                                        !emailValidation.isValid ||
+                                        emailTimer > 0
+                                      }
+                                      loading={emailSendingOtp}
+                                      className="font-mono shrink-0"
+                                    >
+                                      {emailTimer > 0 ? `${emailTimer}s` : emailOtpSent ? 'Resend' : 'Send Code'}
+                                    </Button>
+                                  </div>
+
+                                  {emailOtpSent && (
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        aria-label="Step 3 Email 6-digit OTP"
+                                        maxLength={6}
+                                        value={emailOtp}
+                                        onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                                        placeholder="6-digit OTP"
+                                        className="min-w-0 flex-1 px-3 py-2 rounded-lg bg-surface border border-border font-mono text-sm font-bold text-ink focus:border-emerald-600 dark:focus:border-[#E8A33D] outline-none tracking-widest text-center"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="primary"
+                                        size="sm"
+                                        loading={emailVerifyingOtp}
+                                        onClick={handleVerifyEmailOtp}
+                                        disabled={emailVerifyingOtp || emailOtp.length !== 6}
+                                        className="font-mono shrink-0"
+                                      >
+                                        Confirm
+                                      </Button>
+                                    </div>
+                                  )}
+
+                                  {emailError && (
+                                    <p className="text-[11px] font-mono text-red-700 dark:text-[#EF6E6E] break-words">
+                                      {emailError}
+                                    </p>
+                                  )}
+                                  {emailSuccess && (
+                                    <p className="text-[11px] font-mono text-emerald-700 dark:text-[#6FCF97] break-words">
+                                      {emailSuccess}
+                                    </p>
+                                  )}
+                                </div>
                               )}
                             </div>
 
@@ -1715,9 +1807,74 @@ export default function ContactPage() {
                                   {verifiedPhone}
                                 </p>
                               ) : (
-                                <p className="text-xs font-mono text-ink-muted">
-                                  Go back to Step 1 to verify your Indian mobile number.
-                                </p>
+                                <div className="space-y-2.5">
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="tel"
+                                      name="phone"
+                                      aria-label="Indian mobile number for verification"
+                                      value={formData.phone}
+                                      onChange={handleChange}
+                                      maxLength={15}
+                                      placeholder="+91 98765 43210"
+                                      className="min-w-0 flex-1 px-3 py-2 rounded-lg bg-surface border border-border font-mono text-xs text-ink focus:border-emerald-600 dark:focus:border-[#E8A33D] outline-none"
+                                    />
+                                    <Button
+                                      type="button"
+                                      variant={recaptchaSolved ? 'primary' : 'outline'}
+                                      size="sm"
+                                      onClick={handleSendPhoneOtp}
+                                      disabled={
+                                        phoneSendingOtp ||
+                                        !formData.phone ||
+                                        !phoneValidation.isValid ||
+                                        phoneTimer > 0
+                                      }
+                                      loading={phoneSendingOtp}
+                                      className="font-mono shrink-0"
+                                    >
+                                      {phoneTimer > 0 ? `${phoneTimer}s` : recaptchaSolved ? 'Send OTP' : 'Verify'}
+                                    </Button>
+                                  </div>
+
+                                  {step === 3 && !phoneOtpSent && phoneValidation.isValid && (
+                                    <div className="overflow-x-auto max-w-full">
+                                      <div id="recaptcha-container" className="origin-left scale-[0.78] sm:scale-90 min-h-[70px]" />
+                                    </div>
+                                  )}
+
+                                  {phoneOtpSent && (
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        aria-label="Step 3 Phone 6-digit OTP"
+                                        maxLength={6}
+                                        value={phoneOtp}
+                                        onChange={(e) => setPhoneOtp(e.target.value.replace(/\D/g, ''))}
+                                        placeholder="6-digit OTP"
+                                        className="min-w-0 flex-1 px-3 py-2 rounded-lg bg-surface border border-border font-mono text-sm font-bold text-ink focus:border-emerald-600 dark:focus:border-[#E8A33D] outline-none tracking-widest text-center"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="primary"
+                                        size="sm"
+                                        loading={phoneVerifyingOtp}
+                                        onClick={handleVerifyPhoneOtp}
+                                        disabled={phoneVerifyingOtp || phoneOtp.length !== 6}
+                                        className="font-mono shrink-0"
+                                      >
+                                        Confirm
+                                      </Button>
+                                    </div>
+                                  )}
+
+                                  {phoneError && (
+                                    <p className="text-[11px] font-mono text-red-700 dark:text-[#EF6E6E] break-words">
+                                      {phoneError}
+                                    </p>
+                                  )}
+                                </div>
                               )}
                             </div>
                           </div>
@@ -1738,8 +1895,8 @@ export default function ContactPage() {
                                 </>
                               ) : (
                                 <>
-                                  <strong>Verification required.</strong> Please go back and verify either
-                                  your Work Email or Indian Mobile Number before proceeding.
+                                  <strong>Verification required.</strong> Verify your Work Email or Indian
+                                  Mobile Number right above to unlock submission.
                                 </>
                               )}
                             </div>
@@ -1968,12 +2125,13 @@ export default function ContactPage() {
                     <p className="text-xs font-mono text-teal-700 dark:text-[#5FC8C8] font-semibold uppercase tracking-wider">
                       // Billing &amp; Payment Terms
                     </p>
-                    <a
-                      href="/services#payment-details"
+                    <Link
+                      viewTransition
+                      to="/services#payment-details"
                       className="text-xs font-mono text-emerald-700 dark:text-[#E8A33D] font-semibold hover:underline"
                     >
                       view_details() ↗
-                    </a>
+                    </Link>
                   </div>
                   {(settings.paymentDetails.milestoneBreakdown || []).length > 0 && (
                     <div className="space-y-1.5">
@@ -2046,7 +2204,7 @@ export default function ContactPage() {
                 { icon: Lock, title: '100% NDA Safe', sub: 'Strict Confidentiality' },
                 { icon: Clock, title: '<24h Response', sub: 'Direct Founder SLA' },
                 { icon: GitBranch, title: 'Day-1 Repo Transfer', sub: 'Full IP Ownership' },
-                { icon: ShieldCheck, title: '30-Day Warranty', sub: 'Post-Launch Support' },
+                { icon: ShieldCheck, title: '14-Day Warranty', sub: 'Post-Launch Support' },
               ].map(({ icon: Icon, title, sub }, idx) => (
                 <Reveal key={title} variant="fade-up" delayMs={200 + idx * 50}>
                   <Card variant="interactive" padding="sm" className="flex items-center gap-2.5 h-full">

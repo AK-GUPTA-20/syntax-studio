@@ -120,7 +120,7 @@ export default function HomePage() {
     async function loadHomeData() {
       try {
         const [projRes, teamRes, testRes, settRes] = await Promise.all([
-          getProjects({ featured: 'true' }),
+          getProjects(),
           getTeam(),
           getTestimonials(),
           getSettings().catch(() => null),
@@ -152,6 +152,7 @@ export default function HomePage() {
       : [];
 
   const top4PriorityProjects = [...projects]
+    .filter((p) => p.featured !== false)
     .sort((a, b) => (Number(a.priority) || 999) - (Number(b.priority) || 999))
     .slice(0, 4);
 
@@ -331,7 +332,7 @@ export default function HomePage() {
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="p-3 h-[76px] rounded-2xl bg-surface border border-border skeleton-shimmer"
+                      className="p-3 h-[76px] rounded-2xl bg-canvas-subtle dark:bg-[#1A2230] border border-border skeleton-shimmer"
                     />
                   ))}
                 </div>
@@ -526,7 +527,7 @@ export default function HomePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
               {top4PriorityProjects.map((project, i) => (
                 <Reveal key={project.id} variant="fade-up" delayMs={i * 90}>
-                  <ProjectCard project={project} />
+                  <ProjectCard project={project} priority={i < 2} />
                 </Reveal>
               ))}
             </div>

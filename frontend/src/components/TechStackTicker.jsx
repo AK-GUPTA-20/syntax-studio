@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 const TECH_ITEMS = [
-  { name: 'React 19', tag: 'UI Library', color: 'text-emerald-700 dark:text-[#5FC8C8]', icon: Code2 },
+  { name: 'React 18', tag: 'UI Library', color: 'text-emerald-700 dark:text-[#5FC8C8]', icon: Code2 },
   { name: 'TypeScript', tag: 'Type-Safe', color: 'text-teal-700 dark:text-[#5FC8C8]', icon: Terminal },
   { name: 'Next.js', tag: 'SSR & Edge', color: 'text-ink', icon: Globe },
   { name: 'Node.js & Express', tag: 'High-perf APIs', color: 'text-emerald-700 dark:text-[#6FCF97]', icon: Server },

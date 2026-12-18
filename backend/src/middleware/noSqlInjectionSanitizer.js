@@ -76,8 +76,7 @@ export function noSqlInjectionSanitizer(req, res, next) {
       status: 'BLOCKED',
       details: { threat: 'NoSQL Operator Injection detected in body', path: req.originalUrl }
     });
-    // Sanitize body in-place
-    req.body = cleanNoSqlKeys(req.body);
+    return ApiResponse.error(res, 'Malicious request payload detected. Request rejected.', null, 400);
   }
 
   next();

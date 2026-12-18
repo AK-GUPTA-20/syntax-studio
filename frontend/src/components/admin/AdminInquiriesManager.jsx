@@ -31,6 +31,9 @@ import {
 } from '../ui';
 
 function getVerificationBadge(inq) {
+  if (inq.verificationStatus === 'lead_capture' || inq.verificationMethod === 'lead_capture') {
+    return { label: 'Blueprint Lead', variant: 'amber' };
+  }
   if (inq.verificationMethod === 'both' || (inq.isPhoneVerified && inq.isEmailVerified)) {
     return { label: 'Phone & Email Verified', variant: 'emerald' };
   }
@@ -40,7 +43,15 @@ function getVerificationBadge(inq) {
   if (inq.verificationMethod === 'email' || inq.isEmailVerified) {
     return { label: 'Email Verified', variant: 'teal' };
   }
-  return { label: 'Firebase Verified', variant: 'teal' };
+  return { label: 'Verified', variant: 'teal' };
+}
+
+function escapeCsvCell(raw) {
+  let str = String(raw ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
 }
 
 function getStatusBadge(status) {
@@ -202,39 +213,40 @@ export default function AdminInquiriesManager({
     ];
 
     const rows = inquiries.map((i) => [
-      `"${i.id || ''}"`,
-      `"${i.createdAt ? new Date(i.createdAt).toISOString() : ''}"`,
-      `"${(i.name || '').replace(/"/g, '""')}"`,
-      `"${(i.email || '').replace(/"/g, '""')}"`,
-      `"${(i.phone || '').replace(/"/g, '""')}"`,
-      `"${(i.company || '').replace(/"/g, '""')}"`,
-      `"${(i.projectType || '').replace(/"/g, '""')}"`,
-      `"${(i.budget || '').replace(/"/g, '""')}"`,
-      `"${(i.timeline || '').replace(/"/g, '""')}"`,
-      `"${(i.status || 'unread').replace(/"/g, '""')}"`,
-      `"${(i.promoCode || i.code || '').replace(/"/g, '""')}"`,
-      `"${(i.verificationMethod || 'verified').replace(/"/g, '""')}"`,
-      `"${(i.message || '').replace(/"/g, '""')}"`,
-      `"${(i.notes || '').replace(/"/g, '""')}"`,
+      escapeCsvCell(i.id || ''),
+      escapeCsvCell(i.createdAt ? new Date(i.createdAt).toISOString() : ''),
+      escapeCsvCell(i.name || ''),
+      escapeCsvCell(i.email || ''),
+      escapeCsvCell(i.phone || ''),
+      escapeCsvCell(i.company || ''),
+      escapeCsvCell(i.projectType || ''),
+      escapeCsvCell(i.budget || ''),
+      escapeCsvCell(i.timeline || ''),
+      escapeCsvCell(i.status || 'unread'),
+      escapeCsvCell(i.promoCode || i.code || ''),
+      escapeCsvCell(i.verificationMethod || 'verified'),
+      escapeCsvCell(i.message || ''),
+      escapeCsvCell(i.notes || ''),
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvText = '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.href = url;
     link.setAttribute('download', `syntax_studio_inquiries_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const exportToJSON = () => {
     if (!inquiries.length) return;
-    const dataStr =
-      'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(inquiries, null, 2));
+    const blob = new Blob([JSON.stringify(inquiries, null, 2)], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.href = url;
     downloadAnchor.setAttribute(
       'download',
       `syntax_studio_inquiries_${new Date().toISOString().slice(0, 10)}.json`
@@ -242,6 +254,7 @@ export default function AdminInquiriesManager({
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const verificationFilters = useMemo(

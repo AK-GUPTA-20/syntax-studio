@@ -1,18 +1,19 @@
 import { ApiResponse } from '../utils/apiResponse.js';
 import { config } from '../config/env.js';
-import { safeLogger, sanitizeLogData } from '../utils/logSanitizer.js';
+import { safeLogger, sanitizeLogData, redactUrlQuerySecrets } from '../utils/logSanitizer.js';
 
 export const errorHandler = (err, req, res, next) => {
+  const safeUrl = redactUrlQuerySecrets(req.originalUrl || '');
   // Redact sensitive details from logged error
   const sanitizedErr = {
     message: err.message,
     stack: config.nodeEnv === 'development' ? err.stack : undefined,
-    url: req.originalUrl,
+    url: safeUrl,
     method: req.method,
     ip: req.ip
   };
 
-  safeLogger.error(`💥 [Error] ${req.method} ${req.originalUrl}:`, sanitizeLogData(sanitizedErr));
+  safeLogger.error(`💥 [Error] ${req.method} ${safeUrl}:`, sanitizeLogData(sanitizedErr));
 
   const statusCode = err.statusCode || (err.name === 'ValidationError' ? 400 : 500);
   
@@ -28,5 +29,6 @@ export const errorHandler = (err, req, res, next) => {
 };
 
 export const notFoundHandler = (req, res) => {
-  return ApiResponse.error(res, `Route ${req.method} ${req.originalUrl} not found`, null, 404);
+  const safeUrl = redactUrlQuerySecrets(req.originalUrl || '');
+  return ApiResponse.error(res, `Route ${req.method} ${safeUrl} not found`, null, 404);
 };

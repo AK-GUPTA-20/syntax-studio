@@ -42,10 +42,13 @@ export default function TeamCard({ member, compact = false }) {
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-border group-hover:border-emerald-300 dark:group-hover:border-[#E8A33D]/60 bg-canvas-subtle profile-pulse transition-colors">
               <img
                 src={optimizeImageUrl(
-                  profileImage ||
-                    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80',
+                  profileImage || '/favicon.png',
                   { width: 320, height: 320, quality: 80 }
                 )}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/favicon.png';
+                }}
                 alt={name}
                 width={160}
                 height={160}
@@ -109,10 +112,13 @@ export default function TeamCard({ member, compact = false }) {
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 border-border bg-surface profile-pulse">
               <img
                 src={optimizeImageUrl(
-                  profileImage ||
-                    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=400&auto=format&fit=crop&q=80',
+                  profileImage || '/favicon.png',
                   { width: 320, height: 320, quality: 80 }
                 )}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/favicon.png';
+                }}
                 alt={name}
                 width={160}
                 height={160}

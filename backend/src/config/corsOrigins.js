@@ -22,12 +22,16 @@ export function getAllowedOrigins() {
       // Production & Staging Vercel deployments
       'https://syntax-studio-sigma.vercel.app',
       'https://syntax-studio.vercel.app',
-      // Development environments
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-      'http://localhost:3000',
-      'http://127.0.0.1:3000',
-      'http://localhost:5000',
+      // Development environments (non-production only)
+      ...(config.nodeEnv !== 'production'
+        ? [
+            'http://localhost:5173',
+            'http://127.0.0.1:5173',
+            'http://localhost:3000',
+            'http://127.0.0.1:3000',
+            'http://localhost:5000',
+          ]
+        : []),
     ].filter(Boolean))
   );
 }
@@ -63,27 +67,24 @@ export function isOriginAllowed(origin) {
       return true;
     }
 
-    // 2. Allow all official Syntax Studio Vercel domains (e.g. preview, git branch, production)
-    // Matches:
-    //   https://syntax-studio-sigma.vercel.app
-    //   https://syntax-studio.vercel.app
-    //   https://syntax-studio-*.vercel.app
-    //   https://*-syntax-studio.vercel.app
-    const isVercelSyntaxStudio =
+    // 2. Allow only exact official Syntax Studio production Vercel domains (never wildcards on *.vercel.app)
+    const hostLower = originUrl.hostname.toLowerCase();
+    if (
       originUrl.protocol === 'https:' &&
-      /^(?:[a-z0-9-]+-)?syntax-studio(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(originUrl.hostname);
-
-    if (isVercelSyntaxStudio) {
+      (hostLower === 'syntax-studio-sigma.vercel.app' || hostLower === 'syntax-studio.vercel.app')
+    ) {
       return true;
     }
 
-    // 3. Allow localhost / 127.0.0.1 on any port in development
-    const isLocalhost =
-      originUrl.protocol === 'http:' &&
-      /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(originUrl.host);
+    // 3. Allow localhost / 127.0.0.1 on any port only outside production
+    if (config.nodeEnv !== 'production') {
+      const isLocalhost =
+        originUrl.protocol === 'http:' &&
+        /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(originUrl.host);
 
-    if (isLocalhost) {
-      return true;
+      if (isLocalhost) {
+        return true;
+      }
     }
 
     return false;

@@ -5,7 +5,7 @@ const ARCH_NODES = [
   {
     id: 'edge',
     label: 'Edge Client',
-    sub: 'React 19 + CDN',
+    sub: 'React 18 + CDN',
     role: 'SSR-ready bundle, optimized assets, zero-CLS view transitions',
     protocol: 'HTTPS / TLS 1.3',
     icon: Globe,
